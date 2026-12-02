@@ -215,6 +215,7 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
 
     final safeIdx = _selectedColorIndex.clamp(0, colors.length - 1);
     final selected = colors[safeIdx];
+    final colorName = (selected['name'] ?? 'Standard').toString();
     final imageUrl = (selected['image_url'] ?? '').toString();
     final activeImage = imageUrl.isNotEmpty ? imageUrl : widget.model.cardImageUrl;
 
@@ -241,6 +242,31 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
                   color: Colors.grey,
                 ),
               ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ColorDot(hex: (selected['hex'] ?? '').toString(), size: 16),
+                const SizedBox(width: 8),
+                Text(
+                  colorName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

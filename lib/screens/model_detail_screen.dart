@@ -125,6 +125,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
+                          if (model.colorOptions.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            _buildCompactColorDotsRow(model),
+                          ],
                           const SizedBox(height: 12),
                           Wrap(
                             spacing: 8,
@@ -199,6 +203,84 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     ),
                   ],
                 ),
+    );
+  }
+
+  Widget _buildCompactColorDotsRow(CatalogModel model) {
+    final colors = model.colorOptions;
+    final activeIdx = _selectedColorIndex;
+    final activeName = (activeIdx != null &&
+            activeIdx >= 0 &&
+            activeIdx < colors.length)
+        ? (colors[activeIdx]['name'] ?? '').toString()
+        : (colors.first['name'] ?? '').toString();
+
+    return Row(
+      children: [
+        Flexible(
+          flex: 0,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.54,
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(colors.length, (idx) {
+                  final hex = (colors[idx]['hex'] ?? '').toString();
+                  final dotColor = _parseHex(hex);
+                  final isSelected = activeIdx == idx;
+                  return Padding(
+                    padding: EdgeInsets.only(right: idx == colors.length - 1 ? 0 : 8),
+                    child: GestureDetector(
+                      onTap: () => setState(() {
+                        _selectedColorIndex = isSelected ? null : idx;
+                      }),
+                      child: Container(
+                        width: 24,
+                        height: 24,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSelected
+                                ? const Color(0xFFE11D48)
+                                : Colors.grey.shade300,
+                            width: isSelected ? 2 : 1,
+                          ),
+                        ),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: dotColor,
+                            border: Border.all(
+                              color: Colors.white,
+                              width: isSelected ? 1.5 : 0.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            activeName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: activeIdx != null ? FontWeight.w700 : FontWeight.w500,
+              color: const Color(0xFF334155),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
