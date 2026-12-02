@@ -270,39 +270,49 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
             ),
           ),
         ),
-        const SizedBox(height: 18),
-        const Text(
-          'Select Paint Colour',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: List.generate(colors.length, (idx) {
-            final c = colors[idx];
-            final name = (c['name'] ?? 'Colour').toString();
-            final hex = (c['hex'] ?? '').toString();
-            final isSelected = idx == safeIdx;
-
-            return ChoiceChip(
-              avatar: _ColorDot(hex: hex, size: 18),
-              label: Text(name),
-              selected: isSelected,
-              showCheckmark: false,
-              selectedColor: const Color(0xFF0038A8).withValues(alpha: 0.12),
-              backgroundColor: Colors.white,
-              side: BorderSide(
-                color: isSelected ? const Color(0xFFE11D48) : Colors.grey.shade300,
-                width: isSelected ? 1.8 : 1,
-              ),
-              labelStyle: TextStyle(
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: const Color(0xFF0F172A),
-              ),
-              onSelected: (_) => setState(() => _selectedColorIndex = idx),
-            );
-          }),
+        const SizedBox(height: 20),
+        Center(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 14,
+            runSpacing: 14,
+            children: List.generate(colors.length, (idx) {
+              final hex = (colors[idx]['hex'] ?? '').toString();
+              final isSelected = idx == safeIdx;
+              return GestureDetector(
+                onTap: () => setState(() => _selectedColorIndex = idx),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 36,
+                  height: 36,
+                  padding: EdgeInsets.all(isSelected ? 3 : 0),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    border: Border.all(
+                      color: isSelected
+                          ? const Color(0xFFE11D48)
+                          : Colors.grey.shade300,
+                      width: isSelected ? 2.5 : 1,
+                    ),
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFFE11D48).withValues(alpha: 0.28),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: _ColorDot(
+                    hex: hex,
+                    size: isSelected ? 25 : 34,
+                  ),
+                ),
+              );
+            }),
+          ),
         ),
       ],
     );
