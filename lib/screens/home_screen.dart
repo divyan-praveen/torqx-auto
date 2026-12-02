@@ -1,0 +1,731 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+
+import '../models/catalog_models.dart';
+import '../services/catalog_db_service.dart';
+import 'brand_explorer_screen.dart';
+import 'model_detail_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  final VoidCallback onOpenSosTab;
+
+  const HomeScreen({super.key, required this.onOpenSosTab});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String _category = 'car';
+  int _launchTabIndex = 0; // 0: Popular, 1: Latest, 2: Upcoming
+  int _fuelTabIndex = 0; // 0: Best Mileage, 1: Electric, 2: CNG, 3: Hybrid
+
+  HomeFeedData? _feed;
+  List<CatalogBrand> _topBrands = const [];
+  bool _loading = true;
+
+  final TextEditingController _searchController = TextEditingController();
+  List<CatalogModel>? _searchResults;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFeed();
+    // Silent background sync from production backend without blocking UI
+    CatalogDbService.instance.syncFromServer().then((updated) {
+      if (updated && mounted) {
+        _loadFeed();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFeed() async {
+    final results = await Future.wait([
+      CatalogDbService.instance.getHomeFeed(category: _category),
+      CatalogDbService.instance.getBrands(category: _category),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _feed = results[0] as HomeFeedData;
+      _topBrands = (results[1] as List<CatalogBrand>).take(6).toList();
+      _loading = false;
+    });
+  }
+
+  Future<void> _onSearchChanged(String value) async {
+    final q = value.trim();
+    if (q.isEmpty) {
+      setState(() => _searchResults = null);
+      return;
+    }
+    final hits = await CatalogDbService.instance.searchModels(
+      query: q,
+      category: _category,
+      limit: 20,
+    );
+    if (!mounted) return;
+    setState(() => _searchResults = hits);
+  }
+
+  void _switchCategory(String cat) {
+    if (_category == cat) return;
+    setState(() {
+      _category = cat;
+      _loading = true;
+      _searchController.clear();
+      _searchResults = null;
+    });
+    _loadFeed();
+  }
+
+  void _openDetail(CatalogModel model) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ModelDetailScreen(slug: model.slug, initialModel: model),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isCars = _category == 'car';
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(theme, isCars),
+            Expanded(
+              child: _searchResults != null
+                  ? _buildSearchResults(theme)
+                  : _loading && _feed == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : RefreshIndicator(
+                          onRefresh: () async {
+                            await CatalogDbService.instance.syncFromServer();
+                            await _loadFeed();
+                          },
+                          child: ListView(
+                            padding: const EdgeInsets.only(bottom: 24),
+                            children: [
+                              _buildSosBanner(),
+                              const SizedBox(height: 18),
+                              _buildNewVehiclesSection(theme, isCars),
+                              const SizedBox(height: 22),
+                              _buildFuelTypeSection(theme, isCars),
+                              const SizedBox(height: 22),
+                              _buildBrowseByBrandSection(theme),
+                            ],
+                          ),
+                        ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(ThemeData theme, bool isCars) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0038A8),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.directions_car_filled_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Text(
+                'TorqX Auto',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _CategoryPill(
+                      label: 'Cars',
+                      selected: isCars,
+                      onTap: () => _switchCategory('car'),
+                    ),
+                    _CategoryPill(
+                      label: 'Bikes',
+                      selected: !isCars,
+                      onTap: () => _switchCategory('bike'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _searchController,
+            onChanged: _onSearchChanged,
+            decoration: InputDecoration(
+              hintText: 'Search cars, bikes, or breakdown help...',
+              hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF0038A8)),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        _onSearchChanged('');
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: const Color(0xFFF1F5F9),
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSosBanner() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: InkWell(
+        onTap: widget.onOpenSosTab,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFE11D48), Color(0xFFBE123C)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFE11D48).withValues(alpha: 0.25),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.car_repair_rounded,
+                  color: Colors.white,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Vehicle Breakdown?',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Find Verified Garages Nearby',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNewVehiclesSection(ThemeData theme, bool isCars) {
+    final feed = _feed;
+    final list = switch (_launchTabIndex) {
+      0 => feed?.popular ?? const <CatalogModel>[],
+      1 => feed?.latest ?? const <CatalogModel>[],
+      _ => feed?.upcoming ?? const <CatalogModel>[],
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            isCars ? 'New Cars in India' : 'New Bikes in India',
+            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _TabStrip(
+          labels: const ['Popular', 'Latest', 'Upcoming'],
+          selectedIndex: _launchTabIndex,
+          onSelect: (idx) => setState(() => _launchTabIndex = idx),
+        ),
+        const SizedBox(height: 12),
+        _buildHorizontalSnapCarousel(list, showMileage: false),
+      ],
+    );
+  }
+
+  Widget _buildFuelTypeSection(ThemeData theme, bool isCars) {
+    final feed = _feed;
+    final list = switch (_fuelTabIndex) {
+      0 => feed?.bestMileage ?? const <CatalogModel>[],
+      1 => feed?.electric ?? const <CatalogModel>[],
+      2 => feed?.cng ?? const <CatalogModel>[],
+      _ => feed?.hybrid ?? const <CatalogModel>[],
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            isCars ? 'New Cars By Fuel Type' : 'New Bikes By Fuel Type',
+            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _TabStrip(
+          labels: const ['Best Mileage', 'Electric', 'CNG', 'Hybrid'],
+          selectedIndex: _fuelTabIndex,
+          onSelect: (idx) => setState(() => _fuelTabIndex = idx),
+        ),
+        const SizedBox(height: 12),
+        _buildHorizontalSnapCarousel(list, showMileage: true),
+      ],
+    );
+  }
+
+  Widget _buildBrowseByBrandSection(ThemeData theme) {
+    if (_topBrands.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Browse by Brand',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => BrandExplorerScreen(category: _category),
+                    ),
+                  );
+                },
+                child: const Text(
+                  'View All Brands',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 1.05,
+            ),
+            itemCount: _topBrands.length,
+            itemBuilder: (context, index) {
+              final brand = _topBrands[index];
+              return Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => BrandModelsScreen(
+                          brand: brand,
+                          category: _category,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: CachedNetworkImage(
+                            imageUrl: brand.logoUrl,
+                            fit: BoxFit.contain,
+                            errorWidget: (_, _, _) => Icon(
+                              Icons.directions_car_outlined,
+                              color: Colors.grey.shade400,
+                              size: 28,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          brand.brand,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => BrandExplorerScreen(category: _category),
+                  ),
+                );
+              },
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'View All Brands',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHorizontalSnapCarousel(
+    List<CatalogModel> models, {
+    required bool showMileage,
+  }) {
+    if (models.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            'No vehicles in this category yet.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: showMileage ? 236 : 216,
+      child: PageView.builder(
+        controller: PageController(viewportFraction: 0.68),
+        padEnds: false,
+        itemCount: models.length,
+        itemBuilder: (context, index) {
+          final model = models[index];
+          return Padding(
+            padding: EdgeInsets.only(
+              left: index == 0 ? 16 : 6,
+              right: index == models.length - 1 ? 16 : 6,
+            ),
+            child: Card(
+              elevation: 0,
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: Colors.grey.shade200),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _openDetail(model),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: CachedNetworkImage(
+                            imageUrl: model.cardImageUrl,
+                            fit: BoxFit.contain,
+                            placeholder: (_, _) => const Center(
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            ),
+                            errorWidget: (_, _, _) => Icon(
+                              model.vehicleCategory == 'bike'
+                                  ? Icons.two_wheeler_rounded
+                                  : Icons.directions_car_rounded,
+                              size: 48,
+                              color: Colors.grey.shade400,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        model.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        model.formattedPrice,
+                        style: const TextStyle(
+                          color: Color(0xFF0038A8),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      if (showMileage &&
+                          model.bestMileageDisplay != null &&
+                          model.bestMileageDisplay!.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.local_gas_station_rounded,
+                              size: 14,
+                              color: Colors.green.shade700,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              model.bestMileageDisplay!,
+                              style: TextStyle(
+                                color: Colors.green.shade700,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSearchResults(ThemeData theme) {
+    final results = _searchResults ?? const <CatalogModel>[];
+    final queryLower = _searchController.text.toLowerCase();
+    final showBreakdownShortcut = queryLower.contains('breakdown') ||
+        queryLower.contains('sos') ||
+        queryLower.contains('garage') ||
+        queryLower.contains('repair');
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (showBreakdownShortcut) ...[
+          _buildSosBanner(),
+          const SizedBox(height: 16),
+        ],
+        Text(
+          '${results.length} matching ${_category == 'bike' ? 'bikes' : 'cars'}',
+          style: theme.textTheme.titleSmall?.copyWith(color: Colors.grey.shade700),
+        ),
+        const SizedBox(height: 8),
+        ...results.map(
+          (m) => Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: SizedBox(
+                width: 68,
+                height: 46,
+                child: CachedNetworkImage(
+                  imageUrl: m.cardImageUrl,
+                  fit: BoxFit.contain,
+                  errorWidget: (_, _, _) => const Icon(Icons.directions_car),
+                ),
+              ),
+              title: Text(
+                m.displayTitle,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                '${m.formattedPrice}${m.bestMileageDisplay != null ? ' • ${m.bestMileageDisplay}' : ''}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _openDetail(m),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CategoryPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF0038A8) : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : Colors.grey.shade700,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabStrip extends StatelessWidget {
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  const _TabStrip({
+    required this.labels,
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: labels.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final active = index == selectedIndex;
+          return ChoiceChip(
+            label: Text(labels[index]),
+            selected: active,
+            onSelected: (_) => onSelect(index),
+            selectedColor: const Color(0xFF0038A8),
+            backgroundColor: Colors.white,
+            labelStyle: TextStyle(
+              color: active ? Colors.white : Colors.grey.shade800,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+            side: BorderSide(
+              color: active ? const Color(0xFF0038A8) : Colors.grey.shade300,
+            ),
+            showCheckmark: false,
+          );
+        },
+      ),
+    );
+  }
+}

@@ -1,0 +1,340 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+
+import '../models/catalog_models.dart';
+import '../services/catalog_db_service.dart';
+import 'model_detail_screen.dart';
+
+class BrandExplorerScreen extends StatefulWidget {
+  final String category;
+
+  const BrandExplorerScreen({super.key, this.category = 'car'});
+
+  @override
+  State<BrandExplorerScreen> createState() => _BrandExplorerScreenState();
+}
+
+class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  List<CatalogBrand> _allBrands = const [];
+  List<CatalogBrand> _filteredBrands = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBrands();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadBrands() async {
+    final brands =
+        await CatalogDbService.instance.getBrands(category: widget.category);
+    if (!mounted) return;
+    setState(() {
+      _allBrands = brands;
+      _filteredBrands = brands;
+      _loading = false;
+    });
+  }
+
+  void _filter(String query) {
+    final q = query.trim().toLowerCase();
+    setState(() {
+      _filteredBrands = q.isEmpty
+          ? _allBrands
+          : _allBrands
+              .where((b) => b.brand.toLowerCase().contains(q))
+              .toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        centerTitle: true,
+        title: const Text(
+          'Brand',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: _filter,
+                    decoration: InputDecoration(
+                      hintText: 'Search',
+                      prefixIcon: const Icon(Icons.search, color: Color(0xFF0038A8)),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () {
+                                _searchController.clear();
+                                _filter('');
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                      ),
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Text(
+                    'Which is your favourite brand?',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: _filteredBrands.isEmpty
+                      ? const Center(child: Text('No matching brands found.'))
+                      : GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                            childAspectRatio: 0.96,
+                          ),
+                          itemCount: _filteredBrands.length,
+                          itemBuilder: (context, index) {
+                            final b = _filteredBrands[index];
+                            return Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => BrandModelsScreen(
+                                        brand: b,
+                                        category: widget.category,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Colors.grey.shade200,
+                                    ),
+                                  ),
+                                  padding: const EdgeInsets.all(10),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: CachedNetworkImage(
+                                          imageUrl: b.logoUrl,
+                                          fit: BoxFit.contain,
+                                          placeholder: (_, _) => const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
+                                          errorWidget: (_, _, _) => Icon(
+                                            Icons.directions_car_outlined,
+                                            color: Colors.grey.shade400,
+                                            size: 32,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        b.brand,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class BrandModelsScreen extends StatefulWidget {
+  final CatalogBrand brand;
+  final String category;
+
+  const BrandModelsScreen({
+    super.key,
+    required this.brand,
+    required this.category,
+  });
+
+  @override
+  State<BrandModelsScreen> createState() => _BrandModelsScreenState();
+}
+
+class _BrandModelsScreenState extends State<BrandModelsScreen> {
+  List<CatalogModel> _models = const [];
+  Map<int, int> _variantCounts = const {};
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadModels();
+  }
+
+  Future<void> _loadModels() async {
+    final models = await CatalogDbService.instance.getModelsByBrand(
+      widget.brand.brand,
+      category: widget.category,
+    );
+    final counts = await CatalogDbService.instance
+        .getVariantCountsForModels(models.map((m) => m.id).toList());
+    if (!mounted) return;
+    setState(() {
+      _models = models;
+      _variantCounts = counts;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        title: Text('${widget.brand.brand} (${_models.length})'),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _models.isEmpty
+              ? Center(child: Text('No models found for ${widget.brand.brand}.'))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _models.length,
+                  itemBuilder: (context, index) {
+                    final m = _models[index];
+                    final vCount = _variantCounts[m.id] ?? 0;
+                    final priceRange = m.maxPriceLakh != null &&
+                            m.maxPriceLakh! > m.startingPriceLakh
+                        ? 'Rs. ${m.startingPriceLakh.toStringAsFixed(2)} - ${m.maxPriceLakh!.toStringAsFixed(2)} Lakh'
+                        : m.formattedPrice;
+
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      color: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: Colors.grey.shade200),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ModelDetailScreen(
+                                slug: m.slug,
+                                initialModel: m,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 112,
+                                height: 76,
+                                child: CachedNetworkImage(
+                                  imageUrl: m.cardImageUrl,
+                                  fit: BoxFit.contain,
+                                  errorWidget: (_, _, _) => const Icon(
+                                    Icons.directions_car_outlined,
+                                    size: 40,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      m.displayTitle,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      priceRange,
+                                      style: TextStyle(
+                                        color: theme.colorScheme.primary,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${m.fuelTypes.join(', ')} • $vCount ${vCount == 1 ? 'variant' : 'variants'}',
+                                      style: TextStyle(
+                                        color: Colors.grey.shade600,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+    );
+  }
+}
