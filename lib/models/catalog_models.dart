@@ -146,6 +146,8 @@ class CatalogVariant {
   final String? mileageDisplay;
   final List<String> keyAdditions;
   final Map<String, dynamic> fullSpecifications;
+  final Map<String, dynamic> specifications;
+  final Map<String, dynamic> features;
 
   const CatalogVariant({
     required this.id,
@@ -160,7 +162,15 @@ class CatalogVariant {
     this.mileageDisplay,
     required this.keyAdditions,
     required this.fullSpecifications,
+    this.specifications = const {},
+    this.features = const {},
   });
+
+  List<Map<String, String>> get includedFeatures =>
+      _decodeFeatureItems(features['included']);
+
+  List<Map<String, String>> get missingFeatures =>
+      _decodeFeatureItems(features['missing']);
 
   double get estimatedOnRoadLakh {
     final rto = exShowroomPriceLakh * 0.10;
@@ -182,6 +192,8 @@ class CatalogVariant {
       mileageDisplay: map['mileage_display']?.toString(),
       keyAdditions: _decodeStringList(map['key_additions']),
       fullSpecifications: _decodeMap(map['full_specifications']),
+      specifications: _decodeMap(map['specifications_json']),
+      features: _decodeMap(map['features_json']),
     );
   }
 
@@ -199,6 +211,8 @@ class CatalogVariant {
       'mileage_display': mileageDisplay,
       'key_additions': jsonEncode(keyAdditions),
       'full_specifications': jsonEncode(fullSpecifications),
+      'specifications_json': jsonEncode(specifications),
+      'features_json': jsonEncode(features),
     };
   }
 }
@@ -321,6 +335,16 @@ List<Map<String, dynamic>> _decodeGalleryList(dynamic raw) {
     if (item is Map) return Map<String, dynamic>.from(item);
     return {'url': item.toString(), 'label': 'Gallery'};
   }).where((m) => (m['url'] ?? '').toString().isNotEmpty).toList();
+}
+
+List<Map<String, String>> _decodeFeatureItems(dynamic raw) {
+  if (raw is! List) return const [];
+  return raw.whereType<Map>().map((m) {
+    return {
+      'category': (m['category'] ?? 'Features').toString(),
+      'name': (m['name'] ?? '').toString(),
+    };
+  }).where((m) => m['name']!.isNotEmpty).toList();
 }
 
 Map<String, dynamic> _decodeMap(dynamic raw) {

@@ -34,12 +34,12 @@ class CatalogDbService {
     var needsReseed = false;
     final db = await openDatabase(
       dbPath,
-      version: 5,
+      version: 6,
       onCreate: (db, version) async {
         await _createAllTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 5) {
+        if (oldVersion < 6) {
           await db.execute('DROP TABLE IF EXISTS variants');
           await db.execute('DROP TABLE IF EXISTS models');
           await db.execute('DROP TABLE IF EXISTS brands');
@@ -109,7 +109,9 @@ class CatalogDbService {
         engine_cc INTEGER,
         mileage_display TEXT,
         key_additions TEXT,
-        full_specifications TEXT
+        full_specifications TEXT,
+        specifications_json TEXT,
+        features_json TEXT
       )
     ''');
 

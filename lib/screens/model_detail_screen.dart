@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import 'variant_detail_screen.dart';
 import 'vehicle_360_screen.dart';
 import 'vehicle_gallery_screen.dart';
 
@@ -174,6 +175,16 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               (v) => Card(
                                 margin: const EdgeInsets.only(bottom: 10),
                                 child: ListTile(
+                                  onTap: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => VariantDetailScreen(
+                                          model: model,
+                                          variant: v,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                   title: Text(
                                     v.variantName,
                                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -184,12 +195,23 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                     '\nEst. On-Road: Rs. ${v.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh',
                                   ),
                                   isThreeLine: true,
-                                  trailing: Text(
-                                    'Rs. ${v.exShowroomPriceLakh.toStringAsFixed(2)} L',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      color: theme.colorScheme.primary,
-                                    ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Rs. ${v.exShowroomPriceLakh.toStringAsFixed(2)} L',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.chevron_right,
+                                        size: 20,
+                                        color: Colors.grey.shade500,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
