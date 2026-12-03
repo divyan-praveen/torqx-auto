@@ -119,9 +119,9 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
+                            crossAxisCount: 4,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
                             childAspectRatio: 0.96,
                           ),
                           itemCount: _filteredBrands.length,
@@ -129,9 +129,9 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                             final b = _filteredBrands[index];
                             return Material(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(12),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(12),
                                 onTap: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
@@ -144,22 +144,27 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                                 },
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: Colors.grey.shade200,
                                     ),
                                   ),
-                                  padding: const EdgeInsets.all(10),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 8,
+                                  ),
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Expanded(
+                                      SizedBox(
+                                        height: 34,
+                                        width: 52,
                                         child: CachedNetworkImage(
                                           imageUrl: b.logoUrl,
                                           fit: BoxFit.contain,
                                           placeholder: (_, _) => const SizedBox(
-                                            width: 20,
-                                            height: 20,
+                                            width: 18,
+                                            height: 18,
                                             child: CircularProgressIndicator(
                                               strokeWidth: 2,
                                             ),
@@ -167,7 +172,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                                           errorWidget: (_, _, _) => Icon(
                                             Icons.directions_car_outlined,
                                             color: Colors.grey.shade400,
-                                            size: 32,
+                                            size: 24,
                                           ),
                                         ),
                                       ),
@@ -179,7 +184,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w700,
-                                          fontSize: 12,
+                                          fontSize: 11.5,
                                         ),
                                       ),
                                     ],

@@ -8,8 +8,13 @@ import 'model_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onOpenSosTab;
+  final ValueChanged<String>? onCategoryChanged;
 
-  const HomeScreen({super.key, required this.onOpenSosTab});
+  const HomeScreen({
+    super.key,
+    required this.onOpenSosTab,
+    this.onCategoryChanged,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -53,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     setState(() {
       _feed = results[0] as HomeFeedData;
-      _topBrands = (results[1] as List<CatalogBrand>).take(6).toList();
+      _topBrands = (results[1] as List<CatalogBrand>).take(8).toList();
       _loading = false;
     });
   }
@@ -81,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _searchController.clear();
       _searchResults = null;
     });
+    widget.onCategoryChanged?.call(cat);
     _loadFeed();
   }
 
@@ -382,70 +388,93 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.05,
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.grey.shade200),
             ),
-            itemCount: _topBrands.length,
-            itemBuilder: (context, index) {
-              final brand = _topBrands[index];
-              return Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => BrandModelsScreen(
-                          brand: brand,
-                          category: _category,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  crossAxisSpacing: 0,
+                  mainAxisSpacing: 0,
+                  childAspectRatio: 0.96,
+                ),
+                itemCount: _topBrands.length,
+                itemBuilder: (context, index) {
+                  final brand = _topBrands[index];
+                  final showRightBorder = index % 4 != 3;
+                  final totalRows = (_topBrands.length / 4).ceil();
+                  final currentRow = index ~/ 4;
+                  final showBottomBorder = currentRow < totalRows - 1;
+
+                  return InkWell(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => BrandModelsScreen(
+                            brand: brand,
+                            category: _category,
+                          ),
+                        ),
+                      );
+                    },
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          right: showRightBorder
+                              ? BorderSide(color: Colors.grey.shade200)
+                              : BorderSide.none,
+                          bottom: showBottomBorder
+                              ? BorderSide(color: Colors.grey.shade200)
+                              : BorderSide.none,
                         ),
                       ),
-                    );
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: CachedNetworkImage(
-                            imageUrl: brand.logoUrl,
-                            fit: BoxFit.contain,
-                            errorWidget: (_, _, _) => Icon(
-                              Icons.directions_car_outlined,
-                              color: Colors.grey.shade400,
-                              size: 28,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 8,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              height: 34,
+                              width: 52,
+                              child: CachedNetworkImage(
+                                imageUrl: brand.logoUrl,
+                                fit: BoxFit.contain,
+                                errorWidget: (_, _, _) => Icon(
+                                  Icons.directions_car_outlined,
+                                  color: Colors.grey.shade400,
+                                  size: 24,
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 6),
+                            Text(
+                              brand.brand,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          brand.brand,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -499,52 +528,51 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return SizedBox(
-      height: showMileage ? 236 : 216,
-      child: PageView.builder(
-        controller: PageController(viewportFraction: 0.68),
-        padEnds: false,
+      height: 178,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: models.length,
         itemBuilder: (context, index) {
           final model = models[index];
-          return Padding(
-            padding: EdgeInsets.only(
-              left: index == 0 ? 16 : 6,
-              right: index == models.length - 1 ? 16 : 6,
-            ),
+          return Container(
+            width: 158,
+            margin: EdgeInsets.only(right: index == models.length - 1 ? 0 : 10),
             child: Card(
               elevation: 0,
+              margin: EdgeInsets.zero,
               color: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: Colors.grey.shade200),
               ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () => _openDetail(model),
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Center(
-                          child: CachedNetworkImage(
-                            imageUrl: model.cardImageUrl,
-                            fit: BoxFit.contain,
-                            placeholder: (_, _) => const Center(
-                              child: SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
+                      SizedBox(
+                        height: 82,
+                        width: double.infinity,
+                        child: CachedNetworkImage(
+                          imageUrl: model.cardImageUrl,
+                          fit: BoxFit.contain,
+                          placeholder: (_, _) => const Center(
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             ),
-                            errorWidget: (_, _, _) => Icon(
-                              model.vehicleCategory == 'bike'
-                                  ? Icons.two_wheeler_rounded
-                                  : Icons.directions_car_rounded,
-                              size: 48,
-                              color: Colors.grey.shade400,
-                            ),
+                          ),
+                          errorWidget: (_, _, _) => Icon(
+                            model.vehicleCategory == 'bike'
+                                ? Icons.two_wheeler_rounded
+                                : Icons.directions_car_rounded,
+                            size: 40,
+                            color: Colors.grey.shade400,
                           ),
                         ),
                       ),
@@ -555,16 +583,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 14,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         model.formattedPrice,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Color(0xFF0038A8),
                           fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                          fontSize: 12.5,
                         ),
                       ),
                       if (showMileage &&
@@ -575,16 +605,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Icon(
                               Icons.local_gas_station_rounded,
-                              size: 14,
+                              size: 13,
                               color: Colors.green.shade700,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              model.bestMileageDisplay!,
-                              style: TextStyle(
-                                color: Colors.green.shade700,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                model.bestMileageDisplay!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.green.shade700,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11,
+                                ),
                               ),
                             ),
                           ],

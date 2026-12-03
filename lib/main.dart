@@ -51,6 +51,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
+  String _activeCategory = 'car';
 
   void _openSosTab() {
     setState(() => _currentIndex = 2);
@@ -59,8 +60,15 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(onOpenSosTab: _openSosTab),
-      const CompareScreen(),
+      HomeScreen(
+        onOpenSosTab: _openSosTab,
+        onCategoryChanged: (cat) {
+          if (_activeCategory != cat) {
+            setState(() => _activeCategory = cat);
+          }
+        },
+      ),
+      CompareScreen(category: _activeCategory),
       const SosGaragesScreen(),
     ];
 

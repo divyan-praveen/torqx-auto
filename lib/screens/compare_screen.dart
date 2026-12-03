@@ -5,7 +5,9 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 
 class CompareScreen extends StatefulWidget {
-  const CompareScreen({super.key});
+  final String category;
+
+  const CompareScreen({super.key, this.category = 'car'});
 
   @override
   State<CompareScreen> createState() => _CompareScreenState();
@@ -21,9 +23,18 @@ class _CompareScreenState extends State<CompareScreen> {
     _loadDefaultComparison();
   }
 
+  @override
+  void didUpdateWidget(covariant CompareScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.category != widget.category) {
+      setState(() => _loadingInitial = true);
+      _loadDefaultComparison();
+    }
+  }
+
   Future<void> _loadDefaultComparison() async {
     final popular = await CatalogDbService.instance.searchModels(
-      category: 'car',
+      category: widget.category,
       limit: 2,
     );
     if (!mounted) return;
@@ -36,9 +47,14 @@ class _CompareScreenState extends State<CompareScreen> {
   }
 
   Future<void> _pickVehicle(int slotIndex) async {
+    final targetCategory = (_selected.isNotEmpty && slotIndex > 0)
+        ? _selected[0].vehicleCategory
+        : widget.category;
     final controller = TextEditingController();
-    List<CatalogModel> results =
-        await CatalogDbService.instance.searchModels(limit: 25);
+    List<CatalogModel> results = await CatalogDbService.instance.searchModels(
+      category: targetCategory,
+      limit: 25,
+    );
 
     if (!mounted) return;
     final picked = await showModalBottomSheet<CatalogModel>(
@@ -62,7 +78,11 @@ class _CompareScreenState extends State<CompareScreen> {
                       ),
                       onChanged: (q) async {
                         final list = await CatalogDbService.instance
-                            .searchModels(query: q, limit: 25);
+                            .searchModels(
+                          query: q,
+                          category: targetCategory,
+                          limit: 25,
+                        );
                         setModalState(() => results = list);
                       },
                     ),
@@ -134,19 +154,19 @@ class _CompareScreenState extends State<CompareScreen> {
                               onTap: () => _pickVehicle(idx),
                               borderRadius: BorderRadius.circular(12),
                               child: Padding(
-                                padding: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.all(10),
                                 child: model == null
                                     ? const Column(
                                         children: [
-                                          Icon(Icons.add_circle_outline, size: 36),
-                                          SizedBox(height: 8),
+                                          Icon(Icons.add_circle_outline, size: 32),
+                                          SizedBox(height: 6),
                                           Text('Add Vehicle'),
                                         ],
                                       )
                                     : Column(
                                         children: [
                                           SizedBox(
-                                            height: 80,
+                                            height: 75,
                                             child: CachedNetworkImage(
                                               imageUrl: model.cardImageUrl,
                                               fit: BoxFit.contain,
@@ -154,7 +174,7 @@ class _CompareScreenState extends State<CompareScreen> {
                                                   const Icon(Icons.directions_car),
                                             ),
                                           ),
-                                          const SizedBox(height: 8),
+                                          const SizedBox(height: 6),
                                           Text(
                                             model.displayTitle,
                                             maxLines: 2,
@@ -162,9 +182,10 @@ class _CompareScreenState extends State<CompareScreen> {
                                             textAlign: TextAlign.center,
                                             style: const TextStyle(
                                               fontWeight: FontWeight.w700,
+                                              fontSize: 13,
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: 2),
                                           Text(
                                             'Tap to change',
                                             style: TextStyle(
@@ -180,17 +201,12 @@ class _CompareScreenState extends State<CompareScreen> {
                         );
                       }),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     if (_selected.length >= 2) ...[
                       _CompareRow(
                         label: 'Starting Price',
                         left: _selected[0].formattedPrice,
                         right: _selected[1].formattedPrice,
-                      ),
-                      _CompareRow(
-                        label: 'Category',
-                        left: _selected[0].vehicleCategory.toUpperCase(),
-                        right: _selected[1].vehicleCategory.toUpperCase(),
                       ),
                       _CompareRow(
                         label: 'Body Type',
