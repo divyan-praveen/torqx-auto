@@ -570,6 +570,8 @@ class _CompareScreenState extends State<CompareScreen> {
         right: v2 != null
             ? 'Rs. ${v2.exShowroomPriceLakh.toStringAsFixed(2)} Lakh'
             : m2.formattedPrice,
+        valueColor: const Color(0xFF0038A8),
+        valueWeight: FontWeight.w700,
       ),
       _CompareRow(
         label: 'Est. On-Road Price',
@@ -579,6 +581,9 @@ class _CompareScreenState extends State<CompareScreen> {
         right: v2 != null
             ? 'Rs. ${v2.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh'
             : '-',
+        valueColor: const Color(0xFF059669),
+        valueWeight: FontWeight.w800,
+        pillHighlight: true,
       ),
       _CompareRow(
         label: 'Fuel & Transmission',
@@ -919,12 +924,39 @@ class _CompareRow extends StatelessWidget {
   final String label;
   final String left;
   final String right;
+  final Color? valueColor;
+  final FontWeight? valueWeight;
+  final bool pillHighlight;
 
   const _CompareRow({
     required this.label,
     required this.left,
     required this.right,
+    this.valueColor,
+    this.valueWeight,
+    this.pillHighlight = false,
   });
+
+  Widget _buildValue(String text) {
+    final style = TextStyle(
+      fontWeight: valueWeight ?? FontWeight.w600,
+      fontSize: 12.5,
+      color: valueColor ?? const Color(0xFF0F172A),
+    );
+    if (!pillHighlight || text == '-') {
+      return Text(text, textAlign: TextAlign.center, style: style);
+    }
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFECFDF5),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(text, textAlign: TextAlign.center, style: style),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -947,22 +979,8 @@ class _CompareRow extends StatelessWidget {
               ),
             ),
           ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              left,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-            ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              right,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-            ),
-          ),
+          Expanded(flex: 3, child: _buildValue(left)),
+          Expanded(flex: 3, child: _buildValue(right)),
         ],
       ),
     );
