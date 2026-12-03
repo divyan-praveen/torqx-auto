@@ -373,6 +373,17 @@ class CatalogDbService {
     return CatalogVariant.fromMap(rows.first);
   }
 
+  Future<List<CatalogVariant>> getVariantsForModel(int modelId) async {
+    final db = await database;
+    final rows = await db.query(
+      'variants',
+      where: 'model_id = ?',
+      whereArgs: [modelId],
+      orderBy: 'ex_showroom_price_lakh ASC, id ASC',
+    );
+    return rows.map(CatalogVariant.fromMap).toList();
+  }
+
   Future<List<CatalogBrand>> getBrands({required String category}) async {
     final db = await database;
     final where = category == 'all' ? null : 'vehicle_category = ?';
