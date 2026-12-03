@@ -20,6 +20,7 @@ class _CompareScreenState extends State<CompareScreen> {
   CatalogVariant? _selectedVariant1;
   CatalogVariant? _selectedVariant2;
   bool _loadingInitial = true;
+  bool _showDifferencesOnly = false;
 
   @override
   void initState() {
@@ -243,54 +244,99 @@ class _CompareScreenState extends State<CompareScreen> {
     }
   }
 
-  String _formatEngineAndPower(CatalogModel model, CatalogVariant? variant) {
-    final parts = <String>[];
-    if (variant?.engineCc != null && variant!.engineCc! > 0) {
-      parts.add('${variant.engineCc} cc');
-    } else if (model.engineSummary != null && model.engineSummary!.isNotEmpty) {
-      parts.add(model.engineSummary!);
-    }
+  String? _findSpecValue(CatalogVariant? variant, List<String> candidates) {
+    if (variant == null) return null;
+    final lowerCandidates = candidates.map((c) => c.toLowerCase()).toList();
 
-    String? power;
-    if (variant != null) {
-      for (final section in variant.specifications.values) {
-        if (section is Map) {
-          for (final entry in section.entries) {
-            final k = entry.key.toString().toLowerCase();
-            if (k == 'max power' || k == 'power' || k == 'power / torque') {
-              final val = entry.value?.toString().trim() ?? '';
-              if (val.isNotEmpty) {
-                power = val;
-                break;
-              }
-            }
+    for (final section in variant.specifications.values) {
+      if (section is Map) {
+        for (final entry in section.entries) {
+          final k = entry.key.toString().trim().toLowerCase();
+          final v = entry.value?.toString().trim() ?? '';
+          if (v.isEmpty || v == '-') continue;
+          if (lowerCandidates.any((c) => k == c || k.contains(c))) {
+            return v;
           }
         }
-        if (power != null) break;
       }
     }
-    power ??= model.powerTorque;
-    if (power != null && power.isNotEmpty && !parts.contains(power)) {
-      parts.add(power);
+    for (final entry in variant.fullSpecifications.entries) {
+      final k = entry.key.toString().trim().toLowerCase();
+      final v = entry.value?.toString().trim() ?? '';
+      if (v.isEmpty || v == '-') continue;
+      if (lowerCandidates.any((c) => k == c || k.contains(c))) {
+        return v;
+      }
+    }
+    return null;
+  }
+
+  String _formatEngineAndPower(CatalogModel model, CatalogVariant? variant) {
+    final disp = _findSpecValue(variant, ['displacement', 'engine']) ??
+        (variant?.engineCc != null && variant!.engineCc! > 0
+            ? '${variant.engineCc} cc'
+            : model.engineSummary);
+    final power = _findSpecValue(variant, ['max power', 'power']);
+    final torque = _findSpecValue(variant, ['max torque', 'torque']);
+
+    final parts = <String>[];
+    if (disp != null && disp.isNotEmpty) parts.add(disp);
+    if (power != null && power.isNotEmpty) parts.add(power);
+    if (torque != null && torque.isNotEmpty) parts.add(torque);
+    if (parts.length == 1 &&
+        model.powerTorque != null &&
+        model.powerTorque!.isNotEmpty) {
+      parts.add(model.powerTorque!);
     }
     return parts.isEmpty ? '-' : parts.join(' • ');
   }
 
-  bool? _hasFeature(
+  _FeatureCellResult _matchFeature(
     CatalogVariant? variant,
     bool Function(String name, String value) matcher,
   ) {
-    if (variant == null) return null;
+    if (variant == null) return const _FeatureCellResult(status: null);
     for (final item in variant.includedFeatures) {
       final n = (item['name'] ?? '').toLowerCase();
-      final v = (item['value'] ?? '').toLowerCase();
-      if (matcher(n, v)) return true;
+      final v = (item['value'] ?? '').trim();
+      final vLower = v.toLowerCase();
+      if (matcher(n, vLower)) {
+        final hasRichVal =
+            v.isNotEmpty && vLower != 'yes' && vLower != 'true';
+        return _FeatureCellResult(
+          status: true,
+          valueText: hasRichVal ? v : null,
+        );
+      }
     }
     for (final item in variant.missingFeatures) {
       final n = (item['name'] ?? '').toLowerCase();
-      if (matcher(n, '')) return false;
+      if (matcher(n, '')) {
+        return const _FeatureCellResult(status: false);
+      }
     }
-    return null;
+    // Fallback: check specifications in case item is stored as a spec
+    for (final section in variant.specifications.values) {
+      if (section is Map) {
+        for (final entry in section.entries) {
+          final n = entry.key.toString().trim().toLowerCase();
+          final v = entry.value?.toString().trim() ?? '';
+          final vLower = v.toLowerCase();
+          if (v.isEmpty || v == '-') continue;
+          if (matcher(n, vLower)) {
+            if (vLower == 'no' || vLower == 'false' || vLower == 'none') {
+              return const _FeatureCellResult(status: false);
+            }
+            final hasRichVal = vLower != 'yes' && vLower != 'true';
+            return _FeatureCellResult(
+              status: true,
+              valueText: hasRichVal ? v : null,
+            );
+          }
+        }
+      }
+    }
+    return const _FeatureCellResult(status: null);
   }
 
   @override
@@ -440,61 +486,41 @@ class _CompareScreenState extends State<CompareScreen> {
                     ),
                     const SizedBox(height: 14),
                     if (_selected.length >= 2) ...[
-                      _CompareRow(
-                        label: 'Ex-Showroom Price',
-                        left: _selectedVariant1 != null
-                            ? 'Rs. ${_selectedVariant1!.exShowroomPriceLakh.toStringAsFixed(2)} Lakh'
-                            : _selected[0].formattedPrice,
-                        right: _selectedVariant2 != null
-                            ? 'Rs. ${_selectedVariant2!.exShowroomPriceLakh.toStringAsFixed(2)} Lakh'
-                            : _selected[1].formattedPrice,
+                      ..._buildCoreSpecRows(),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Key Highlights',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            'Show Differences Only',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Switch.adaptive(
+                            value: _showDifferencesOnly,
+                            onChanged: (val) =>
+                                setState(() => _showDifferencesOnly = val),
+                          ),
+                        ],
                       ),
-                      _CompareRow(
-                        label: 'Est. On-Road Price',
-                        left: _selectedVariant1 != null
-                            ? 'Rs. ${_selectedVariant1!.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh'
-                            : '-',
-                        right: _selectedVariant2 != null
-                            ? 'Rs. ${_selectedVariant2!.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh'
-                            : '-',
-                      ),
-                      _CompareRow(
-                        label: 'Fuel & Transmission',
-                        left: _selectedVariant1 != null
-                            ? '${_selectedVariant1!.fuelType} • ${_selectedVariant1!.transmission}'
-                            : _selected[0].fuelTypes.join(', '),
-                        right: _selectedVariant2 != null
-                            ? '${_selectedVariant2!.fuelType} • ${_selectedVariant2!.transmission}'
-                            : _selected[1].fuelTypes.join(', '),
-                      ),
-                      _CompareRow(
-                        label: 'Mileage',
-                        left: (_selectedVariant1?.mileageDisplay?.isNotEmpty ==
-                                true)
-                            ? _selectedVariant1!.mileageDisplay!
-                            : (_selected[0].bestMileageDisplay ?? '-'),
-                        right: (_selectedVariant2?.mileageDisplay?.isNotEmpty ==
-                                true)
-                            ? _selectedVariant2!.mileageDisplay!
-                            : (_selected[1].bestMileageDisplay ?? '-'),
-                      ),
-                      _CompareRow(
-                        label: 'Engine & Power',
-                        left: _formatEngineAndPower(
-                            _selected[0], _selectedVariant1),
-                        right: _formatEngineAndPower(
-                            _selected[1], _selectedVariant2),
-                      ),
-                      _CompareRow(
-                        label: 'Seating & Body Type',
-                        left:
-                            '${_selected[0].seatingCapacity} Seater${_selected[0].bodyType != null && _selected[0].bodyType!.isNotEmpty ? ' • ${_selected[0].bodyType}' : ''}',
-                        right:
-                            '${_selected[1].seatingCapacity} Seater${_selected[1].bodyType != null && _selected[1].bodyType!.isNotEmpty ? ' • ${_selected[1].bodyType}' : ''}',
-                      ),
+                      const SizedBox(height: 6),
+                      ..._buildKeyHighlightRows(),
                       const SizedBox(height: 18),
                       const Text(
-                        'Key Features Comparison',
+                        'Categorized Full Features',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
@@ -502,19 +528,111 @@ class _CompareScreenState extends State<CompareScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      ..._buildKeyFeatureRows(),
+                      ..._buildCategorizedAccordions(),
                     ],
                   ],
                 ),
     );
   }
 
-  List<Widget> _buildKeyFeatureRows() {
+  List<Widget> _buildCoreSpecRows() {
+    final m1 = _selected[0];
+    final m2 = _selected[1];
+    final v1 = _selectedVariant1;
+    final v2 = _selectedVariant2;
+
+    final mileage1 = _findSpecValue(v1, ['mileage (arai)', 'mileage']) ??
+        (v1?.mileageDisplay?.isNotEmpty == true
+            ? v1!.mileageDisplay!
+            : (m1.bestMileageDisplay ?? '-'));
+    final mileage2 = _findSpecValue(v2, ['mileage (arai)', 'mileage']) ??
+        (v2?.mileageDisplay?.isNotEmpty == true
+            ? v2!.mileageDisplay!
+            : (m2.bestMileageDisplay ?? '-'));
+
+    final boot1 = _findSpecValue(v1, ['boot space', 'bootspace']) ??
+        (m1.bootSpaceLitres != null ? '${m1.bootSpaceLitres} Litres' : null);
+    final boot2 = _findSpecValue(v2, ['boot space', 'bootspace']) ??
+        (m2.bootSpaceLitres != null ? '${m2.bootSpaceLitres} Litres' : null);
+
+    final gc1 = _findSpecValue(v1, ['ground clearance']);
+    final gc2 = _findSpecValue(v2, ['ground clearance']);
+
+    final tank1 = _findSpecValue(v1, ['fuel tank capacity', 'tank capacity']);
+    final tank2 = _findSpecValue(v2, ['fuel tank capacity', 'tank capacity']);
+
+    return [
+      _CompareRow(
+        label: 'Ex-Showroom Price',
+        left: v1 != null
+            ? 'Rs. ${v1.exShowroomPriceLakh.toStringAsFixed(2)} Lakh'
+            : m1.formattedPrice,
+        right: v2 != null
+            ? 'Rs. ${v2.exShowroomPriceLakh.toStringAsFixed(2)} Lakh'
+            : m2.formattedPrice,
+      ),
+      _CompareRow(
+        label: 'Est. On-Road Price',
+        left: v1 != null
+            ? 'Rs. ${v1.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh'
+            : '-',
+        right: v2 != null
+            ? 'Rs. ${v2.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh'
+            : '-',
+      ),
+      _CompareRow(
+        label: 'Fuel & Transmission',
+        left: v1 != null
+            ? '${v1.fuelType} • ${v1.transmission}'
+            : m1.fuelTypes.join(', '),
+        right: v2 != null
+            ? '${v2.fuelType} • ${v2.transmission}'
+            : m2.fuelTypes.join(', '),
+      ),
+      _CompareRow(
+        label: 'Mileage (ARAI)',
+        left: mileage1,
+        right: mileage2,
+      ),
+      _CompareRow(
+        label: 'Engine & Power',
+        left: _formatEngineAndPower(m1, v1),
+        right: _formatEngineAndPower(m2, v2),
+      ),
+      _CompareRow(
+        label: 'Seating & Body Type',
+        left:
+            '${m1.seatingCapacity} Seater${m1.bodyType != null && m1.bodyType!.isNotEmpty ? ' • ${m1.bodyType}' : ''}',
+        right:
+            '${m2.seatingCapacity} Seater${m2.bodyType != null && m2.bodyType!.isNotEmpty ? ' • ${m2.bodyType}' : ''}',
+      ),
+      if (boot1 != null || boot2 != null)
+        _CompareRow(
+          label: 'Boot Space',
+          left: boot1 ?? '-',
+          right: boot2 ?? '-',
+        ),
+      if (gc1 != null || gc2 != null)
+        _CompareRow(
+          label: 'Ground Clearance',
+          left: gc1 ?? '-',
+          right: gc2 ?? '-',
+        ),
+      if (tank1 != null || tank2 != null)
+        _CompareRow(
+          label: 'Fuel Tank Capacity',
+          left: tank1 ?? '-',
+          right: tank2 ?? '-',
+        ),
+    ];
+  }
+
+  List<Widget> _buildKeyHighlightRows() {
     final checks =
         <({String label, bool Function(String name, String value) match})>[
       (
-        label: 'Sunroof',
-        match: (n, _) => n.contains('sunroof'),
+        label: 'Sunroof / Moonroof',
+        match: (n, _) => n.contains('sunroof') || n.contains('moonroof'),
       ),
       (
         label: 'Touchscreen Infotainment',
@@ -525,19 +643,31 @@ class _CompareScreenState extends State<CompareScreen> {
             (n.contains('display') && !n.contains('instrument')),
       ),
       (
-        label: '360° Camera',
+        label: 'Apple CarPlay / Android Auto',
+        match: (n, v) =>
+            n.contains('carplay') ||
+            n.contains('android auto') ||
+            v.contains('carplay') ||
+            v.contains('android auto'),
+      ),
+      (
+        label: '360° / Reverse Camera',
         match: (n, v) =>
             n.contains('360') ||
-            (n.contains('parking assist') && v.contains('360')),
+            n.contains('reverse camera') ||
+            n.contains('rear camera') ||
+            (n.contains('parking assist') &&
+                (v.contains('camera') || v.contains('360'))),
       ),
       (
         label: 'Cruise Control',
         match: (n, _) => n.contains('cruise control'),
       ),
       (
-        label: 'Alloy Wheels',
+        label: 'Automatic Climate Control',
         match: (n, v) =>
-            n.contains('alloy') || (n.contains('wheel') && v.contains('alloy')),
+            n.contains('climate control') ||
+            (n.contains('air conditioner') && v.contains('automatic')),
       ),
       (
         label: 'Rear AC Vents',
@@ -548,27 +678,241 @@ class _CompareScreenState extends State<CompareScreen> {
                 (v.contains('second row') || v.contains('rear'))),
       ),
       (
-        label: 'Automatic Climate Control',
+        label: 'Push Button Start / Keyless',
+        match: (n, _) =>
+            n.contains('button start') || n.contains('keyless'),
+      ),
+      (
+        label: 'Steering-Mounted Controls',
+        match: (n, _) =>
+            n.contains('steering') &&
+            (n.contains('control') || n.contains('audio')),
+      ),
+      (
+        label: 'Alloy Wheels',
         match: (n, v) =>
-            n.contains('climate control') ||
-            (n.contains('air conditioner') && v.contains('automatic')),
+            n.contains('alloy') || (n.contains('wheel') && v.contains('alloy')),
+      ),
+      (
+        label: 'LED Headlamps / DRLs',
+        match: (n, v) =>
+            ((n.contains('headlamp') || n.contains('headlight')) &&
+                v.contains('led')) ||
+            n.contains('daytime running') ||
+            n.contains('drl'),
       ),
       (
         label: 'Airbags',
         match: (n, _) => n.contains('airbag'),
       ),
+      (
+        label: 'ABS with EBD',
+        match: (n, _) =>
+            n.contains('anti-lock braking') ||
+            n.contains('abs') ||
+            n.contains('ebd'),
+      ),
+      (
+        label: 'Electronic Stability Control (ESC)',
+        match: (n, _) =>
+            n.contains('electronic stability') ||
+            n.contains('esp') ||
+            n.contains('esc'),
+      ),
+      (
+        label: 'Hill Hold Assist',
+        match: (n, _) => n.contains('hill hold') || n.contains('hill assist'),
+      ),
+      (
+        label: 'Tyre Pressure Monitoring (TPMS)',
+        match: (n, _) =>
+            n.contains('tyre pressure') ||
+            n.contains('tire pressure') ||
+            n.contains('tpms'),
+      ),
     ];
 
-    return checks.map((c) {
-      final leftHas = _hasFeature(_selectedVariant1, c.match);
-      final rightHas = _hasFeature(_selectedVariant2, c.match);
-      return _FeatureCompareRow(
-        label: c.label,
-        leftStatus: leftHas,
-        rightStatus: rightHas,
+    final rows = <Widget>[];
+    for (final c in checks) {
+      final left = _matchFeature(_selectedVariant1, c.match);
+      final right = _matchFeature(_selectedVariant2, c.match);
+      if (_showDifferencesOnly && left == right) continue;
+      rows.add(
+        _FeatureCompareRow(
+          label: c.label,
+          left: left,
+          right: right,
+        ),
       );
-    }).toList();
+    }
+    if (rows.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            'Both variants share identical key highlights.',
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+          ),
+        ),
+      ];
+    }
+    return rows;
   }
+
+  List<Widget> _buildCategorizedAccordions() {
+    final v1 = _selectedVariant1;
+    final v2 = _selectedVariant2;
+    if (v1 == null && v2 == null) {
+      return [
+        Text(
+          'Select variants to view full feature comparison.',
+          style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+        ),
+      ];
+    }
+
+    // Build category -> featureName -> (leftResult, rightResult)
+    final map = <String, Map<String, ({_FeatureCellResult l, _FeatureCellResult r})>>{};
+
+    void ingest(CatalogVariant? v, bool isLeft) {
+      if (v == null) return;
+      for (final item in v.includedFeatures) {
+        final cat = item['category'] ?? 'Features';
+        final name = item['name'] ?? '';
+        if (name.isEmpty) continue;
+        final val = (item['value'] ?? '').trim();
+        final res = _FeatureCellResult(
+          status: true,
+          valueText: (val.isNotEmpty &&
+                  val.toLowerCase() != 'yes' &&
+                  val.toLowerCase() != 'true')
+              ? val
+              : null,
+        );
+        final catMap = map.putIfAbsent(cat, () => {});
+        final prev = catMap[name] ??
+            const (
+              l: _FeatureCellResult(status: null),
+              r: _FeatureCellResult(status: null),
+            );
+        catMap[name] = isLeft ? (l: res, r: prev.r) : (l: prev.l, r: res);
+      }
+      for (final item in v.missingFeatures) {
+        final cat = item['category'] ?? 'Features';
+        final name = item['name'] ?? '';
+        if (name.isEmpty) continue;
+        const res = _FeatureCellResult(status: false);
+        final catMap = map.putIfAbsent(cat, () => {});
+        final prev = catMap[name] ??
+            const (
+              l: _FeatureCellResult(status: null),
+              r: _FeatureCellResult(status: null),
+            );
+        catMap[name] = isLeft ? (l: res, r: prev.r) : (l: prev.l, r: res);
+      }
+    }
+
+    ingest(v1, true);
+    ingest(v2, false);
+
+    const priorityOrder = [
+      'Safety',
+      'Comfort & Convenience',
+      'Entertainment, Information & Communication',
+      'Infotainment',
+      'Exterior',
+      'Lighting',
+      'Instrumentation',
+    ];
+
+    final categories = map.keys.toList()
+      ..sort((a, b) {
+        final ia = priorityOrder.indexWhere(
+            (p) => a.toLowerCase().contains(p.toLowerCase()));
+        final ib = priorityOrder.indexWhere(
+            (p) => b.toLowerCase().contains(p.toLowerCase()));
+        if (ia >= 0 && ib >= 0) return ia.compareTo(ib);
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        return a.compareTo(b);
+      });
+
+    final accordions = <Widget>[];
+    for (final cat in categories) {
+      final entries = map[cat]!.entries.where((e) {
+        if (!_showDifferencesOnly) return true;
+        return e.value.l != e.value.r;
+      }).toList();
+
+      if (entries.isEmpty) continue;
+
+      accordions.add(
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: Colors.grey.shade200),
+          ),
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              title: Text(
+                '$cat (${entries.length})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              children: entries
+                  .map(
+                    (e) => _FeatureCompareRow(
+                      label: e.key,
+                      left: e.value.l,
+                      right: e.value.r,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (accordions.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            'No differing features across categories.',
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+          ),
+        ),
+      ];
+    }
+    return accordions;
+  }
+}
+
+class _FeatureCellResult {
+  final bool? status;
+  final String? valueText;
+
+  const _FeatureCellResult({required this.status, this.valueText});
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _FeatureCellResult &&
+          status == other.status &&
+          valueText == other.valueText;
+
+  @override
+  int get hashCode => Object.hash(status, valueText);
 }
 
 class _CompareRow extends StatelessWidget {
@@ -585,8 +929,9 @@ class _CompareRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
       decoration: BoxDecoration(
+        color: Colors.white,
         border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Row(
@@ -598,7 +943,7 @@ class _CompareRow extends StatelessWidget {
               style: TextStyle(
                 color: Colors.grey.shade700,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: 12.5,
               ),
             ),
           ),
@@ -607,7 +952,7 @@ class _CompareRow extends StatelessWidget {
             child: Text(
               left,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
             ),
           ),
           Expanded(
@@ -615,7 +960,7 @@ class _CompareRow extends StatelessWidget {
             child: Text(
               right,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
             ),
           ),
         ],
@@ -626,28 +971,55 @@ class _CompareRow extends StatelessWidget {
 
 class _FeatureCompareRow extends StatelessWidget {
   final String label;
-  final bool? leftStatus;
-  final bool? rightStatus;
+  final _FeatureCellResult left;
+  final _FeatureCellResult right;
 
   const _FeatureCompareRow({
     required this.label,
-    required this.leftStatus,
-    required this.rightStatus,
+    required this.left,
+    required this.right,
   });
 
-  Widget _badge(bool? status) {
-    if (status == true) {
+  Widget _badge(_FeatureCellResult cell) {
+    if (cell.status == true) {
+      if (cell.valueText != null && cell.valueText!.isNotEmpty) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              color: Color(0xFF16A34A),
+              size: 16,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                cell.valueText!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
       return const Icon(
         Icons.check_circle_rounded,
         color: Color(0xFF16A34A),
-        size: 20,
+        size: 19,
       );
     }
-    if (status == false) {
+    if (cell.status == false) {
       return Icon(
         Icons.cancel_rounded,
         color: const Color(0xFFE11D48).withValues(alpha: 0.8),
-        size: 20,
+        size: 19,
       );
     }
     return Text(
@@ -663,7 +1035,7 @@ class _FeatureCompareRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
@@ -677,17 +1049,17 @@ class _FeatureCompareRow extends StatelessWidget {
               style: TextStyle(
                 color: Colors.grey.shade800,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: 12.5,
               ),
             ),
           ),
           Expanded(
             flex: 3,
-            child: Center(child: _badge(leftStatus)),
+            child: Center(child: _badge(left)),
           ),
           Expanded(
             flex: 3,
-            child: Center(child: _badge(rightStatus)),
+            child: Center(child: _badge(right)),
           ),
         ],
       ),
