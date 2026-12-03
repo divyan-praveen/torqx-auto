@@ -151,83 +151,192 @@ class _CompareScreenState extends State<CompareScreen> {
     }
   }
 
+  String _normalizeFuelBucket(String rawFuel) {
+    final lower = rawFuel.trim().toLowerCase();
+    if (lower.contains('cng')) return 'CNG';
+    if (lower.contains('electric') || lower == 'ev') return 'Electric';
+    if (lower.contains('hybrid')) return 'Hybrid';
+    if (lower.contains('diesel')) return 'Diesel';
+    if (lower.contains('petrol')) return 'Petrol';
+    return rawFuel.trim().isEmpty ? 'Petrol' : rawFuel.trim();
+  }
+
+  String _normalizeTransmissionBucket(String rawTransmission) {
+    final lower = rawTransmission.trim().toLowerCase();
+    if (lower.contains('manual') || lower == 'mt') return 'Manual';
+    if (lower.contains('auto') ||
+        lower.contains('amt') ||
+        lower.contains('cvt') ||
+        lower.contains('dct') ||
+        lower.contains('ivt') ||
+        lower.contains('dsg') ||
+        lower.contains('torque converter') ||
+        lower == 'at') {
+      return 'Automatic';
+    }
+    return 'Manual';
+  }
+
   Future<void> _pickVariant(int slotIndex) async {
     final variants = slotIndex == 0 ? _variants1 : _variants2;
     final current = slotIndex == 0 ? _selectedVariant1 : _selectedVariant2;
     final model = slotIndex < _selected.length ? _selected[slotIndex] : null;
     if (variants.isEmpty || model == null) return;
 
+    const fuelOrder = ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'];
+    final fuelSet = variants.map((v) => _normalizeFuelBucket(v.fuelType)).toSet();
+    final fuelOptions = [
+      ...fuelOrder.where(fuelSet.contains),
+      ...fuelSet.where((f) => !fuelOrder.contains(f)),
+    ];
+    final txSet = variants
+        .map((v) => _normalizeTransmissionBucket(v.transmission))
+        .toSet();
+    final showFuelChips = fuelOptions.length > 1;
+    final showTxChips = txSet.contains('Manual') && txSet.contains('Automatic');
+
+    var selectedFuel = 'All';
+    var selectedTx = 'All';
+
     final picked = await showModalBottomSheet<CatalogVariant>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
         return SafeArea(
-          child: SizedBox(
-            height: MediaQuery.of(ctx).size.height * 0.65,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    'Select ${model.displayTitle} Variant',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: variants.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: Colors.grey.shade200),
-                    itemBuilder: (_, idx) {
-                      final v = variants[idx];
-                      final isSelected = current?.id == v.id;
-                      final badge = [
-                        v.fuelType,
-                        v.transmission,
-                        if (v.mileageDisplay != null &&
-                            v.mileageDisplay!.isNotEmpty)
-                          v.mileageDisplay!,
-                      ].join(' • ');
+          child: StatefulBuilder(
+            builder: (ctx, setModalState) {
+              final filtered = variants.where((v) {
+                final fOk = selectedFuel == 'All' ||
+                    _normalizeFuelBucket(v.fuelType) == selectedFuel;
+                final tOk = selectedTx == 'All' ||
+                    _normalizeTransmissionBucket(v.transmission) == selectedTx;
+                return fOk && tOk;
+              }).toList();
 
-                      return ListTile(
-                        title: Text(
-                          v.variantName,
-                          style: TextStyle(
-                            fontWeight:
-                                isSelected ? FontWeight.w800 : FontWeight.w600,
-                            fontSize: 14,
-                          ),
+              return SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.72,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                      child: Text(
+                        'Select ${model.displayTitle} Variant (${filtered.length})',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
                         ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 3),
-                          child: Text(
-                            '$badge\nRs. ${v.exShowroomPriceLakh.toStringAsFixed(2)} Lakh',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade700,
-                              height: 1.35,
+                      ),
+                    ),
+                    if (showFuelChips)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Row(
+                          children: ['All', ...fuelOptions].map((fuel) {
+                            final active = selectedFuel == fuel;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: _VariantFilterChip(
+                                label: fuel,
+                                active: active,
+                                onTap: () =>
+                                    setModalState(() => selectedFuel = fuel),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    if (showTxChips)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: Row(
+                          children: const ['All', 'Manual', 'Automatic']
+                              .map((tx) {
+                            final active = selectedTx == tx;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: _VariantFilterChip(
+                                label: tx,
+                                active: active,
+                                onTap: () =>
+                                    setModalState(() => selectedTx = tx),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Text(
+                                  'No variants match this filter',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) => Divider(
+                                height: 1,
+                                color: Colors.grey.shade200,
+                              ),
+                              itemBuilder: (_, idx) {
+                                final v = filtered[idx];
+                                final isSelected = current?.id == v.id;
+                                final badge = [
+                                  v.fuelType,
+                                  v.transmission,
+                                  if (v.mileageDisplay != null &&
+                                      v.mileageDisplay!.isNotEmpty)
+                                    v.mileageDisplay!,
+                                ].join(' • ');
+
+                                return ListTile(
+                                  title: Text(
+                                    v.variantName,
+                                    style: TextStyle(
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  subtitle: Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Text(
+                                      '$badge\nRs. ${v.exShowroomPriceLakh.toStringAsFixed(2)} Lakh',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade700,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                  isThreeLine: true,
+                                  trailing: isSelected
+                                      ? const Icon(
+                                          Icons.check_circle,
+                                          color: Color(0xFF0038A8),
+                                        )
+                                      : null,
+                                  onTap: () => Navigator.of(ctx).pop(v),
+                                );
+                              },
                             ),
-                          ),
-                        ),
-                        isThreeLine: true,
-                        trailing: isSelected
-                            ? const Icon(
-                                Icons.check_circle,
-                                color: Color(0xFF0038A8),
-                              )
-                            : null,
-                        onTap: () => Navigator.of(ctx).pop(v),
-                      );
-                    },
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
         );
       },
@@ -900,6 +1009,41 @@ class _CompareScreenState extends State<CompareScreen> {
       ];
     }
     return accordions;
+  }
+}
+
+class _VariantFilterChip extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _VariantFilterChip({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFF0038A8) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? Colors.white : const Color(0xFF334155),
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
   }
 }
 
