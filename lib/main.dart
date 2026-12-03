@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'screens/compare_screen.dart';
 import 'screens/home_screen.dart';
@@ -52,6 +53,7 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   String _activeCategory = 'car';
+  DateTime? _lastBackPressTime;
 
   void _openSosTab() {
     setState(() => _currentIndex = 2);
@@ -72,33 +74,64 @@ class _MainShellState extends State<MainShell> {
       const SosGaragesScreen(),
     ];
 
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFF0038A8).withValues(alpha: 0.12),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore, color: Color(0xFF0038A8)),
-            label: 'Explore',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.compare_arrows_outlined),
-            selectedIcon: Icon(Icons.compare_arrows, color: Color(0xFF0038A8)),
-            label: 'Compare',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.sos_outlined),
-            selectedIcon: Icon(Icons.sos, color: Color(0xFFE11D48)),
-            label: 'SOS Garages',
-          ),
-        ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+
+        // 1. If on Compare (1) or SOS Garages (2), go back to Explore Home (0) first
+        if (_currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+          return;
+        }
+
+        // 2. Already on Explore Home -> require 2 back presses within 2 seconds to exit
+        final now = DateTime.now();
+        if (_lastBackPressTime == null ||
+            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
+          _lastBackPressTime = now;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Press back again to exit'),
+                duration: Duration(seconds: 2),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          return;
+        }
+
+        SystemNavigator.pop();
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: pages,
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
+          backgroundColor: Colors.white,
+          indicatorColor: const Color(0xFF0038A8).withValues(alpha: 0.12),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore, color: Color(0xFF0038A8)),
+              label: 'Explore',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.compare_arrows_outlined),
+              selectedIcon: Icon(Icons.compare_arrows, color: Color(0xFF0038A8)),
+              label: 'Compare',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.sos_outlined),
+              selectedIcon: Icon(Icons.sos, color: Color(0xFFE11D48)),
+              label: 'SOS Garages',
+            ),
+          ],
+        ),
       ),
     );
   }
