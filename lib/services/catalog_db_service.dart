@@ -34,12 +34,12 @@ class CatalogDbService {
     var needsReseed = false;
     final db = await openDatabase(
       dbPath,
-      version: 6,
+      version: 7,
       onCreate: (db, version) async {
         await _createAllTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 6) {
+        if (oldVersion < 7) {
           await db.execute('DROP TABLE IF EXISTS variants');
           await db.execute('DROP TABLE IF EXISTS models');
           await db.execute('DROP TABLE IF EXISTS brands');
@@ -359,6 +359,18 @@ class CatalogDbService {
       model: model,
       variants: variantRows.map(CatalogVariant.fromMap).toList(),
     );
+  }
+
+  Future<CatalogVariant?> getVariantById(int variantId) async {
+    final db = await database;
+    final rows = await db.query(
+      'variants',
+      where: 'id = ?',
+      whereArgs: [variantId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return CatalogVariant.fromMap(rows.first);
   }
 
   Future<List<CatalogBrand>> getBrands({required String category}) async {

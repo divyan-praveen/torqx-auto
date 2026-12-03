@@ -170,7 +170,7 @@ class CatalogVariant {
       _decodeFeatureItems(features['included']);
 
   List<Map<String, String>> get missingFeatures =>
-      _decodeFeatureItems(features['missing']);
+      _decodeFeatureItems(features['not_included'] ?? features['missing']);
 
   double get estimatedOnRoadLakh {
     final rto = exShowroomPriceLakh * 0.10;
@@ -343,6 +343,7 @@ List<Map<String, String>> _decodeFeatureItems(dynamic raw) {
     return {
       'category': (m['category'] ?? 'Features').toString(),
       'name': (m['name'] ?? '').toString(),
+      'value': (m['value'] ?? '').toString(),
     };
   }).where((m) => m['name']!.isNotEmpty).toList();
 }
