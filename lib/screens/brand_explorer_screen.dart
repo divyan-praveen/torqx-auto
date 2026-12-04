@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import '../utils/price_formatter.dart';
 import 'model_detail_screen.dart';
 
 class BrandExplorerScreen extends StatefulWidget {
@@ -259,10 +260,10 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                   itemBuilder: (context, index) {
                     final m = _models[index];
                     final vCount = _variantCounts[m.id] ?? 0;
-                    final priceRange = m.maxPriceLakh != null &&
-                            m.maxPriceLakh! > m.startingPriceLakh
-                        ? 'Rs. ${m.startingPriceLakh.toStringAsFixed(2)} - ${m.maxPriceLakh!.toStringAsFixed(2)} Lakh'
-                        : m.formattedPrice;
+                    final priceRange = PriceFormatter.formatLakhRange(
+                      m.startingPriceLakh,
+                      m.maxPriceLakh,
+                    );
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import '../utils/price_formatter.dart';
 
 class VariantDetailScreen extends StatefulWidget {
   final CatalogModel model;
@@ -17,16 +18,13 @@ class VariantDetailScreen extends StatefulWidget {
   State<VariantDetailScreen> createState() => _VariantDetailScreenState();
 }
 
-class _VariantDetailScreenState extends State<VariantDetailScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _VariantDetailScreenState extends State<VariantDetailScreen> {
   late CatalogVariant _variant;
 
   @override
   void initState() {
     super.initState();
     _variant = widget.variant;
-    _tabController = TabController(length: 3, vsync: this);
     _loadVariantById();
   }
 
@@ -36,12 +34,6 @@ class _VariantDetailScreenState extends State<VariantDetailScreen>
     setState(() {
       _variant = fresh;
     });
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
   }
 
   Map<String, List<String>> _groupFeatures(List<Map<String, String>> items) {
@@ -167,7 +159,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen>
                 Row(
                   children: [
                     Text(
-                      'Rs. ${v.exShowroomPriceLakh.toStringAsFixed(2)} Lakh',
+                      PriceFormatter.formatLakh(v.exShowroomPriceLakh),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -177,7 +169,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen>
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        '(Est. On-Road: Rs. ${v.estimatedOnRoadLakh.toStringAsFixed(2)} L)',
+                        '(Est. On-Road: ${PriceFormatter.formatLakh(v.estimatedOnRoadLakh, shortLakh: true)})',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
@@ -259,50 +251,99 @@ class _VariantDetailScreenState extends State<VariantDetailScreen>
               ],
             ),
           ),
-          Container(
-            color: Colors.white,
-            child: TabBar(
-              controller: _tabController,
-              labelColor: const Color(0xFF0F172A),
-              unselectedLabelColor: Colors.grey.shade600,
-              indicatorColor: const Color(0xFFE11D48),
-              indicatorWeight: 3,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-              labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-              tabs: [
-                Tab(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Included (${included.length})'),
-                  ),
-                ),
-                Tab(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Not Included (${missing.length})'),
-                  ),
-                ),
-                const Tab(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Full Specs'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildFeatureList(included, isIncluded: true),
-                _buildFeatureList(missing, isIncluded: false),
-                _buildFullSpecsTab(v),
-              ],
-            ),
-          ),
+          _buildBodyTabs(v, included, missing),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBodyTabs(
+    CatalogVariant v,
+    List<Map<String, String>> included,
+    List<Map<String, String>> missing,
+  ) {
+    final hasAnySpecs =
+        v.specifications.isNotEmpty || v.fullSpecifications.isNotEmpty;
+    final dynamicTabs = <({String title, Widget view})>[
+      if (included.isNotEmpty)
+        (
+          title: 'Included (${included.length})',
+          view: _buildFeatureList(included, isIncluded: true),
+        ),
+      if (missing.isNotEmpty)
+        (
+          title: 'Not Included (${missing.length})',
+          view: _buildFeatureList(missing, isIncluded: false),
+        ),
+      if (hasAnySpecs)
+        (
+          title: 'Full Specs',
+          view: _buildFullSpecsTab(v),
+        ),
+    ];
+
+    if (dynamicTabs.isEmpty) {
+      return Expanded(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.info_outline, size: 42, color: Colors.grey.shade400),
+                const SizedBox(height: 12),
+                Text(
+                  'Detailed specifications are not available for this variant',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Expanded(
+      child: DefaultTabController(
+        length: dynamicTabs.length,
+        child: Column(
+          children: [
+            Container(
+              color: Colors.white,
+              child: TabBar(
+                labelColor: const Color(0xFF0F172A),
+                unselectedLabelColor: Colors.grey.shade600,
+                indicatorColor: const Color(0xFFE11D48),
+                indicatorWeight: 3,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w800, fontSize: 12.5),
+                unselectedLabelStyle: const TextStyle(
+                    fontWeight: FontWeight.w600, fontSize: 12.5),
+                tabs: dynamicTabs
+                    .map(
+                      (t) => Tab(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(t.title),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: dynamicTabs.map((t) => t.view).toList(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

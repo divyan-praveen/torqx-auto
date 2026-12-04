@@ -34,7 +34,7 @@ class CatalogDbService {
     var needsReseed = false;
     final db = await openDatabase(
       dbPath,
-      version: 8,
+      version: 9,
       onCreate: (db, version) async {
         await _createAllTables(db);
       },
@@ -45,16 +45,20 @@ class CatalogDbService {
           await db.execute('DROP TABLE IF EXISTS brands');
           await _createAllTables(db);
           needsReseed = true;
-        } else if (oldVersion < 8) {
-          try {
-            await db.execute(
-                'ALTER TABLE models ADD COLUMN is_discontinued INTEGER DEFAULT 0');
-          } catch (_) {}
-          try {
-            await db.execute(
-                'ALTER TABLE models ADD COLUMN production_years TEXT');
-          } catch (_) {}
-          needsReseed = true;
+        } else {
+          if (oldVersion < 8) {
+            try {
+              await db.execute(
+                  'ALTER TABLE models ADD COLUMN is_discontinued INTEGER DEFAULT 0');
+            } catch (_) {}
+            try {
+              await db.execute(
+                  'ALTER TABLE models ADD COLUMN production_years TEXT');
+            } catch (_) {}
+          }
+          if (oldVersion < 9) {
+            needsReseed = true;
+          }
         }
       },
     );

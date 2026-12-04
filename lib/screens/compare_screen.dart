@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import '../utils/price_formatter.dart';
 
 class CompareScreen extends StatefulWidget {
   final String category;
@@ -313,7 +314,7 @@ class _CompareScreenState extends State<CompareScreen> {
                                   subtitle: Padding(
                                     padding: const EdgeInsets.only(top: 3),
                                     child: Text(
-                                      '$badge\nRs. ${v.exShowroomPriceLakh.toStringAsFixed(2)} Lakh',
+                                      '$badge\n${PriceFormatter.formatLakh(v.exShowroomPriceLakh)}',
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: Colors.grey.shade700,
@@ -596,52 +597,74 @@ class _CompareScreenState extends State<CompareScreen> {
                     const SizedBox(height: 14),
                     if (_selected.length >= 2) ...[
                       ..._buildCoreSpecRows(),
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Key Highlights',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF0F172A),
+                      if (_hasAnyFeatureChecklist()) ...[
+                        const SizedBox(height: 18),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Key Highlights',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
+                                ),
                               ),
                             ),
-                          ),
-                          Text(
-                            'Show Differences Only',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.grey.shade700,
+                            Text(
+                              'Show Differences Only',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade700,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          Switch.adaptive(
-                            value: _showDifferencesOnly,
-                            onChanged: (val) =>
-                                setState(() => _showDifferencesOnly = val),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      ..._buildKeyHighlightRows(),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Categorized Full Features',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F172A),
+                            const SizedBox(width: 4),
+                            Switch.adaptive(
+                              value: _showDifferencesOnly,
+                              onChanged: (val) =>
+                                  setState(() => _showDifferencesOnly = val),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      ..._buildCategorizedAccordions(),
+                        const SizedBox(height: 6),
+                        ..._buildKeyHighlightRows(),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Categorized Full Features',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        ..._buildCategorizedAccordions(),
+                      ],
                     ],
                   ],
                 ),
     );
+  }
+
+  bool _isEmptyCompareVal(String val) {
+    final t = val.trim().toLowerCase();
+    return t.isEmpty ||
+        t == '-' ||
+        t == 'n/a' ||
+        t == 'na' ||
+        t == '0' ||
+        t == 'price n/a' ||
+        t == 'price tba';
+  }
+
+  bool _hasAnyFeatureChecklist() {
+    final v1 = _selectedVariant1;
+    final v2 = _selectedVariant2;
+    return (v1?.includedFeatures.isNotEmpty ?? false) ||
+        (v2?.includedFeatures.isNotEmpty ?? false) ||
+        (v1?.missingFeatures.isNotEmpty ?? false) ||
+        (v2?.missingFeatures.isNotEmpty ?? false);
   }
 
   List<Widget> _buildCoreSpecRows() {
@@ -670,14 +693,14 @@ class _CompareScreenState extends State<CompareScreen> {
     final tank1 = _findSpecValue(v1, ['fuel tank capacity', 'tank capacity']);
     final tank2 = _findSpecValue(v2, ['fuel tank capacity', 'tank capacity']);
 
-    return [
+    final rows = <_CompareRow>[
       _CompareRow(
         label: 'Ex-Showroom Price',
         left: v1 != null
-            ? 'Rs. ${v1.exShowroomPriceLakh.toStringAsFixed(2)} Lakh'
+            ? PriceFormatter.formatLakh(v1.exShowroomPriceLakh)
             : m1.formattedPrice,
         right: v2 != null
-            ? 'Rs. ${v2.exShowroomPriceLakh.toStringAsFixed(2)} Lakh'
+            ? PriceFormatter.formatLakh(v2.exShowroomPriceLakh)
             : m2.formattedPrice,
         valueColor: const Color(0xFF0038A8),
         valueWeight: FontWeight.w700,
@@ -685,10 +708,10 @@ class _CompareScreenState extends State<CompareScreen> {
       _CompareRow(
         label: 'Est. On-Road Price',
         left: v1 != null
-            ? 'Rs. ${v1.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh'
+            ? PriceFormatter.formatLakh(v1.estimatedOnRoadLakh)
             : '-',
         right: v2 != null
-            ? 'Rs. ${v2.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh'
+            ? PriceFormatter.formatLakh(v2.estimatedOnRoadLakh)
             : '-',
         valueColor: const Color(0xFF059669),
         valueWeight: FontWeight.w800,
@@ -739,6 +762,10 @@ class _CompareScreenState extends State<CompareScreen> {
           right: tank2 ?? '-',
         ),
     ];
+
+    return rows
+        .where((r) => !(_isEmptyCompareVal(r.left) && _isEmptyCompareVal(r.right)))
+        .toList();
   }
 
   List<Widget> _buildKeyHighlightRows() {

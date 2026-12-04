@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../utils/price_formatter.dart';
+
 class CatalogModel {
   final int id;
   final String vehicleCategory;
@@ -64,8 +66,7 @@ class CatalogModel {
           ? 'Discontinued • ${productionYears!.replaceAll('-', '–')}'
           : 'Discontinued';
 
-  String get formattedPrice =>
-      startingPriceLakh > 0 ? 'Rs. ${startingPriceLakh.toStringAsFixed(2)} Lakh' : 'Price TBA';
+  String get formattedPrice => PriceFormatter.formatLakh(startingPriceLakh);
 
   double get numericMileage {
     final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(bestMileageDisplay ?? '');
@@ -103,7 +104,7 @@ class CatalogModel {
       bootSpaceLitres: (map['boot_space_litres'] as num?)?.toInt(),
       warrantySummary: _sanitizeText(map['warranty_summary']),
       quickSummary: _sanitizeText(map['quick_summary']) ??
-          '$brandStr $modelStr is a $seatCount-seater ${bodyStr ?? 'vehicle'} priced from Rs. ${startPrice.toStringAsFixed(2)}${maxPrice != null && maxPrice > startPrice ? ' to ${maxPrice.toStringAsFixed(2)}' : ''} Lakh.',
+          '$brandStr $modelStr is a $seatCount-seater ${bodyStr ?? 'vehicle'} priced from ${PriceFormatter.formatLakhRange(startPrice, maxPrice)}.',
       faceliftNotes: _sanitizeText(map['facelift_notes']),
       standardFeatures: _decodeStringList(map['standard_features']),
       colorOptions: _decodeMapList(map['color_options']),
@@ -293,13 +294,36 @@ class HomeFeedData {
   });
 }
 
+String stripHtmlTags(String raw) {
+  if (raw.isEmpty) return '';
+  var s = raw
+      .replaceAll(RegExp(r'</p>\s*<p[^>]*>', caseSensitive: false), '\n\n')
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n\n')
+      .replaceAll(RegExp(r'<[^>]*>'), ' ')
+      .replaceAll(RegExp(r'&nbsp;', caseSensitive: false), ' ')
+      .replaceAll(RegExp(r'&amp;', caseSensitive: false), '&')
+      .replaceAll(RegExp(r'&quot;', caseSensitive: false), '"')
+      .replaceAll(RegExp(r'&#0*39;|&apos;', caseSensitive: false), "'")
+      .replaceAll(RegExp(r'&lt;', caseSensitive: false), '<')
+      .replaceAll(RegExp(r'&gt;', caseSensitive: false), '>');
+  s = s.replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
+    final code = int.tryParse(m.group(1) ?? '');
+    return code != null ? String.fromCharCode(code) : '';
+  });
+  return s
+      .replaceAll(RegExp(r'[ \t]+'), ' ')
+      .replaceAll(RegExp(r' *\n *'), '\n')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+}
+
 String? _sanitizeText(dynamic raw) {
   if (raw == null) return null;
   if (raw is Map) {
     final nested = raw['summary'] ?? raw['description'] ?? raw['text'] ?? raw['content'] ?? raw['value'];
     return _sanitizeText(nested);
   }
-  final s = raw.toString().trim();
+  final s = stripHtmlTags(raw.toString());
   if (s.isEmpty || s == '[object Object]' || s.contains('[object Object]')) {
     return null;
   }

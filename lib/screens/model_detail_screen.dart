@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import '../utils/price_formatter.dart';
 import 'variant_detail_screen.dart';
 import 'vehicle_360_screen.dart';
 import 'vehicle_gallery_screen.dart';
@@ -218,10 +219,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            model.maxPriceLakh != null &&
-                                    model.maxPriceLakh! > model.startingPriceLakh
-                                ? 'Rs. ${model.startingPriceLakh.toStringAsFixed(2)} - ${model.maxPriceLakh!.toStringAsFixed(2)} Lakh (Ex-Showroom)'
-                                : '${model.formattedPrice} (Ex-Showroom)',
+                            '${PriceFormatter.formatLakhRange(model.startingPriceLakh, model.maxPriceLakh)} (Ex-Showroom)',
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: theme.colorScheme.primary,
                               fontWeight: FontWeight.w700,
@@ -243,13 +241,20 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                     ),
                                   ),
                                 ),
-                              if (model.bodyType != null) Chip(label: Text(model.bodyType!)),
-                              if (model.bestMileageDisplay != null)
+                              if (model.bodyType != null &&
+                                  model.bodyType!.trim().isNotEmpty &&
+                                  model.bodyType!.trim().toUpperCase() != 'N/A')
+                                Chip(label: Text(model.bodyType!)),
+                              if (model.bestMileageDisplay != null &&
+                                  model.bestMileageDisplay!.trim().isNotEmpty &&
+                                  model.bestMileageDisplay!.trim().toUpperCase() != 'N/A')
                                 Chip(label: Text(model.bestMileageDisplay!)),
-                              if (model.engineSummary != null)
+                              if (model.engineSummary != null &&
+                                  model.engineSummary!.trim().isNotEmpty &&
+                                  model.engineSummary!.trim().toUpperCase() != 'N/A')
                                 Chip(label: Text(model.engineSummary!)),
                               for (final fuel in model.fuelTypes)
-                                Chip(label: Text(fuel)),
+                                if (fuel.trim().isNotEmpty) Chip(label: Text(fuel)),
                             ],
                           ),
                           if (model.quickSummary != null &&
@@ -304,14 +309,17 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                   subtitle: Text(
                                     '${v.fuelType} • ${v.transmission}'
                                     '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}'
-                                    '\nEst. On-Road: Rs. ${v.estimatedOnRoadLakh.toStringAsFixed(2)} Lakh',
+                                    '\nEst. On-Road: ${PriceFormatter.formatLakh(v.estimatedOnRoadLakh)}',
                                   ),
                                   isThreeLine: true,
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        'Rs. ${v.exShowroomPriceLakh.toStringAsFixed(2)} L',
+                                        PriceFormatter.formatLakh(
+                                          v.exShowroomPriceLakh,
+                                          shortLakh: true,
+                                        ),
                                         style: TextStyle(
                                           fontWeight: FontWeight.w800,
                                           color: theme.colorScheme.primary,
