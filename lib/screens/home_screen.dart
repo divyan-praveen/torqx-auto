@@ -17,10 +17,10 @@ class HomeScreen extends StatefulWidget {
   });
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class HomeScreenState extends State<HomeScreen> {
   String _category = 'car';
   int _launchTabIndex = 0; // 0: Popular, 1: Latest, 2: Upcoming
   int _fuelTabIndex = 0; // 0: Best Mileage, 1: Electric, 2: CNG, 3: Hybrid
@@ -30,7 +30,20 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
 
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   List<CatalogModel>? _searchResults;
+
+  bool get hasActiveSearchOrFilter =>
+      _searchController.text.trim().isNotEmpty || _searchFocusNode.hasFocus;
+
+  void clearSearchAndReset() {
+    _searchController.clear();
+    _searchFocusNode.unfocus();
+    FocusScope.of(context).unfocus();
+    if (mounted) {
+      setState(() => _searchResults = null);
+    }
+  }
 
   @override
   void initState() {
@@ -47,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -196,6 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _searchController,
+            focusNode: _searchFocusNode,
             onChanged: _onSearchChanged,
             decoration: InputDecoration(
               hintText: 'Search cars, bikes, or breakdown help...',

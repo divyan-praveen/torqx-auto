@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
@@ -25,6 +26,8 @@ class _CompareScreenState extends State<CompareScreen> {
   List<CatalogVariant> _variants2 = const [];
   CatalogVariant? _selectedVariant1;
   CatalogVariant? _selectedVariant2;
+  String? _selectedFuelFilter1;
+  String? _selectedFuelFilter2;
   bool _loadingInitial = true;
   bool _showDifferencesOnly = false;
 
@@ -43,12 +46,38 @@ class _CompareScreenState extends State<CompareScreen> {
     }
   }
 
+  Future<void> _saveComparisonState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cat = widget.category == 'bike' ? 'bike' : 'car';
+      if (_selected.isNotEmpty) {
+        await prefs.setString('compare_${cat}_slot1_slug', _selected[0].slug);
+        if (_selectedVariant1 != null) {
+          await prefs.setInt(
+              'compare_${cat}_slot1_variant', _selectedVariant1!.id);
+        }
+      }
+      if (_selected.length > 1) {
+        await prefs.setString('compare_${cat}_slot2_slug', _selected[1].slug);
+        if (_selectedVariant2 != null) {
+          await prefs.setInt(
+              'compare_${cat}_slot2_variant', _selectedVariant2!.id);
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> _loadDefaultComparison() async {
     final popular = await CatalogDbService.instance.searchModels(
       category: widget.category,
-      limit: 3,
+      limit: 4,
     );
     final chosen = <CatalogModel>[];
+    CatalogVariant? restoredV1;
+    CatalogVariant? restoredV2;
+    List<CatalogVariant>? vList1;
+    List<CatalogVariant>? vList2;
+
     if (widget.initialModel != null) {
       chosen.add(widget.initialModel!);
       for (final m in popular) {
@@ -58,20 +87,79 @@ class _CompareScreenState extends State<CompareScreen> {
         }
       }
     } else {
-      chosen.addAll(popular.take(2));
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final cat = widget.category == 'bike' ? 'bike' : 'car';
+        final slug1 = prefs.getString('compare_${cat}_slot1_slug');
+        final varId1 = prefs.getInt('compare_${cat}_slot1_variant');
+        final slug2 = prefs.getString('compare_${cat}_slot2_slug');
+        final varId2 = prefs.getInt('compare_${cat}_slot2_variant');
+
+        if (slug1 != null && slug1.isNotEmpty) {
+          final d1 = await CatalogDbService.instance.getModelDetail(slug1);
+          if (d1 != null && d1.model.vehicleCategory == cat) {
+            chosen.add(d1.model);
+            vList1 = d1.variants;
+            if (varId1 != null) {
+              for (final v in d1.variants) {
+                if (v.id == varId1) {
+                  restoredV1 = v;
+                  break;
+                }
+              }
+            }
+          }
+        }
+        if (slug2 != null && slug2.isNotEmpty) {
+          final d2 = await CatalogDbService.instance.getModelDetail(slug2);
+          if (d2 != null && d2.model.vehicleCategory == cat) {
+            if (chosen.isEmpty) {
+              chosen.add(d2.model);
+              vList1 = d2.variants;
+            } else {
+              chosen.add(d2.model);
+              vList2 = d2.variants;
+              if (varId2 != null) {
+                for (final v in d2.variants) {
+                  if (v.id == varId2) {
+                    restoredV2 = v;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {}
+
+      for (final m in popular) {
+        if (chosen.length >= 2) break;
+        if (!chosen.any((c) => c.id == m.id)) {
+          chosen.add(m);
+        }
+      }
     }
-    final vLists = await Future.wait(
-      chosen.map((m) => CatalogDbService.instance.getVariantsForModel(m.id)),
-    );
+
+    vList1 ??= chosen.isNotEmpty
+        ? await CatalogDbService.instance.getVariantsForModel(chosen[0].id)
+        : const [];
+    vList2 ??= chosen.length > 1
+        ? await CatalogDbService.instance.getVariantsForModel(chosen[1].id)
+        : const [];
+
     if (!mounted) return;
     setState(() {
       _selected
         ..clear()
         ..addAll(chosen);
-      _variants1 = vLists.isNotEmpty ? vLists[0] : const [];
-      _variants2 = vLists.length > 1 ? vLists[1] : const [];
-      _selectedVariant1 = _variants1.isNotEmpty ? _variants1.first : null;
-      _selectedVariant2 = _variants2.isNotEmpty ? _variants2.first : null;
+      _variants1 = vList1!;
+      _variants2 = vList2!;
+      _selectedVariant1 =
+          restoredV1 ?? (_variants1.isNotEmpty ? _variants1.first : null);
+      _selectedVariant2 =
+          restoredV2 ?? (_variants2.isNotEmpty ? _variants2.first : null);
+      _selectedFuelFilter1 = null;
+      _selectedFuelFilter2 = null;
       _loadingInitial = false;
     });
   }
@@ -161,11 +249,14 @@ class _CompareScreenState extends State<CompareScreen> {
         if (slotIndex == 0) {
           _variants1 = variants;
           _selectedVariant1 = variants.isNotEmpty ? variants.first : null;
+          _selectedFuelFilter1 = null;
         } else {
           _variants2 = variants;
           _selectedVariant2 = variants.isNotEmpty ? variants.first : null;
+          _selectedFuelFilter2 = null;
         }
       });
+      _saveComparisonState();
     }
   }
 
@@ -213,7 +304,18 @@ class _CompareScreenState extends State<CompareScreen> {
     final showFuelChips = fuelOptions.length > 1;
     final showTxChips = txSet.contains('Manual') && txSet.contains('Automatic');
 
+    final savedFuel =
+        slotIndex == 0 ? _selectedFuelFilter1 : _selectedFuelFilter2;
     var selectedFuel = 'All';
+    if (savedFuel != null &&
+        (savedFuel == 'All' || fuelOptions.contains(savedFuel))) {
+      selectedFuel = savedFuel;
+    } else if (showFuelChips && current != null) {
+      final currentBucket = _normalizeFuelBucket(current.fuelType);
+      if (fuelOptions.contains(currentBucket)) {
+        selectedFuel = currentBucket;
+      }
+    }
     var selectedTx = 'All';
 
     final picked = await showModalBottomSheet<CatalogVariant>(
@@ -258,8 +360,14 @@ class _CompareScreenState extends State<CompareScreen> {
                               child: _VariantFilterChip(
                                 label: fuel,
                                 active: active,
-                                onTap: () =>
-                                    setModalState(() => selectedFuel = fuel),
+                                onTap: () {
+                                  if (slotIndex == 0) {
+                                    _selectedFuelFilter1 = fuel;
+                                  } else {
+                                    _selectedFuelFilter2 = fuel;
+                                  }
+                                  setModalState(() => selectedFuel = fuel);
+                                },
                               ),
                             );
                           }).toList(),
@@ -368,6 +476,7 @@ class _CompareScreenState extends State<CompareScreen> {
           _selectedVariant2 = picked;
         }
       });
+      _saveComparisonState();
     }
   }
 

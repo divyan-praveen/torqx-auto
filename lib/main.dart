@@ -51,6 +51,7 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  final GlobalKey<HomeScreenState> _homeKey = GlobalKey<HomeScreenState>();
   int _currentIndex = 0;
   String _activeCategory = 'car';
   DateTime? _lastBackPressTime;
@@ -63,6 +64,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final pages = [
       HomeScreen(
+        key: _homeKey,
         onOpenSosTab: _openSosTab,
         onCategoryChanged: (cat) {
           if (_activeCategory != cat) {
@@ -85,7 +87,13 @@ class _MainShellState extends State<MainShell> {
           return;
         }
 
-        // 2. Already on Explore Home -> require 2 back presses within 2 seconds to exit
+        // 2. If on Explore Home with active search or keyboard focus, clear search first
+        if (_homeKey.currentState?.hasActiveSearchOrFilter ?? false) {
+          _homeKey.currentState?.clearSearchAndReset();
+          return;
+        }
+
+        // 3. Already on clean Explore Home -> require 2 back presses within 2 seconds to exit
         final now = DateTime.now();
         if (_lastBackPressTime == null ||
             now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
