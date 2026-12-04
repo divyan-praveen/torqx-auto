@@ -28,12 +28,47 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
     _loadVariantById();
   }
 
+  int _countSpecKeys(CatalogVariant v) {
+    int count = 0;
+    for (final section in v.specifications.values) {
+      if (section is Map) {
+        count += section.length;
+      }
+    }
+    return count > 0 ? count : v.fullSpecifications.length;
+  }
+
   Future<void> _loadVariantById() async {
     final fresh = await CatalogDbService.instance.getVariantById(widget.variant.id);
-    if (!mounted || fresh == null) return;
-    setState(() {
-      _variant = fresh;
-    });
+    if (!mounted) return;
+    if (fresh != null) {
+      setState(() {
+        _variant = fresh;
+      });
+    }
+
+    final current = fresh ?? _variant;
+    final needsRemote = _countSpecKeys(current) <= 9 ||
+        (current.includedFeatures.isEmpty && current.missingFeatures.isEmpty);
+    if (needsRemote) {
+      final detail = await CatalogDbService.instance
+          .fetchAndCacheModelDetail(widget.model.slug);
+      if (!mounted || detail == null) return;
+      CatalogVariant? matched;
+      for (final item in detail.variants) {
+        if (item.id == current.id ||
+            item.variantName.toLowerCase() ==
+                current.variantName.toLowerCase()) {
+          matched = item;
+          break;
+        }
+      }
+      if (matched != null) {
+        setState(() {
+          _variant = matched!;
+        });
+      }
+    }
   }
 
   Map<String, List<String>> _groupFeatures(List<Map<String, String>> items) {

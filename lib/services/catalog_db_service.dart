@@ -34,12 +34,12 @@ class CatalogDbService {
     var needsReseed = false;
     final db = await openDatabase(
       dbPath,
-      version: 11,
+      version: 12,
       onCreate: (db, version) async {
         await _createAllTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 11) {
+        if (oldVersion < 12) {
           await db.execute('DROP TABLE IF EXISTS variants');
           await db.execute('DROP TABLE IF EXISTS models');
           await db.execute('DROP TABLE IF EXISTS brands');
