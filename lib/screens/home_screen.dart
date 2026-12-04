@@ -104,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final isCars = _category == 'car';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF2F3F5),
       body: SafeArea(
         child: Column(
           children: [
@@ -543,11 +543,10 @@ class _HomeScreenState extends State<HomeScreen> {
               margin: EdgeInsets.zero,
               color: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: Colors.grey.shade200),
+                borderRadius: BorderRadius.circular(24),
               ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(24),
                 onTap: () => _openDetail(model),
                 child: Padding(
                   padding: const EdgeInsets.all(10),
@@ -728,7 +727,7 @@ class _CategoryPill extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0038A8) : Colors.transparent,
+          color: selected ? const Color(0xFF18181B) : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -770,15 +769,15 @@ class _TabStrip extends StatelessWidget {
             label: Text(labels[index]),
             selected: active,
             onSelected: (_) => onSelect(index),
-            selectedColor: const Color(0xFF0038A8),
+            selectedColor: const Color(0xFF18181B),
             backgroundColor: Colors.white,
             labelStyle: TextStyle(
-              color: active ? Colors.white : Colors.grey.shade800,
+              color: active ? Colors.white : const Color(0xFF374151),
               fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
             side: BorderSide(
-              color: active ? const Color(0xFF0038A8) : Colors.grey.shade300,
+              color: active ? const Color(0xFF18181B) : const Color(0xFFE5E7EB),
             ),
             showCheckmark: false,
           );

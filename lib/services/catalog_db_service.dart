@@ -484,6 +484,20 @@ class CatalogDbService {
     return rows.map(CatalogVariant.fromMap).toList();
   }
 
+  Future<String?> getBrandLogoUrl(String brand, String category) async {
+    final db = await database;
+    final rows = await db.query(
+      'brands',
+      columns: ['logo_url'],
+      where: 'LOWER(brand) = ? AND vehicle_category = ?',
+      whereArgs: [brand.trim().toLowerCase(), category == 'bike' ? 'bike' : 'car'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final url = (rows.first['logo_url'] ?? '').toString().trim();
+    return url.isEmpty ? null : url;
+  }
+
   Future<List<CatalogBrand>> getBrands({required String category}) async {
     final db = await database;
     final where = category == 'all' ? null : 'vehicle_category = ?';

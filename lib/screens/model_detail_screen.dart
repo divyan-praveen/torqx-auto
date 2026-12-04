@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -5,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
+import 'compare_screen.dart';
 import 'variant_detail_screen.dart';
 import 'vehicle_360_screen.dart';
 import 'vehicle_gallery_screen.dart';
@@ -26,9 +29,13 @@ class ModelDetailScreen extends StatefulWidget {
 class _ModelDetailScreenState extends State<ModelDetailScreen> {
   CatalogModelDetail? _detail;
   bool _loading = true;
+  String? _brandLogoUrl;
 
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _variantsSectionKey = GlobalKey();
   final PageController _heroPageController = PageController();
   int _heroPageIndex = 0;
+  int _selectedVariantIndex = 0;
   bool _showColourStrip = false;
   int? _selectedColorIndex;
 
@@ -40,19 +47,26 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _heroPageController.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     final detail = await CatalogDbService.instance.getModelDetail(widget.slug);
+    final m = detail?.model ?? widget.initialModel;
+    String? logo;
+    if (m != null) {
+      logo = await CatalogDbService.instance
+          .getBrandLogoUrl(m.brand, m.vehicleCategory);
+    }
     if (!mounted) return;
     setState(() {
       _detail = detail;
+      _brandLogoUrl = logo;
       _loading = false;
     });
 
-    final m = detail?.model ?? widget.initialModel;
     final missingMedia = m == null ||
         m.galleryImages.isEmpty ||
         m.colorOptions.any(
@@ -102,7 +116,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   }
 
   Color _parseHex(String raw) {
-    final cleaned = raw.replaceAll('#', '').trim();
+    final cleaned = raw.split(',').first.replaceAll('#', '').trim();
     if (cleaned.length == 6) {
       final val = int.tryParse('FF$cleaned', radix: 16);
       if (val != null) return Color(val);
@@ -110,20 +124,272 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return Colors.grey.shade400;
   }
 
+  void _scrollToVariants() {
+    final ctx = _variantsSectionKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _showVariantPicker(List<CatalogVariant> variants) {
+    if (variants.isEmpty) return;
+    showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5E7EB),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Select Variant',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: variants.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                  itemBuilder: (_, idx) {
+                    final v = variants[idx];
+                    final selected = idx == _selectedVariantIndex;
+                    return ListTile(
+                      onTap: () => Navigator.of(ctx).pop(idx),
+                      title: Text(
+                        v.variantName,
+                        style: TextStyle(
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w600,
+                          color: const Color(0xFF111827),
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${v.fuelType} • ${v.transmission}'
+                        '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                      trailing: Text(
+                        PriceFormatter.formatLakh(v.exShowroomPriceLakh,
+                            shortLakh: true),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ).then((picked) {
+      if (picked != null && mounted) {
+        setState(() => _selectedVariantIndex = picked);
+      }
+    });
+  }
+
+  void _showEmiCalculator(CatalogModel model, CatalogVariant? variant) {
+    final baseLakh = variant != null && variant.estimatedOnRoadLakh > 0
+        ? variant.estimatedOnRoadLakh
+        : (model.startingPriceLakh > 0 ? model.startingPriceLakh * 1.14 : 8.0);
+    final totalPrice = (baseLakh * 100000).roundToDouble();
+    double downPaymentPct = 20;
+    double interestRate = 9.2;
+    int tenureMonths = 60;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final loanAmount = totalPrice * (1 - downPaymentPct / 100);
+            final r = interestRate / 12 / 100;
+            final n = tenureMonths;
+            final emi = r > 0
+                ? (loanAmount * r * math.pow(1 + r, n)) /
+                    (math.pow(1 + r, n) - 1)
+                : loanAmount / n;
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE5E7EB),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'EMI Calculator • ${model.displayTitle}',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF2F3F5),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Estimated Monthly EMI',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF4B5563),
+                            ),
+                          ),
+                          Text(
+                            '${PriceFormatter.formatLakh(emi / 100000)}/mo',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Down Payment: ${downPaymentPct.round()}% (${PriceFormatter.formatLakh((totalPrice * downPaymentPct / 100) / 100000)})',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF374151),
+                      ),
+                    ),
+                    Slider(
+                      value: downPaymentPct,
+                      min: 10,
+                      max: 60,
+                      divisions: 10,
+                      activeColor: const Color(0xFF18181B),
+                      onChanged: (v) => setModalState(() => downPaymentPct = v),
+                    ),
+                    Text(
+                      'Interest Rate: ${interestRate.toStringAsFixed(1)}% p.a.',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF374151),
+                      ),
+                    ),
+                    Slider(
+                      value: interestRate,
+                      min: 7.0,
+                      max: 15.0,
+                      divisions: 16,
+                      activeColor: const Color(0xFF18181B),
+                      onChanged: (v) => setModalState(() => interestRate = v),
+                    ),
+                    Text(
+                      'Tenure: $tenureMonths months (${(tenureMonths / 12).toStringAsFixed(0)} yrs)',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF374151),
+                      ),
+                    ),
+                    Slider(
+                      value: tenureMonths.toDouble(),
+                      min: 12,
+                      max: 84,
+                      divisions: 6,
+                      activeColor: const Color(0xFF18181B),
+                      onChanged: (v) =>
+                          setModalState(() => tenureMonths = v.round()),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = _detail?.model ?? widget.initialModel;
     final variants = _detail?.variants ?? const <CatalogVariant>[];
-    final theme = Theme.of(context);
+    final selectedVariant = variants.isNotEmpty
+        ? variants[_selectedVariantIndex.clamp(0, variants.length - 1)]
+        : null;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        title: Text(model?.displayTitle ?? 'Vehicle Details'),
+        backgroundColor: const Color(0xFFF2F3F5),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(
+          model?.displayTitle ?? 'Vehicle Details',
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 17,
+            color: Color(0xFF111827),
+          ),
+        ),
         actions: [
           if (model != null)
             IconButton(
-              icon: const Icon(Icons.share_outlined),
+              icon: const Icon(Icons.share_outlined, color: Color(0xFF111827)),
               onPressed: () {
                 Share.share(
                   '${model.displayTitle} (${model.formattedPrice}) — Explore specs & variants on TorqX Auto!',
@@ -137,151 +403,117 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           : model == null
               ? const Center(child: Text('Vehicle not found in local catalog.'))
               : ListView(
-                  padding: EdgeInsets.zero,
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                   children: [
-                    _buildHeroStage(model),
-                    _buildHeroLabel(model),
-                    if (_showColourStrip && model.colorOptions.isNotEmpty)
-                      _buildColourSwatchStrip(model),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            model.displayTitle,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${PriceFormatter.formatLakhRange(model.startingPriceLakh, model.maxPriceLakh)} (Ex-Showroom)',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              if (model.isDiscontinued)
-                                Chip(
-                                  backgroundColor: Colors.grey.shade200,
-                                  label: Text(
-                                    model.discontinuedLabel,
-                                    style: TextStyle(
-                                      color: Colors.grey.shade800,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              if (model.bodyType != null &&
-                                  model.bodyType!.trim().isNotEmpty &&
-                                  model.bodyType!.trim().toUpperCase() != 'N/A')
-                                Chip(label: Text(model.bodyType!)),
-                              if (model.bestMileageDisplay != null &&
-                                  model.bestMileageDisplay!.trim().isNotEmpty &&
-                                  model.bestMileageDisplay!.trim().toUpperCase() != 'N/A')
-                                Chip(label: Text(model.bestMileageDisplay!)),
-                              if (model.engineSummary != null &&
-                                  model.engineSummary!.trim().isNotEmpty &&
-                                  model.engineSummary!.trim().toUpperCase() != 'N/A')
-                                Chip(label: Text(model.engineSummary!)),
-                              for (final fuel in model.fuelTypes)
-                                if (fuel.trim().isNotEmpty) Chip(label: Text(fuel)),
-                            ],
-                          ),
-                          if (model.quickSummary != null &&
-                              model.quickSummary!.isNotEmpty) ...[
-                            const SizedBox(height: 16),
-                            Text(
-                              'Overview',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              model.quickSummary!,
-                              style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-                            ),
-                          ],
-                          const SizedBox(height: 20),
-                          Text(
-                            'Variants (${variants.length})',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          if (_loading)
-                            const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Center(child: CircularProgressIndicator()),
-                            )
-                          else if (variants.isEmpty)
-                            const Text('No variant breakdown available.')
-                          else
-                            ...variants.map(
-                              (v) => Card(
-                                margin: const EdgeInsets.only(bottom: 10),
-                                child: ListTile(
-                                  onTap: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => VariantDetailScreen(
-                                          model: model,
-                                          variant: v,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  title: Text(
-                                    v.variantName,
-                                    style: const TextStyle(fontWeight: FontWeight.w700),
-                                  ),
-                                  subtitle: Text(
-                                    '${v.fuelType} • ${v.transmission}'
-                                    '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}'
-                                    '\nEst. On-Road: ${PriceFormatter.formatLakh(v.estimatedOnRoadLakh)}',
-                                  ),
-                                  isThreeLine: true,
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        PriceFormatter.formatLakh(
-                                          v.exShowroomPriceLakh,
-                                          shortLakh: true,
-                                        ),
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          color: theme.colorScheme.primary,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        Icons.chevron_right,
-                                        size: 20,
-                                        color: Colors.grey.shade500,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                    _buildTopTitleHeader(model),
+                    const SizedBox(height: 16),
+                    _buildShowcaseCard(model, variants, selectedVariant),
+                    const SizedBox(height: 22),
+                    _buildOverviewStatsSection(model, selectedVariant),
+                    const SizedBox(height: 22),
+                    _buildNextMoveSection(model, variants, selectedVariant),
+                    if (model.quickSummary != null &&
+                        model.quickSummary!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 22),
+                      _buildOverviewCard(model),
+                    ],
+                    const SizedBox(height: 22),
+                    _buildVariantsSection(model, variants),
                   ],
                 ),
     );
   }
 
-  Widget _buildHeroStage(CatalogModel model) {
+  Widget _buildTopTitleHeader(CatalogModel model) {
+    final bodyLabel = (model.bodyType != null &&
+            model.bodyType!.trim().isNotEmpty &&
+            model.bodyType!.trim().toUpperCase() != 'N/A')
+        ? model.bodyType!.trim()
+        : (model.vehicleCategory == 'bike' ? 'Two-Wheeler' : 'Car');
+    final subtitle = model.vehicleCategory == 'bike'
+        ? 'A dynamic $bodyLabel built for Indian roads'
+        : 'A versatile ${model.seatingCapacity}-seater $bodyLabel';
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                model.displayTitle,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: Color(0xFF111827),
+                  height: 1.15,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: Color(0xFF4B5563),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              if (model.isDiscontinued) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    model.discontinuedLabel,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF374151),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            PriceFormatter.formatLakhRange(
+              model.startingPriceLakh,
+              model.maxPriceLakh,
+              shortLakh: true,
+            ),
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildShowcaseCard(
+    CatalogModel model,
+    List<CatalogVariant> variants,
+    CatalogVariant? selectedVariant,
+  ) {
     final images = _heroImages(model);
     final selectedColor = (_selectedColorIndex != null &&
             _selectedColorIndex! >= 0 &&
@@ -293,182 +525,369 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 .toString())
             .trim();
 
-    return SizedBox(
-      width: double.infinity,
-      height: 270,
-      child: Stack(
-        fit: StackFit.expand,
+    final activeViewLabel = _activeHeroLabel(model);
+    final topLeftLabel = selectedVariant != null
+        ? 'VARIANT: ${selectedVariant.variantName.toUpperCase()}'
+        : (activeViewLabel.isNotEmpty
+            ? activeViewLabel.toUpperCase()
+            : model.brand.toUpperCase());
+
+    final visibleSlideCount = images.length.clamp(1, 5);
+    final activeSlide =
+        _heroPageIndex.clamp(0, visibleSlideCount - 1);
+
+    final onRoadPrice = selectedVariant != null &&
+            selectedVariant.estimatedOnRoadLakh > 0
+        ? PriceFormatter.formatLakh(selectedVariant.estimatedOnRoadLakh)
+        : PriceFormatter.formatLakh(
+            model.startingPriceLakh > 0 ? model.startingPriceLakh * 1.14 : 0);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(color: Colors.white),
-          if (selectedColorUrl.isNotEmpty)
-            GestureDetector(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => VehicleGalleryScreen(
-                      model: model,
-                      initialTabIndex: 1,
-                    ),
-                  ),
-                );
-              },
-              child: CachedNetworkImage(
-                key: ValueKey(selectedColorUrl),
-                imageUrl: selectedColorUrl,
-                fit: BoxFit.contain,
-                placeholder: (_, _) => const Center(
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                errorWidget: (_, _, _) => const Icon(
-                  Icons.directions_car_outlined,
-                  size: 64,
-                  color: Colors.grey,
-                ),
-              ),
-            )
-          else
-            PageView.builder(
-              controller: _heroPageController,
-              itemCount: images.length,
-              onPageChanged: (idx) => setState(() => _heroPageIndex = idx),
-              itemBuilder: (context, idx) {
-                return GestureDetector(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => VehicleGalleryScreen(
-                          model: model,
-                          initialTabIndex: 0,
-                        ),
-                      ),
-                    );
-                  },
-                  child: CachedNetworkImage(
-                    key: ValueKey(images[idx]),
-                    imageUrl: images[idx],
-                    fit: BoxFit.cover,
-                    placeholder: (_, _) => const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    errorWidget: (_, _, _) => const Icon(
-                      Icons.directions_car_outlined,
-                      size: 64,
-                      color: Colors.grey,
-                    ),
-                  ),
-                );
-              },
-            ),
-          // Bottom subtle scrim for indicator legibility
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 64,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.28),
-                    ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  topLeftLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: Color(0xFF6B7280),
                   ),
                 ),
               ),
-            ),
-          ),
-          // Animated pill page indicators centered at bottom
-          if (selectedColorUrl.isEmpty && images.length > 1)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 14,
-              child: IgnorePointer(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(
-                    images.length > 8 ? 8 : images.length,
-                    (idx) {
-                      final active = (_heroPageIndex % (images.length > 8 ? 8 : images.length)) == idx;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        height: 6,
-                        width: active ? 20 : 6,
-                        decoration: BoxDecoration(
-                          color: active ? Colors.white : Colors.white.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      );
-                    },
+              if (images.length > 1) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                ),
-              ),
-            ),
-          // Bottom-left floating 360° and Colour Palette circular buttons
-          Positioned(
-            left: 14,
-            bottom: 14,
-            child: Row(
-              children: [
-                if (model.galleryImages.length > 1 ||
-                    model.colorOptions.length > 1)
-                  _FloatingHeroButton(
-                    tooltip: '360° Exterior View',
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => Vehicle360Screen(model: model),
-                        ),
-                      );
-                    },
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.threesixty_rounded,
-                            size: 20, color: Color(0xFF0F172A)),
-                        Text(
-                          '360°',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                            height: 1.0,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(visibleSlideCount, (idx) {
+                      final isActive =
+                          selectedColorUrl.isEmpty && idx == activeSlide;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedColorIndex = null;
+                            _showColourStrip = false;
+                            _heroPageIndex = idx;
+                          });
+                          if (_heroPageController.hasClients) {
+                            _heroPageController.animateToPage(
+                              idx,
+                              duration: const Duration(milliseconds: 240),
+                              curve: Curves.easeOut,
+                            );
+                          }
+                        },
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isActive
+                                ? const Color(0xFF18181B)
+                                : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${idx + 1}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: isActive
+                                  ? Colors.white
+                                  : const Color(0xFF6B7280),
+                            ),
                           ),
                         ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              width: double.infinity,
+              height: 230,
+              color: const Color(0xFFE8EAED),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (selectedColorUrl.isNotEmpty)
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => VehicleGalleryScreen(
+                              model: model,
+                              initialTabIndex: 1,
+                            ),
+                          ),
+                        );
+                      },
+                      child: CachedNetworkImage(
+                        key: ValueKey(selectedColorUrl),
+                        imageUrl: selectedColorUrl,
+                        fit: BoxFit.contain,
+                        placeholder: (_, _) => const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        errorWidget: (_, _, _) => const Icon(
+                          Icons.directions_car_outlined,
+                          size: 56,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    )
+                  else
+                    PageView.builder(
+                      controller: _heroPageController,
+                      itemCount: images.length,
+                      onPageChanged: (idx) =>
+                          setState(() => _heroPageIndex = idx),
+                      itemBuilder: (context, idx) {
+                        return GestureDetector(
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => VehicleGalleryScreen(
+                                  model: model,
+                                  initialTabIndex: 0,
+                                ),
+                              ),
+                            );
+                          },
+                          child: CachedNetworkImage(
+                            key: ValueKey(images[idx]),
+                            imageUrl: images[idx],
+                            fit: BoxFit.cover,
+                            placeholder: (_, _) => const Center(
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            errorWidget: (_, _, _) => const Icon(
+                              Icons.directions_car_outlined,
+                              size: 56,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  Positioned(
+                    left: 12,
+                    bottom: 12,
+                    child: Row(
+                      children: [
+                        if (model.galleryImages.length > 1 ||
+                            model.colorOptions.length > 1)
+                          _FloatingHeroButton(
+                            tooltip: '360° Exterior View',
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => Vehicle360Screen(model: model),
+                                ),
+                              );
+                            },
+                            child: const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.threesixty_rounded,
+                                    size: 18, color: Color(0xFF111827)),
+                                Text(
+                                  '360°',
+                                  style: TextStyle(
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF111827),
+                                    height: 1.0,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (model.colorOptions.isNotEmpty) ...[
+                          if (model.galleryImages.length > 1 ||
+                              model.colorOptions.length > 1)
+                            const SizedBox(width: 8),
+                          _FloatingHeroButton(
+                            tooltip: 'Colour Options',
+                            active: _showColourStrip,
+                            onTap: () {
+                              setState(() {
+                                _showColourStrip = !_showColourStrip;
+                                if (!_showColourStrip) {
+                                  _selectedColorIndex = null;
+                                } else {
+                                  _selectedColorIndex ??= 0;
+                                  _heroPageIndex = 0;
+                                }
+                              });
+                            },
+                            child: Icon(
+                              Icons.palette_outlined,
+                              size: 20,
+                              color: _showColourStrip
+                                  ? const Color(0xFFE11D48)
+                                  : const Color(0xFF111827),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                if (model.colorOptions.isNotEmpty) ...[
-                  if (model.galleryImages.length > 1 ||
-                      model.colorOptions.length > 1)
-                    const SizedBox(width: 10),
-                  _FloatingHeroButton(
-                    tooltip: 'Colour Options',
-                    active: _showColourStrip,
-                    onTap: () {
-                      setState(() {
-                        _showColourStrip = !_showColourStrip;
-                        if (!_showColourStrip) {
-                          _selectedColorIndex = null;
-                        } else {
-                          _selectedColorIndex ??= 0;
-                          _heroPageIndex = 0;
-                        }
-                      });
-                    },
-                    child: Icon(
-                      Icons.palette_outlined,
-                      size: 22,
-                      color: _showColourStrip
-                          ? const Color(0xFFE11D48)
-                          : const Color(0xFF0F172A),
-                    ),
-                  ),
                 ],
+              ),
+            ),
+          ),
+          if (activeViewLabel.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                activeViewLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF475569),
+                ),
+              ),
+            ),
+          ],
+          if (_showColourStrip && model.colorOptions.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _buildColourSwatchStrip(model),
+          ],
+          const SizedBox(height: 14),
+          InkWell(
+            onTap: variants.length > 1 ? () => _showVariantPicker(variants) : null,
+            borderRadius: BorderRadius.circular(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: _brandLogoUrl != null
+                      ? CachedNetworkImage(
+                          imageUrl: _brandLogoUrl!,
+                          fit: BoxFit.contain,
+                          errorWidget: (_, _, _) => Center(
+                            child: Text(
+                              model.brand.isNotEmpty ? model.brand[0] : 'T',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 18,
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Center(
+                          child: Text(
+                            model.brand.isNotEmpty ? model.brand[0] : 'T',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              selectedVariant?.variantName ?? model.modelName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                          ),
+                          if (variants.length > 1) ...[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: Color(0xFF6B7280),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        selectedVariant != null
+                            ? '${selectedVariant.fuelType} • ${selectedVariant.transmission}'
+                            : model.fuelTypes.join(', '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF6B7280),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text(
+                      'Est. On-Road',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF6B7280),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      onRoadPrice,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -477,25 +896,414 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     );
   }
 
-  Widget _buildHeroLabel(CatalogModel model) {
-    final label = _activeHeroLabel(model);
-    if (label.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Container(
-      width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: Color(0xFF475569),
+  Widget _buildOverviewStatsSection(
+    CatalogModel model,
+    CatalogVariant? selectedVariant,
+  ) {
+    final typeText = (model.bodyType != null &&
+            model.bodyType!.trim().isNotEmpty &&
+            model.bodyType!.trim().toUpperCase() != 'N/A')
+        ? model.bodyType!.trim()
+        : (model.vehicleCategory == 'bike' ? '2-Wheeler' : 'Car');
+
+    final engineText = selectedVariant?.engineCc != null &&
+            selectedVariant!.engineCc! > 0
+        ? '${selectedVariant.engineCc} cc'
+        : (model.engineSummary != null &&
+                model.engineSummary!.trim().isNotEmpty &&
+                model.engineSummary!.trim().toUpperCase() != 'N/A'
+            ? model.engineSummary!.trim()
+            : '—');
+
+    final fuelText = selectedVariant != null &&
+            selectedVariant.fuelType.trim().isNotEmpty
+        ? selectedVariant.fuelType.trim()
+        : (model.fuelTypes.isNotEmpty ? model.fuelTypes.first : 'Petrol');
+
+    final statusBadge = model.isDiscontinued
+        ? 'DISCONTINUED'
+        : '▲ ${model.launchStatus.toUpperCase()}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Overview Stats',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF111827),
+          ),
         ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Type',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        typeText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: model.isDiscontinued
+                              ? const Color(0xFFF3F4F6)
+                              : const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          statusBadge,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: model.isDiscontinued
+                                ? const Color(0xFF4B5563)
+                                : const Color(0xFF15803D),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(
+                  width: 24,
+                  thickness: 1,
+                  color: Color(0xFFE5E7EB),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Engine',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        engineText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(
+                  width: 24,
+                  thickness: 1,
+                  color: Color(0xFFE5E7EB),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Fuel',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF6B7280),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        fuelText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNextMoveSection(
+    CatalogModel model,
+    List<CatalogVariant> variants,
+    CatalogVariant? selectedVariant,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Your next move',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF111827),
+              ),
+            ),
+            GestureDetector(
+              onTap: _scrollToVariants,
+              child: const Row(
+                children: [
+                  Text(
+                    'View more',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF4B5563),
+                    ),
+                  ),
+                  SizedBox(width: 2),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: Color(0xFF4B5563),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            children: [
+              _NextMoveRow(
+                icon: Icons.menu_book_outlined,
+                title: 'Explore Variants & Specs',
+                subtitle: 'Compare all ${variants.length} trims & features',
+                buttonLabel: 'View All',
+                onPressed: () {
+                  if (selectedVariant != null) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => VariantDetailScreen(
+                          model: model,
+                          variant: selectedVariant,
+                        ),
+                      ),
+                    );
+                  } else {
+                    _scrollToVariants();
+                  }
+                },
+              ),
+              const Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: Color(0xFFF1F5F9),
+              ),
+              _NextMoveRow(
+                icon: Icons.calculate_outlined,
+                title: 'Calculate EMI',
+                subtitle: 'Customise your finance plan',
+                buttonLabel: 'Calculate',
+                onPressed: () => _showEmiCalculator(model, selectedVariant),
+              ),
+              const Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: Color(0xFFF1F5F9),
+              ),
+              _NextMoveRow(
+                icon: Icons.compare_arrows_rounded,
+                title: 'Compare Vehicle',
+                subtitle: 'Side-by-side with rivals',
+                buttonLabel: 'Compare',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CompareScreen(
+                        category: model.vehicleCategory,
+                        initialModel: model,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOverviewCard(CatalogModel model) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Overview',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            model.quickSummary!,
+            style: const TextStyle(
+              fontSize: 13.5,
+              height: 1.5,
+              color: Color(0xFF374151),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVariantsSection(
+    CatalogModel model,
+    List<CatalogVariant> variants,
+  ) {
+    return Container(
+      key: _variantsSectionKey,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Variants (${variants.length})',
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (variants.isEmpty)
+            const Text(
+              'No variant breakdown available.',
+              style: TextStyle(color: Color(0xFF6B7280)),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: variants.length,
+              separatorBuilder: (_, _) =>
+                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              itemBuilder: (context, idx) {
+                final v = variants[idx];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => VariantDetailScreen(
+                          model: model,
+                          variant: v,
+                        ),
+                      ),
+                    );
+                  },
+                  title: Text(
+                    v.variantName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${v.fuelType} • ${v.transmission}'
+                    '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}'
+                    '\nEst. On-Road: ${PriceFormatter.formatLakh(v.estimatedOnRoadLakh)}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                  isThreeLine: true,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        PriceFormatter.formatLakh(
+                          v.exShowroomPriceLakh,
+                          shortLakh: true,
+                        ),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: Color(0xFF9CA3AF),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
       ),
     );
   }
@@ -506,8 +1314,11 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     final activeName = (colors[activeIdx]['name'] ?? 'Colour').toString();
 
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -518,7 +1329,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
-                  color: Color(0xFF0F172A),
+                  color: Color(0xFF111827),
                 ),
               ),
               const Spacer(),
@@ -527,12 +1338,12 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   _showColourStrip = false;
                   _selectedColorIndex = null;
                 }),
-                child: Text(
+                child: const Text(
                   'Reset to Gallery',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: Color(0xFF18181B),
                   ),
                 ),
               ),
@@ -561,7 +1372,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: isSelected
-                            ? const Color(0xFFE11D48)
+                            ? const Color(0xFF18181B)
                             : Colors.grey.shade300,
                         width: isSelected ? 2.2 : 1,
                       ),
@@ -575,6 +1386,87 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   ),
                 );
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NextMoveRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String buttonLabel;
+  final VoidCallback onPressed;
+
+  const _NextMoveRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.buttonLabel,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: const BoxDecoration(
+              color: Color(0xFFF3F4F6),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 20, color: const Color(0xFF111827)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF111827),
+              side: const BorderSide(color: Color(0xFF18181B), width: 1.2),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              buttonLabel,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -607,14 +1499,14 @@ class _FloatingHeroButton extends StatelessWidget {
               ? const BorderSide(color: Color(0xFFE11D48), width: 1.5)
               : BorderSide.none,
         ),
-        elevation: 4,
+        elevation: 3,
         shadowColor: Colors.black26,
         child: InkWell(
           onTap: onTap,
           customBorder: const CircleBorder(),
           child: SizedBox(
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             child: Center(child: child),
           ),
         ),

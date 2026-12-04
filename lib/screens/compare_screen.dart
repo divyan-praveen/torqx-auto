@@ -7,8 +7,13 @@ import '../utils/price_formatter.dart';
 
 class CompareScreen extends StatefulWidget {
   final String category;
+  final CatalogModel? initialModel;
 
-  const CompareScreen({super.key, this.category = 'car'});
+  const CompareScreen({
+    super.key,
+    this.category = 'car',
+    this.initialModel,
+  });
 
   @override
   State<CompareScreen> createState() => _CompareScreenState();
@@ -41,16 +46,28 @@ class _CompareScreenState extends State<CompareScreen> {
   Future<void> _loadDefaultComparison() async {
     final popular = await CatalogDbService.instance.searchModels(
       category: widget.category,
-      limit: 2,
+      limit: 3,
     );
+    final chosen = <CatalogModel>[];
+    if (widget.initialModel != null) {
+      chosen.add(widget.initialModel!);
+      for (final m in popular) {
+        if (m.id != widget.initialModel!.id) {
+          chosen.add(m);
+          break;
+        }
+      }
+    } else {
+      chosen.addAll(popular.take(2));
+    }
     final vLists = await Future.wait(
-      popular.map((m) => CatalogDbService.instance.getVariantsForModel(m.id)),
+      chosen.map((m) => CatalogDbService.instance.getVariantsForModel(m.id)),
     );
     if (!mounted) return;
     setState(() {
       _selected
         ..clear()
-        ..addAll(popular);
+        ..addAll(chosen);
       _variants1 = vLists.isNotEmpty ? vLists[0] : const [];
       _variants2 = vLists.length > 1 ? vLists[1] : const [];
       _selectedVariant1 = _variants1.isNotEmpty ? _variants1.first : null;
@@ -453,7 +470,11 @@ class _CompareScreenState extends State<CompareScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Compare Vehicles')),
+      backgroundColor: const Color(0xFFF2F3F5),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF2F3F5),
+        title: const Text('Compare Vehicles'),
+      ),
       body: _loadingInitial
           ? const Center(child: CircularProgressIndicator())
           : _selected.isEmpty
@@ -472,6 +493,11 @@ class _CompareScreenState extends State<CompareScreen> {
 
                         return Expanded(
                           child: Card(
+                            elevation: 0,
+                            color: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                            ),
                             margin: EdgeInsets.only(
                               right: idx == 0 ? 6 : 0,
                               left: idx == 1 ? 6 : 0,

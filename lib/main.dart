@@ -17,7 +17,7 @@ class TorqXAutoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const primary = Color(0xFF0038A8);
     const accent = Color(0xFFE11D48);
-    const surface = Color(0xFFF8FAFC);
+    const surface = Color(0xFFF2F3F5);
 
     return MaterialApp(
       title: 'TorqX Auto',
@@ -32,10 +32,10 @@ class TorqXAutoApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: surface,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF0F172A),
+          backgroundColor: Color(0xFFF2F3F5),
+          foregroundColor: Color(0xFF111827),
           elevation: 0,
-          scrolledUnderElevation: 1,
+          scrolledUnderElevation: 0,
         ),
       ),
       home: const MainShell(),
