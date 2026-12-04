@@ -28,6 +28,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
   final PageController _heroPageController = PageController();
   int _heroPageIndex = 0;
+  String _selectedGalleryCategory = 'Overview';
   bool _showColourStrip = false;
   int? _selectedColorIndex;
 
@@ -52,15 +53,114 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     });
   }
 
-  List<String> _heroImages(CatalogModel model) {
-    final galleryUrls = model.galleryImages
-        .map((g) => (g['url'] ?? '').toString())
-        .where((u) => u.isNotEmpty)
-        .toList();
-    if (galleryUrls.isEmpty) {
-      return [model.cardImageUrl];
+  static const List<String> _orderedGalleryCategories = [
+    'Overview',
+    'Exterior',
+    'Infotainment',
+    'Dashboard',
+    'Seats',
+  ];
+
+  static const Map<String, List<String>> _galleryCategoryKeywords = {
+    'Exterior': [
+      'front',
+      'rear',
+      'side',
+      'profile',
+      'wheel',
+      'alloy',
+      'headlamp',
+      'taillight',
+      'mirror',
+      'grille',
+      'sunroof',
+      'roof',
+      'exterior',
+    ],
+    'Infotainment': [
+      'infotainment',
+      'touchscreen',
+      'screen',
+      'display',
+      'audio',
+      'speaker',
+      'carplay',
+      'android auto',
+      'console',
+    ],
+    'Dashboard': [
+      'dashboard',
+      'cockpit',
+      'steering',
+      'instrument',
+      'cluster',
+      'odometer',
+      'ac',
+      'climate',
+      'gear',
+      'cabin',
+    ],
+    'Seats': [
+      'seat',
+      'upholstery',
+      'rear space',
+      'legroom',
+      'headrest',
+      'armrest',
+      'boot',
+      'interior',
+    ],
+  };
+
+  Map<String, List<String>> _categorizeGalleryImages(CatalogModel model) {
+    final buckets = <String, List<String>>{
+      'Overview': [],
+      'Exterior': [],
+      'Infotainment': [],
+      'Dashboard': [],
+      'Seats': [],
+    };
+
+    for (final item in model.galleryImages) {
+      final url = (item['url'] ?? '').toString().trim();
+      if (url.isEmpty) continue;
+      buckets['Overview']!.add(url);
+
+      final label = (item['label'] ?? '').toString().toLowerCase();
+      if (label.isEmpty) continue;
+
+      for (final entry in _galleryCategoryKeywords.entries) {
+        if (entry.value.any((kw) => label.contains(kw))) {
+          buckets[entry.key]!.add(url);
+        }
+      }
     }
-    return galleryUrls;
+
+    if (buckets['Overview']!.isEmpty && model.cardImageUrl.isNotEmpty) {
+      buckets['Overview']!.add(model.cardImageUrl);
+    }
+
+    return buckets;
+  }
+
+  List<String> _availableGalleryCategories(Map<String, List<String>> buckets) {
+    final available = <String>['Overview'];
+    for (final cat in _orderedGalleryCategories) {
+      if (cat == 'Overview') continue;
+      if ((buckets[cat]?.isNotEmpty ?? false)) {
+        available.add(cat);
+      }
+    }
+    return available;
+  }
+
+  List<String> _heroImages(CatalogModel model) {
+    final buckets = _categorizeGalleryImages(model);
+    final catImages = buckets[_selectedGalleryCategory];
+    if (catImages != null && catImages.isNotEmpty) {
+      return catImages;
+    }
+    return buckets['Overview'] ?? [model.cardImageUrl];
   }
 
   Color _parseHex(String raw) {
@@ -102,6 +202,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     _buildHeroStage(model),
+                    _buildGalleryFilterStrip(model),
                     if (_showColourStrip && model.colorOptions.isNotEmpty)
                       _buildColourSwatchStrip(model),
                     Padding(
@@ -398,8 +499,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         _showColourStrip = !_showColourStrip;
                         if (!_showColourStrip) {
                           _selectedColorIndex = null;
-                        } else if (_selectedColorIndex == null) {
-                          _selectedColorIndex = 0;
+                        } else {
+                          _selectedColorIndex ??= 0;
+                          _selectedGalleryCategory = 'Overview';
+                          _heroPageIndex = 0;
                         }
                       });
                     },
@@ -416,6 +519,68 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildGalleryFilterStrip(CatalogModel model) {
+    final buckets = _categorizeGalleryImages(model);
+    final categories = _availableGalleryCategories(buckets);
+    final activeCategory =
+        categories.contains(_selectedGalleryCategory) ? _selectedGalleryCategory : 'Overview';
+
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: categories.map((cat) {
+            final isSelected = cat == activeCategory && _selectedColorIndex == null;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _selectedGalleryCategory = cat;
+                    _heroPageIndex = 0;
+                    _selectedColorIndex = null;
+                    _showColourStrip = false;
+                  });
+                  if (_heroPageController.hasClients) {
+                    _heroPageController.jumpToPage(0);
+                  }
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFFE6F4F1) : Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isSelected
+                          ? const Color(0xFF0D9488)
+                          : const Color(0xFFE2E8F0),
+                      width: isSelected ? 1.2 : 1.0,
+                    ),
+                  ),
+                  child: Text(
+                    cat,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      color: isSelected
+                          ? const Color(0xFF0F766E)
+                          : const Color(0xFF334155),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -469,7 +634,11 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 final hex = (colors[idx]['hex'] ?? '').toString();
                 final isSelected = idx == activeIdx;
                 return GestureDetector(
-                  onTap: () => setState(() => _selectedColorIndex = idx),
+                  onTap: () => setState(() {
+                    _selectedColorIndex = idx;
+                    _selectedGalleryCategory = 'Overview';
+                    _heroPageIndex = 0;
+                  }),
                   child: Container(
                     width: 32,
                     height: 32,
