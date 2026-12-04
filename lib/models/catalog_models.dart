@@ -25,6 +25,8 @@ class CatalogModel {
   final List<Map<String, dynamic>> colorOptions;
   final List<Map<String, dynamic>> galleryImages;
   final String cardImageUrl;
+  final bool isDiscontinued;
+  final String? productionYears;
 
   const CatalogModel({
     required this.id,
@@ -51,9 +53,16 @@ class CatalogModel {
     required this.colorOptions,
     required this.galleryImages,
     required this.cardImageUrl,
+    this.isDiscontinued = false,
+    this.productionYears,
   });
 
   String get displayTitle => '$brand $modelName';
+
+  String get discontinuedLabel =>
+      productionYears != null && productionYears!.isNotEmpty
+          ? 'Discontinued • ${productionYears!.replaceAll('-', '–')}'
+          : 'Discontinued';
 
   String get formattedPrice =>
       startingPriceLakh > 0 ? 'Rs. ${startingPriceLakh.toStringAsFixed(2)} Lakh' : 'Price TBA';
@@ -100,6 +109,8 @@ class CatalogModel {
       colorOptions: _decodeMapList(map['color_options']),
       galleryImages: _decodeGalleryList(map['gallery_images']),
       cardImageUrl: (map['card_image_url'] ?? '').toString(),
+      isDiscontinued: map['is_discontinued'] == true || map['is_discontinued'] == 1,
+      productionYears: _sanitizeText(map['production_years']),
     );
   }
 
@@ -129,6 +140,8 @@ class CatalogModel {
       'color_options': jsonEncode(colorOptions),
       'gallery_images': jsonEncode(galleryImages),
       'card_image_url': cardImageUrl,
+      'is_discontinued': isDiscontinued ? 1 : 0,
+      'production_years': productionYears,
     };
   }
 }

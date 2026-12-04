@@ -131,6 +131,17 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
+                              if (model.isDiscontinued)
+                                Chip(
+                                  backgroundColor: Colors.grey.shade200,
+                                  label: Text(
+                                    model.discontinuedLabel,
+                                    style: TextStyle(
+                                      color: Colors.grey.shade800,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
                               if (model.bodyType != null) Chip(label: Text(model.bodyType!)),
                               if (model.bestMileageDisplay != null)
                                 Chip(label: Text(model.bestMileageDisplay!)),

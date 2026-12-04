@@ -34,7 +34,7 @@ class CatalogDbService {
     var needsReseed = false;
     final db = await openDatabase(
       dbPath,
-      version: 7,
+      version: 8,
       onCreate: (db, version) async {
         await _createAllTables(db);
       },
@@ -44,6 +44,16 @@ class CatalogDbService {
           await db.execute('DROP TABLE IF EXISTS models');
           await db.execute('DROP TABLE IF EXISTS brands');
           await _createAllTables(db);
+          needsReseed = true;
+        } else if (oldVersion < 8) {
+          try {
+            await db.execute(
+                'ALTER TABLE models ADD COLUMN is_discontinued INTEGER DEFAULT 0');
+          } catch (_) {}
+          try {
+            await db.execute(
+                'ALTER TABLE models ADD COLUMN production_years TEXT');
+          } catch (_) {}
           needsReseed = true;
         }
       },
@@ -92,7 +102,9 @@ class CatalogDbService {
         standard_features TEXT,
         color_options TEXT,
         gallery_images TEXT,
-        card_image_url TEXT NOT NULL
+        card_image_url TEXT NOT NULL,
+        is_discontinued INTEGER DEFAULT 0,
+        production_years TEXT
       )
     ''');
 
@@ -247,7 +259,7 @@ class CatalogDbService {
 
     final allCatRows = await db.query(
       'models',
-      where: 'vehicle_category = ?',
+      where: 'vehicle_category = ? AND is_discontinued = 0',
       whereArgs: [normalizedCat],
       orderBy: 'popularity_rank ASC, id ASC',
     );
@@ -296,6 +308,34 @@ class CatalogDbService {
     );
   }
 
+  static String normalizeSearchQuery(String raw) {
+    var s = raw.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (s.isEmpty) return '';
+    final replacements = <MapEntry<RegExp, String>>[
+      MapEntry(RegExp(r'\bmahindra\s*&\s*mahindra\b'), 'mahindra'),
+      MapEntry(RegExp(r'\bhero\s+honda\b'), 'hero'),
+      MapEntry(RegExp(r'\bmaruthi\b'), 'maruti'),
+      MapEntry(RegExp(r'\bsuzki\b'), 'suzuki'),
+      MapEntry(RegExp(r'\broyalenfield\b'), 'royal enfield'),
+      MapEntry(RegExp(r'\benfeild\b'), 'enfield'),
+      MapEntry(RegExp(r'^re\s+'), 'royal enfield '),
+      MapEntry(RegExp(r'\s+re\s+'), ' royal enfield '),
+      MapEntry(RegExp(r'\bhyndai\b'), 'hyundai'),
+      MapEntry(RegExp(r'\bhundai\b'), 'hyundai'),
+      MapEntry(RegExp(r'\bvolkswagon\b'), 'volkswagen'),
+      MapEntry(RegExp(r'\bvw\b'), 'volkswagen'),
+      MapEntry(RegExp(r'\bchevy\b'), 'chevrolet'),
+      MapEntry(RegExp(r'\bwagonr\b'), 'wagon r'),
+      MapEntry(RegExp(r'\bxuv500\b'), 'xuv 500'),
+      MapEntry(RegExp(r'\bxuv700\b'), 'xuv 700'),
+      MapEntry(RegExp(r'\brx100\b'), 'rx 100'),
+    ];
+    for (final entry in replacements) {
+      s = s.replaceAll(entry.key, entry.value);
+    }
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
   Future<List<CatalogModel>> searchModels({
     String query = '',
     String? category,
@@ -307,11 +347,25 @@ class CatalogDbService {
     final whereParts = <String>[];
     final whereArgs = <Object?>[];
 
-    final q = query.trim();
-    if (q.isNotEmpty) {
-      whereParts.add('(LOWER(brand) LIKE ? OR LOWER(model_name) LIKE ?)');
-      final pattern = '%${q.toLowerCase()}%';
-      whereArgs.addAll([pattern, pattern]);
+    final normalizedQ = normalizeSearchQuery(query);
+    final tokens = normalizedQ.isEmpty
+        ? const <String>[]
+        : normalizedQ.split(' ').where((t) => t.isNotEmpty).toList();
+    if (tokens.isNotEmpty) {
+      for (final tok in tokens) {
+        final cleanTok = tok.replaceAll(RegExp(r'[^a-z0-9]'), '');
+        if (cleanTok.isNotEmpty && cleanTok != tok) {
+          whereParts.add(
+            "(LOWER(brand || ' ' || model_name) LIKE ? OR REPLACE(REPLACE(LOWER(brand || model_name), ' ', ''), '-', '') LIKE ?)",
+          );
+          whereArgs.addAll(['%$tok%', '%$cleanTok%']);
+        } else {
+          whereParts.add(
+            "(LOWER(brand || ' ' || model_name) LIKE ? OR REPLACE(LOWER(brand || model_name), ' ', '') LIKE ?)",
+          );
+          whereArgs.addAll(['%$tok%', '%$tok%']);
+        }
+      }
     }
     if (category == 'car' || category == 'bike') {
       whereParts.add('vehicle_category = ?');
@@ -326,12 +380,19 @@ class CatalogDbService {
       whereArgs.add(maxPrice);
     }
 
-    final rows = await db.query(
-      'models',
-      where: whereParts.isEmpty ? null : whereParts.join(' AND '),
-      whereArgs: whereArgs.isEmpty ? null : whereArgs,
-      orderBy: 'popularity_rank ASC, id ASC',
-      limit: limit,
+    final whereClause =
+        whereParts.isEmpty ? '' : 'WHERE ${whereParts.join(' AND ')}';
+    final orderArgs = <Object?>[];
+    String orderClause = 'ORDER BY is_discontinued ASC, popularity_rank ASC, id ASC';
+    if (normalizedQ.isNotEmpty) {
+      orderClause =
+          "ORDER BY is_discontinued ASC, (CASE WHEN LOWER(model_name) = ? THEN 0 WHEN LOWER(model_name) LIKE ? THEN 1 WHEN LOWER(brand || ' ' || model_name) LIKE ? THEN 2 ELSE 3 END) ASC, popularity_rank ASC, id ASC";
+      orderArgs.addAll([normalizedQ, '$normalizedQ%', '$normalizedQ%']);
+    }
+
+    final rows = await db.rawQuery(
+      'SELECT * FROM models $whereClause $orderClause LIMIT ?',
+      [...whereArgs, ...orderArgs, limit],
     );
 
     return rows.map(CatalogModel.fromMap).toList();
@@ -412,7 +473,7 @@ class CatalogDbService {
       'models',
       where: whereParts.join(' AND '),
       whereArgs: whereArgs,
-      orderBy: 'popularity_rank ASC, starting_price_lakh ASC',
+      orderBy: 'is_discontinued ASC, popularity_rank ASC, starting_price_lakh ASC',
     );
     return rows.map(CatalogModel.fromMap).toList();
   }

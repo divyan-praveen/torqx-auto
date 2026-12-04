@@ -668,9 +668,33 @@ class _HomeScreenState extends State<HomeScreen> {
                   errorWidget: (_, _, _) => const Icon(Icons.directions_car),
                 ),
               ),
-              title: Text(
-                m.displayTitle,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      m.displayTitle,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  if (m.isDiscontinued)
+                    Container(
+                      margin: const EdgeInsets.only(left: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        m.discontinuedLabel,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ),
+                ],
               ),
               subtitle: Text(
                 '${m.formattedPrice}${m.bestMileageDisplay != null ? ' • ${m.bestMileageDisplay}' : ''}',
