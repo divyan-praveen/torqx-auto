@@ -27,6 +27,8 @@ class ModelDetailScreen extends StatefulWidget {
 }
 
 class _ModelDetailScreenState extends State<ModelDetailScreen> {
+  static const bool _show360Feature = false;
+
   CatalogModelDetail? _detail;
   bool _loading = true;
   String? _brandLogoUrl;
@@ -532,10 +534,6 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             ? activeViewLabel.toUpperCase()
             : model.brand.toUpperCase());
 
-    final visibleSlideCount = images.length.clamp(1, 5);
-    final activeSlide =
-        _heroPageIndex.clamp(0, visibleSlideCount - 1);
-
     final onRoadPrice = selectedVariant != null &&
             selectedVariant.estimatedOnRoadLakh > 0
         ? PriceFormatter.formatLakh(selectedVariant.estimatedOnRoadLakh)
@@ -551,78 +549,16 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  topLeftLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: Color(0xFF6B7280),
-                  ),
-                ),
-              ),
-              if (images.length > 1) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: List.generate(visibleSlideCount, (idx) {
-                      final isActive =
-                          selectedColorUrl.isEmpty && idx == activeSlide;
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedColorIndex = null;
-                            _showColourStrip = false;
-                            _heroPageIndex = idx;
-                          });
-                          if (_heroPageController.hasClients) {
-                            _heroPageController.animateToPage(
-                              idx,
-                              duration: const Duration(milliseconds: 240),
-                              curve: Curves.easeOut,
-                            );
-                          }
-                        },
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: isActive
-                                ? const Color(0xFF18181B)
-                                : Colors.transparent,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${idx + 1}',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: isActive
-                                  ? Colors.white
-                                  : const Color(0xFF6B7280),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-              ],
-            ],
+          Text(
+            topLeftLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: Color(0xFF6B7280),
+            ),
           ),
           const SizedBox(height: 12),
           ClipRRect(
@@ -699,8 +635,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     bottom: 12,
                     child: Row(
                       children: [
-                        if (model.galleryImages.length > 1 ||
-                            model.colorOptions.length > 1)
+                        if (_show360Feature &&
+                            (model.galleryImages.length > 1 ||
+                                model.colorOptions.length > 1))
                           _FloatingHeroButton(
                             tooltip: '360° Exterior View',
                             onTap: () {
@@ -728,8 +665,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             ),
                           ),
                         if (model.colorOptions.isNotEmpty) ...[
-                          if (model.galleryImages.length > 1 ||
-                              model.colorOptions.length > 1)
+                          if (_show360Feature &&
+                              (model.galleryImages.length > 1 ||
+                                  model.colorOptions.length > 1))
                             const SizedBox(width: 8),
                           _FloatingHeroButton(
                             tooltip: 'Colour Options',
