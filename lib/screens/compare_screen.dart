@@ -28,6 +28,8 @@ class _CompareScreenState extends State<CompareScreen> {
   CatalogVariant? _selectedVariant2;
   String? _selectedFuelFilter1;
   String? _selectedFuelFilter2;
+  String? _selectedTransmissionFilter1;
+  String? _selectedTransmissionFilter2;
   bool _loadingInitial = true;
   bool _showDifferencesOnly = false;
 
@@ -56,12 +58,24 @@ class _CompareScreenState extends State<CompareScreen> {
           await prefs.setInt(
               'compare_${cat}_slot1_variant', _selectedVariant1!.id);
         }
+        if (_selectedTransmissionFilter1 != null) {
+          await prefs.setString(
+              'compare_${cat}_slot1_tx', _selectedTransmissionFilter1!);
+        } else {
+          await prefs.remove('compare_${cat}_slot1_tx');
+        }
       }
       if (_selected.length > 1) {
         await prefs.setString('compare_${cat}_slot2_slug', _selected[1].slug);
         if (_selectedVariant2 != null) {
           await prefs.setInt(
               'compare_${cat}_slot2_variant', _selectedVariant2!.id);
+        }
+        if (_selectedTransmissionFilter2 != null) {
+          await prefs.setString(
+              'compare_${cat}_slot2_tx', _selectedTransmissionFilter2!);
+        } else {
+          await prefs.remove('compare_${cat}_slot2_tx');
         }
       }
     } catch (_) {}
@@ -75,6 +89,8 @@ class _CompareScreenState extends State<CompareScreen> {
     final chosen = <CatalogModel>[];
     CatalogVariant? restoredV1;
     CatalogVariant? restoredV2;
+    String? restoredTx1;
+    String? restoredTx2;
     List<CatalogVariant>? vList1;
     List<CatalogVariant>? vList2;
 
@@ -94,6 +110,8 @@ class _CompareScreenState extends State<CompareScreen> {
         final varId1 = prefs.getInt('compare_${cat}_slot1_variant');
         final slug2 = prefs.getString('compare_${cat}_slot2_slug');
         final varId2 = prefs.getInt('compare_${cat}_slot2_variant');
+        restoredTx1 = prefs.getString('compare_${cat}_slot1_tx');
+        restoredTx2 = prefs.getString('compare_${cat}_slot2_tx');
 
         if (slug1 != null && slug1.isNotEmpty) {
           final d1 = await CatalogDbService.instance.getModelDetail(slug1);
@@ -160,6 +178,8 @@ class _CompareScreenState extends State<CompareScreen> {
           restoredV2 ?? (_variants2.isNotEmpty ? _variants2.first : null);
       _selectedFuelFilter1 = null;
       _selectedFuelFilter2 = null;
+      _selectedTransmissionFilter1 = restoredTx1;
+      _selectedTransmissionFilter2 = restoredTx2;
       _loadingInitial = false;
     });
   }
@@ -250,10 +270,12 @@ class _CompareScreenState extends State<CompareScreen> {
           _variants1 = variants;
           _selectedVariant1 = variants.isNotEmpty ? variants.first : null;
           _selectedFuelFilter1 = null;
+          _selectedTransmissionFilter1 = null;
         } else {
           _variants2 = variants;
           _selectedVariant2 = variants.isNotEmpty ? variants.first : null;
           _selectedFuelFilter2 = null;
+          _selectedTransmissionFilter2 = null;
         }
       });
       _saveComparisonState();
@@ -316,7 +338,19 @@ class _CompareScreenState extends State<CompareScreen> {
         selectedFuel = currentBucket;
       }
     }
+    final savedTx = slotIndex == 0
+        ? _selectedTransmissionFilter1
+        : _selectedTransmissionFilter2;
     var selectedTx = 'All';
+    if (savedTx != null &&
+        (savedTx == 'All' || txSet.contains(savedTx))) {
+      selectedTx = savedTx;
+    } else if (showTxChips && current != null) {
+      final currentTx = _normalizeTransmissionBucket(current.transmission);
+      if (txSet.contains(currentTx)) {
+        selectedTx = currentTx;
+      }
+    }
 
     final picked = await showModalBottomSheet<CatalogVariant>(
       context: context,
@@ -386,8 +420,15 @@ class _CompareScreenState extends State<CompareScreen> {
                               child: _VariantFilterChip(
                                 label: tx,
                                 active: active,
-                                onTap: () =>
-                                    setModalState(() => selectedTx = tx),
+                                onTap: () {
+                                  if (slotIndex == 0) {
+                                    _selectedTransmissionFilter1 = tx;
+                                  } else {
+                                    _selectedTransmissionFilter2 = tx;
+                                  }
+                                  setModalState(() => selectedTx = tx);
+                                  _saveComparisonState();
+                                },
                               ),
                             );
                           }).toList(),
