@@ -126,15 +126,110 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return Colors.grey.shade400;
   }
 
-  void _scrollToVariants() {
-    final ctx = _variantsSectionKey.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-      );
-    }
+  void _showOnRoadBreakup(CatalogModel model, CatalogVariant? variant) {
+    final ex = variant != null && variant.exShowroomPriceLakh > 0
+        ? variant.exShowroomPriceLakh
+        : model.startingPriceLakh;
+    final rto = ((ex * 0.10) * 100).round() / 100;
+    final insurance = ((ex * 0.04) * 100).round() / 100;
+    final total = ((ex + rto + insurance) * 100).round() / 100;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5E7EB),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'On-Road Price Breakup',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  variant != null
+                      ? '${model.displayTitle} • ${variant.variantName}'
+                      : model.displayTitle,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF6B7280),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _PriceBreakupRow(
+                  label: 'Ex-Showroom Price',
+                  value: PriceFormatter.formatLakh(ex),
+                ),
+                const Divider(height: 18, color: Color(0xFFF1F5F9)),
+                _PriceBreakupRow(
+                  label: 'Est. RTO & Registration (10%)',
+                  value: PriceFormatter.formatLakh(rto),
+                ),
+                const Divider(height: 18, color: Color(0xFFF1F5F9)),
+                _PriceBreakupRow(
+                  label: 'Est. Insurance (4%)',
+                  value: PriceFormatter.formatLakh(insurance),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF2F3F5),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Est. On-Road Price',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      Text(
+                        PriceFormatter.formatLakh(total),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _showVariantPicker(List<CatalogVariant> variants) {
@@ -414,7 +509,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     const SizedBox(height: 22),
                     _buildOverviewStatsSection(model, selectedVariant),
                     const SizedBox(height: 22),
-                    _buildNextMoveSection(model, variants, selectedVariant),
+                    _buildQuickToolsSection(model, selectedVariant),
                     if (model.quickSummary != null &&
                         model.quickSummary!.trim().isNotEmpty) ...[
                       const SizedBox(height: 22),
@@ -1000,47 +1095,20 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     );
   }
 
-  Widget _buildNextMoveSection(
+  Widget _buildQuickToolsSection(
     CatalogModel model,
-    List<CatalogVariant> variants,
     CatalogVariant? selectedVariant,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Your next move',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF111827),
-              ),
-            ),
-            GestureDetector(
-              onTap: _scrollToVariants,
-              child: const Row(
-                children: [
-                  Text(
-                    'View more',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF4B5563),
-                    ),
-                  ),
-                  SizedBox(width: 2),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: Color(0xFF4B5563),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const Text(
+          'Quick Tools',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF111827),
+          ),
         ),
         const SizedBox(height: 12),
         Container(
@@ -1051,35 +1119,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           child: Column(
             children: [
               _NextMoveRow(
-                icon: Icons.menu_book_outlined,
-                title: 'Explore Variants & Specs',
-                subtitle: 'Compare all ${variants.length} trims & features',
-                buttonLabel: 'View All',
-                onPressed: () {
-                  if (selectedVariant != null) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => VariantDetailScreen(
-                          model: model,
-                          variant: selectedVariant,
-                        ),
-                      ),
-                    );
-                  } else {
-                    _scrollToVariants();
-                  }
-                },
-              ),
-              const Divider(
-                height: 1,
-                indent: 16,
-                endIndent: 16,
-                color: Color(0xFFF1F5F9),
-              ),
-              _NextMoveRow(
                 icon: Icons.calculate_outlined,
                 title: 'Calculate EMI',
-                subtitle: 'Customise your finance plan',
+                subtitle: 'Customise down payment & tenure',
                 buttonLabel: 'Calculate',
                 onPressed: () => _showEmiCalculator(model, selectedVariant),
               ),
@@ -1104,6 +1146,19 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     ),
                   );
                 },
+              ),
+              const Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: Color(0xFFF1F5F9),
+              ),
+              _NextMoveRow(
+                icon: Icons.receipt_long_outlined,
+                title: 'On-Road Price Breakup',
+                subtitle: 'Ex-showroom, RTO & insurance',
+                buttonLabel: 'View',
+                onPressed: () => _showOnRoadBreakup(model, selectedVariant),
               ),
             ],
           ),
@@ -1328,6 +1383,38 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PriceBreakupRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _PriceBreakupRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: Color(0xFF4B5563),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Color(0xFF111827),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }
