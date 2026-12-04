@@ -52,6 +52,22 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       _detail = detail;
       _loading = false;
     });
+
+    final m = detail?.model ?? widget.initialModel;
+    final missingMedia = m == null ||
+        m.galleryImages.isEmpty ||
+        m.colorOptions.any(
+          (c) => ((c['image_url'] ?? c['imageUrl'] ?? '').toString().trim())
+              .isEmpty,
+        );
+    if (missingMedia) {
+      final fresh =
+          await CatalogDbService.instance.fetchAndCacheModelDetail(widget.slug);
+      if (!mounted || fresh == null) return;
+      setState(() {
+        _detail = fresh;
+      });
+    }
   }
 
   static const List<String> _orderedGalleryCategories = [
@@ -351,7 +367,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             _selectedColorIndex! < model.colorOptions.length)
         ? model.colorOptions[_selectedColorIndex!]
         : null;
-    final selectedColorUrl = (selectedColor?['image_url'] ?? '').toString();
+    final selectedColorUrl =
+        ((selectedColor?['image_url'] ?? selectedColor?['imageUrl'] ?? '')
+                .toString())
+            .trim();
 
     return SizedBox(
       width: double.infinity,
@@ -373,6 +392,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 );
               },
               child: CachedNetworkImage(
+                key: ValueKey(selectedColorUrl),
                 imageUrl: selectedColorUrl,
                 fit: BoxFit.contain,
                 placeholder: (_, _) => const Center(
@@ -403,6 +423,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     );
                   },
                   child: CachedNetworkImage(
+                    key: ValueKey(images[idx]),
                     imageUrl: images[idx],
                     fit: BoxFit.cover,
                     placeholder: (_, _) => const Center(

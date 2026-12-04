@@ -107,7 +107,23 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
   }
 
   Widget _buildImagesTab() {
-    final images = widget.model.galleryImages;
+    var images = widget.model.galleryImages;
+    if (images.isEmpty && widget.model.colorOptions.isNotEmpty) {
+      final seen = <String>{};
+      final fallback = <Map<String, dynamic>>[];
+      for (final c in widget.model.colorOptions) {
+        final url =
+            ((c['image_url'] ?? c['imageUrl'] ?? '').toString()).trim();
+        if (url.isEmpty || seen.contains(url)) continue;
+        seen.add(url);
+        fallback.add({
+          'url': url,
+          'label': (c['name'] ?? 'Studio View').toString(),
+        });
+      }
+      images = fallback;
+    }
+
     if (images.isEmpty) {
       return Center(
         child: Padding(
@@ -216,7 +232,9 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
     final safeIdx = _selectedColorIndex.clamp(0, colors.length - 1);
     final selected = colors[safeIdx];
     final colorName = (selected['name'] ?? 'Standard').toString();
-    final imageUrl = (selected['image_url'] ?? '').toString();
+    final imageUrl =
+        ((selected['image_url'] ?? selected['imageUrl'] ?? '').toString())
+            .trim();
     final activeImage = imageUrl.isNotEmpty ? imageUrl : widget.model.cardImageUrl;
 
     return ListView(
@@ -231,6 +249,7 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
               minScale: 1.0,
               maxScale: 4.0,
               child: CachedNetworkImage(
+                key: ValueKey(activeImage),
                 imageUrl: activeImage,
                 fit: BoxFit.contain,
                 placeholder: (_, _) => const Center(

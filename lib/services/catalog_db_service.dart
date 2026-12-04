@@ -34,31 +34,17 @@ class CatalogDbService {
     var needsReseed = false;
     final db = await openDatabase(
       dbPath,
-      version: 10,
+      version: 11,
       onCreate: (db, version) async {
         await _createAllTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 7) {
+        if (oldVersion < 11) {
           await db.execute('DROP TABLE IF EXISTS variants');
           await db.execute('DROP TABLE IF EXISTS models');
           await db.execute('DROP TABLE IF EXISTS brands');
           await _createAllTables(db);
           needsReseed = true;
-        } else {
-          if (oldVersion < 8) {
-            try {
-              await db.execute(
-                  'ALTER TABLE models ADD COLUMN is_discontinued INTEGER DEFAULT 0');
-            } catch (_) {}
-            try {
-              await db.execute(
-                  'ALTER TABLE models ADD COLUMN production_years TEXT');
-            } catch (_) {}
-          }
-          if (oldVersion < 10) {
-            needsReseed = true;
-          }
         }
       },
     );
@@ -424,6 +410,55 @@ class CatalogDbService {
       model: model,
       variants: variantRows.map(CatalogVariant.fromMap).toList(),
     );
+  }
+
+  /// Fetches fresh model + variants (including HD gallery & color renders) from
+  /// `/api/catalog/models/:slug`, caches them into SQLite, and returns them.
+  Future<CatalogModelDetail?> fetchAndCacheModelDetail(String slug) async {
+    final normalizedSlug = slug.trim().toLowerCase();
+    if (normalizedSlug.isEmpty) return null;
+    try {
+      final db = await database;
+      final uri = Uri.parse('${ApiConfig.baseUrl}/catalog/models/$normalizedSlug');
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return null;
+
+      final jsonMap = jsonDecode(response.body) as Map<String, dynamic>;
+      if (jsonMap['success'] != true || jsonMap['model'] is! Map) return null;
+
+      final model = CatalogModel.fromMap(
+        Map<String, dynamic>.from(jsonMap['model'] as Map),
+      );
+      final variants = (jsonMap['variants'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((v) => CatalogVariant.fromMap(Map<String, dynamic>.from(v)))
+          .toList();
+
+      await db.transaction((txn) async {
+        await txn.insert(
+          'models',
+          model.toSqliteMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        if (variants.isNotEmpty) {
+          await txn.delete('variants', where: 'model_id = ?', whereArgs: [model.id]);
+          final batch = txn.batch();
+          for (final variant in variants) {
+            batch.insert(
+              'variants',
+              variant.toSqliteMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+          await batch.commit(noResult: true);
+        }
+      });
+
+      return CatalogModelDetail(model: model, variants: variants);
+    } catch (e) {
+      debugPrint('[CatalogDbService] fetchAndCacheModelDetail skipped: $e');
+      return null;
+    }
   }
 
   Future<CatalogVariant?> getVariantById(int variantId) async {
