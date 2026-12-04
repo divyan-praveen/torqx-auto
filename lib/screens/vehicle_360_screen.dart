@@ -15,74 +15,7 @@ class Vehicle360Screen extends StatefulWidget {
 }
 
 class _Vehicle360ScreenState extends State<Vehicle360Screen> {
-  static const List<String> _orderedCategories = [
-    'Overview',
-    'Exterior',
-    'Infotainment',
-    'Dashboard',
-    'Seats',
-  ];
-
-  static const Map<String, List<String>> _categoryKeywords = {
-    'Infotainment': [
-      'infotainment',
-      'touchscreen',
-      'screen',
-      'display',
-      'audio',
-      'speaker',
-      'carplay',
-      'android auto',
-      'console',
-    ],
-    'Dashboard': [
-      'dashboard',
-      'cockpit',
-      'steering',
-      'instrument',
-      'cluster',
-      'odometer',
-      'ac',
-      'climate',
-      'gear',
-      'cabin',
-    ],
-    'Seats': [
-      'seat',
-      'head rest',
-      'headrest',
-      'upholstery',
-      'rear space',
-      'legroom',
-      'armrest',
-      'boot',
-      'interior',
-    ],
-    'Exterior': [
-      'front',
-      'rear',
-      'back',
-      'side',
-      'profile',
-      'wheel',
-      'alloy',
-      'headlamp',
-      'headlight',
-      'taillight',
-      'tail light',
-      'mirror',
-      'grille',
-      'sunroof',
-      'rooftop',
-      'roof',
-      'exterior',
-      'bumper',
-    ],
-  };
-
   late final List<Map<String, String>> _frames;
-  late final List<String> _availableCategories;
-  late final Map<String, int> _categoryStartIndex;
   int _frameIndex = 0;
   double _dragAccumulator = 0;
   bool _autoSpin = false;
@@ -92,7 +25,7 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
   @override
   void initState() {
     super.initState();
-    _initOrderedFrames(widget.model);
+    _frames = _collectExteriorFrames(widget.model);
   }
 
   @override
@@ -115,76 +48,65 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
     super.dispose();
   }
 
-  String _classifyLabel(String rawLabel) {
-    final lower = rawLabel.toLowerCase();
-    for (final cat in const ['Infotainment', 'Dashboard', 'Seats', 'Exterior']) {
-      final keywords = _categoryKeywords[cat] ?? const [];
-      if (keywords.any(lower.contains)) {
-        return cat;
-      }
-    }
-    return 'Overview';
-  }
+  List<Map<String, String>> _collectExteriorFrames(CatalogModel model) {
+    final interiorKeywords = [
+      'interior',
+      'infotainment',
+      'seat',
+      'ac ',
+      'steering',
+      'dashboard',
+      'sunroof',
+      'boot',
+      'cockpit',
+      'instrument',
+      'cluster',
+      'touchscreen',
+      'cabin',
+    ];
 
-  void _initOrderedFrames(CatalogModel model) {
-    final buckets = <String, List<Map<String, String>>>{
-      for (final cat in _orderedCategories) cat: [],
-    };
     final seenUrls = <String>{};
+    final frames = <Map<String, String>>[];
 
     for (final g in model.galleryImages) {
       final url = (g['url'] ?? '').toString().trim();
-      final label = (g['label'] ?? 'Studio View').toString().trim();
+      final label = (g['label'] ?? 'Exterior View').toString().trim();
       if (url.isEmpty || seenUrls.contains(url)) continue;
+      final lblLower = label.toLowerCase();
+      if (interiorKeywords.any(lblLower.contains)) continue;
       seenUrls.add(url);
-      final category = _classifyLabel(label);
-      buckets[category]!.add({
-        'url': url,
-        'label': label.isEmpty ? category : label,
-        'category': category,
-      });
+      frames.add({'url': url, 'label': label.isEmpty ? 'Exterior View' : label});
     }
 
-    if (model.galleryImages.isEmpty) {
+    if (frames.length < 3) {
       for (final c in model.colorOptions) {
-        final url =
-            ((c['image_url'] ?? c['imageUrl'] ?? '').toString()).trim();
+        final url = (c['image_url'] ?? '').toString().trim();
         final name = (c['name'] ?? 'Studio View').toString().trim();
         if (url.isEmpty || seenUrls.contains(url)) continue;
         seenUrls.add(url);
-        buckets['Overview']!.add({
+        frames.add({
           'url': url,
           'label': name.isEmpty ? 'Studio View' : name,
-          'category': 'Overview',
         });
       }
     }
 
-    final ordered = <Map<String, String>>[];
-    final startIdx = <String, int>{};
-    final available = <String>[];
-
-    for (final cat in _orderedCategories) {
-      final list = buckets[cat]!;
-      if (list.isEmpty) continue;
-      available.add(cat);
-      startIdx[cat] = ordered.length;
-      ordered.addAll(list);
+    if (frames.isEmpty) {
+      for (final g in model.galleryImages) {
+        final url = (g['url'] ?? '').toString().trim();
+        if (url.isEmpty || seenUrls.contains(url)) continue;
+        seenUrls.add(url);
+        frames.add({
+          'url': url,
+          'label': (g['label'] ?? 'Gallery View').toString(),
+        });
+      }
     }
 
-    if (ordered.isEmpty) {
-      available.add('Overview');
-      startIdx['Overview'] = 0;
-      ordered.add({
-        'url': model.cardImageUrl,
-        'label': 'Studio View',
-        'category': 'Overview',
-      });
-    }
-
-    _frames = ordered;
-    _availableCategories = available;
-    _categoryStartIndex = startIdx;
+    if (frames.isNotEmpty) return frames;
+    return [
+      {'url': model.cardImageUrl, 'label': 'Studio View'},
+    ];
   }
 
   void _toggleAutoSpin() {
@@ -216,24 +138,11 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
     }
   }
 
-  void _jumpToCategory(String category) {
-    final target = _categoryStartIndex[category];
-    if (target == null) return;
-    if (_autoSpin) {
-      _spinTimer?.cancel();
-      _autoSpin = false;
-    }
-    setState(() {
-      _frameIndex = target;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final current = _frames[_frameIndex];
     final currentUrl = current['url'] ?? widget.model.cardImageUrl;
-    final currentLabel = current['label'] ?? 'Studio View';
-    final currentCategory = current['category'] ?? 'Overview';
+    final currentLabel = current['label'] ?? 'Exterior View';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
@@ -254,53 +163,7 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
       ),
       body: Column(
         children: [
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: _availableCategories.map((cat) {
-                final isSelected = cat == currentCategory;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => _jumpToCategory(cat),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? const Color(0xFFE6F4F1)
-                            : Colors.white.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0xFF0D9488)
-                              : Colors.white.withValues(alpha: 0.22),
-                          width: isSelected ? 1.2 : 1.0,
-                        ),
-                      ),
-                      child: Text(
-                        cat,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: isSelected
-                              ? const Color(0xFF0F766E)
-                              : Colors.white.withValues(alpha: 0.88),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
@@ -324,7 +187,6 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: CachedNetworkImage(
-                    key: ValueKey(currentUrl),
                     imageUrl: currentUrl,
                     fit: BoxFit.contain,
                     fadeInDuration: Duration.zero,
