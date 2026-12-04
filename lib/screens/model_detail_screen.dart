@@ -472,33 +472,38 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             bottom: 14,
             child: Row(
               children: [
-                _FloatingHeroButton(
-                  tooltip: '360° Exterior View',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => Vehicle360Screen(model: model),
-                      ),
-                    );
-                  },
-                  child: const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.threesixty_rounded, size: 20, color: Color(0xFF0F172A)),
-                      Text(
-                        '360°',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F172A),
-                          height: 1.0,
+                if (model.galleryImages.length > 1 ||
+                    model.colorOptions.length > 1)
+                  _FloatingHeroButton(
+                    tooltip: '360° Exterior View',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => Vehicle360Screen(model: model),
                         ),
-                      ),
-                    ],
+                      );
+                    },
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.threesixty_rounded,
+                            size: 20, color: Color(0xFF0F172A)),
+                        Text(
+                          '360°',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                            height: 1.0,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 if (model.colorOptions.isNotEmpty) ...[
-                  const SizedBox(width: 10),
+                  if (model.galleryImages.length > 1 ||
+                      model.colorOptions.length > 1)
+                    const SizedBox(width: 10),
                   _FloatingHeroButton(
                     tooltip: 'Colour Options',
                     active: _showColourStrip,

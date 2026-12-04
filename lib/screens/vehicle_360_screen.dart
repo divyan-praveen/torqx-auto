@@ -49,26 +49,61 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
   }
 
   List<Map<String, String>> _collectExteriorFrames(CatalogModel model) {
-    final exteriorKeywords = ['front', 'three quarter', 'side', 'rear', 'profile', 'studio', 'view'];
-    final interiorKeywords = ['interior', 'infotainment', 'seat', 'ac ', 'steering', 'dashboard', 'sunroof', 'boot'];
+    final interiorKeywords = [
+      'interior',
+      'infotainment',
+      'seat',
+      'ac ',
+      'steering',
+      'dashboard',
+      'sunroof',
+      'boot',
+      'cockpit',
+      'instrument',
+      'cluster',
+      'touchscreen',
+      'cabin',
+    ];
 
-    final all = model.galleryImages
-        .map((g) => {
-              'url': (g['url'] ?? '').toString(),
-              'label': (g['label'] ?? 'Exterior View').toString(),
-            })
-        .where((g) => g['url']!.isNotEmpty)
-        .toList();
+    final seenUrls = <String>{};
+    final frames = <Map<String, String>>[];
 
-    final exterior = all.where((g) {
-      final lbl = g['label']!.toLowerCase();
-      final isInterior = interiorKeywords.any(lbl.contains);
-      if (isInterior) return false;
-      return exteriorKeywords.any(lbl.contains) || true;
-    }).toList();
+    for (final g in model.galleryImages) {
+      final url = (g['url'] ?? '').toString().trim();
+      final label = (g['label'] ?? 'Exterior View').toString().trim();
+      if (url.isEmpty || seenUrls.contains(url)) continue;
+      final lblLower = label.toLowerCase();
+      if (interiorKeywords.any(lblLower.contains)) continue;
+      seenUrls.add(url);
+      frames.add({'url': url, 'label': label.isEmpty ? 'Exterior View' : label});
+    }
 
-    if (exterior.isNotEmpty) return exterior;
-    if (all.isNotEmpty) return all;
+    if (frames.length < 3) {
+      for (final c in model.colorOptions) {
+        final url = (c['image_url'] ?? '').toString().trim();
+        final name = (c['name'] ?? 'Studio View').toString().trim();
+        if (url.isEmpty || seenUrls.contains(url)) continue;
+        seenUrls.add(url);
+        frames.add({
+          'url': url,
+          'label': name.isEmpty ? 'Studio View' : name,
+        });
+      }
+    }
+
+    if (frames.isEmpty) {
+      for (final g in model.galleryImages) {
+        final url = (g['url'] ?? '').toString().trim();
+        if (url.isEmpty || seenUrls.contains(url)) continue;
+        seenUrls.add(url);
+        frames.add({
+          'url': url,
+          'label': (g['label'] ?? 'Gallery View').toString(),
+        });
+      }
+    }
+
+    if (frames.isNotEmpty) return frames;
     return [
       {'url': model.cardImageUrl, 'label': 'Studio View'},
     ];

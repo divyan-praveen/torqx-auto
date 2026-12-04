@@ -34,7 +34,7 @@ class CatalogDbService {
     var needsReseed = false;
     final db = await openDatabase(
       dbPath,
-      version: 9,
+      version: 10,
       onCreate: (db, version) async {
         await _createAllTables(db);
       },
@@ -56,7 +56,7 @@ class CatalogDbService {
                   'ALTER TABLE models ADD COLUMN production_years TEXT');
             } catch (_) {}
           }
-          if (oldVersion < 9) {
+          if (oldVersion < 10) {
             needsReseed = true;
           }
         }
