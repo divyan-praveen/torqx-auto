@@ -27,6 +27,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   HomeFeedData? _feed;
   List<CatalogBrand> _topBrands = const [];
+  List<CatalogModel> _recentVehicles = const [];
   bool _loading = true;
 
   final TextEditingController _searchController = TextEditingController();
@@ -50,6 +51,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     CatalogDbService.instance.syncVersion.addListener(_onCatalogSynced);
+    CatalogDbService.instance.recentVersion.addListener(_loadRecentVehicles);
     _loadFeed();
     // Immediate background sync on cold launch without blocking UI
     CatalogDbService.instance.syncFromServer(force: true);
@@ -59,6 +61,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) {
       _loadFeed();
     }
+  }
+
+  Future<void> _loadRecentVehicles() async {
+    final recent =
+        await CatalogDbService.instance.getRecentVehicles(category: _category);
+    if (!mounted) return;
+    setState(() => _recentVehicles = recent);
   }
 
   @override
@@ -72,6 +81,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     CatalogDbService.instance.syncVersion.removeListener(_onCatalogSynced);
+    CatalogDbService.instance.recentVersion.removeListener(_loadRecentVehicles);
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -81,11 +91,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final results = await Future.wait([
       CatalogDbService.instance.getHomeFeed(category: _category),
       CatalogDbService.instance.getBrands(category: _category),
+      CatalogDbService.instance.getRecentVehicles(category: _category),
     ]);
     if (!mounted) return;
     setState(() {
       _feed = results[0] as HomeFeedData;
       _topBrands = (results[1] as List<CatalogBrand>).take(8).toList();
+      _recentVehicles = results[2] as List<CatalogModel>;
       _loading = false;
     });
   }
@@ -117,12 +129,15 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _loadFeed();
   }
 
-  void _openDetail(CatalogModel model) {
-    Navigator.of(context).push(
+  Future<void> _openDetail(CatalogModel model) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ModelDetailScreen(slug: model.slug, initialModel: model),
       ),
     );
+    if (mounted) {
+      await _loadRecentVehicles();
+    }
   }
 
   @override
@@ -151,6 +166,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             children: [
                               _buildSosBanner(),
                               const SizedBox(height: 18),
+                              _buildRecentlyViewedSection(),
                               _buildNewVehiclesSection(theme, isCars),
                               const SizedBox(height: 22),
                               _buildFuelTypeSection(theme, isCars),
@@ -318,6 +334,51 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildRecentlyViewedSection() {
+    if (_recentVehicles.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Recently Viewed',
+                style: TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              GestureDetector(
+                onTap: () async {
+                  await CatalogDbService.instance
+                      .clearRecentVehicles(category: _category);
+                  if (!mounted) return;
+                  setState(() => _recentVehicles = const []);
+                },
+                child: const Text(
+                  'Clear',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        _buildHorizontalSnapCarousel(_recentVehicles, showMileage: false),
+        const SizedBox(height: 18),
+      ],
     );
   }
 

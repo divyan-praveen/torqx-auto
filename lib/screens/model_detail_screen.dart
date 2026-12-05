@@ -82,6 +82,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     final m = detail?.model ?? widget.initialModel;
     String? logo;
     if (m != null) {
+      CatalogDbService.instance.recordRecentVehicle(m);
       logo = await CatalogDbService.instance
           .getBrandLogoUrl(m.brand, m.vehicleCategory);
     }
@@ -102,6 +103,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       final fresh =
           await CatalogDbService.instance.fetchAndCacheModelDetail(widget.slug);
       if (!mounted || fresh == null) return;
+      CatalogDbService.instance.recordRecentVehicle(fresh.model);
       setState(() {
         _detail = fresh;
       });

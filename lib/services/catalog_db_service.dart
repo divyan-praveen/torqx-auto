@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../config/api_config.dart';
@@ -17,9 +18,14 @@ class CatalogDbService {
   static const String _dbName = 'torqx_auto_catalog.db';
   static const String _seedAssetPath = 'assets/catalog/vehicles_seed.json.gz';
   static const Duration _resumeThrottle = Duration(minutes: 15);
+  static const String _recentCarSlugsKey = 'recent_car_slugs';
+  static const String _recentBikeSlugsKey = 'recent_bike_slugs';
 
   /// Incremented whenever [syncFromServer] updates the local SQLite catalog.
   final ValueNotifier<int> syncVersion = ValueNotifier<int>(0);
+
+  /// Incremented whenever recent vehicle history changes.
+  final ValueNotifier<int> recentVersion = ValueNotifier<int>(0);
 
   Database? _db;
   Future<Database>? _initFuture;
@@ -556,5 +562,50 @@ class CatalogDbService {
       for (final r in rows)
         (r['model_id'] as num).toInt(): (r['cnt'] as num).toInt(),
     };
+  }
+
+  String _recentKeyForCategory(String category) =>
+      category.toLowerCase().trim() == 'bike'
+          ? _recentBikeSlugsKey
+          : _recentCarSlugsKey;
+
+  Future<void> recordRecentVehicle(CatalogModel model) async {
+    if (model.slug.trim().isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final key = _recentKeyForCategory(model.vehicleCategory);
+    final slugs = List<String>.from(prefs.getStringList(key) ?? const []);
+    slugs.removeWhere((s) => s == model.slug);
+    slugs.insert(0, model.slug);
+    if (slugs.length > 5) {
+      slugs.removeRange(5, slugs.length);
+    }
+    await prefs.setStringList(key, slugs);
+    recentVersion.value++;
+  }
+
+  Future<List<CatalogModel>> getRecentVehicles({required String category}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = _recentKeyForCategory(category);
+    final slugs = (prefs.getStringList(key) ?? const []).take(5).toList();
+    if (slugs.isEmpty) return const [];
+
+    final db = await database;
+    final placeholders = List.filled(slugs.length, '?').join(',');
+    final rows = await db.query(
+      'models',
+      where: 'slug IN ($placeholders)',
+      whereArgs: slugs,
+    );
+    final bySlug = {
+      for (final r in rows)
+        (r['slug'] ?? '').toString(): CatalogModel.fromMap(r),
+    };
+    return slugs.map((s) => bySlug[s]).whereType<CatalogModel>().toList();
+  }
+
+  Future<void> clearRecentVehicles({required String category}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_recentKeyForCategory(category));
+    recentVersion.value++;
   }
 }
