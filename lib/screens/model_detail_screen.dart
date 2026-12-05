@@ -38,6 +38,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   final PageController _heroPageController = PageController();
   int _heroPageIndex = 0;
   int _selectedVariantIndex = 0;
+  bool _isOnRoadExpanded = false;
   bool _showColourStrip = false;
   int? _selectedColorIndex;
 
@@ -313,7 +314,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       },
     ).then((picked) {
       if (picked != null && mounted) {
-        setState(() => _selectedVariantIndex = picked);
+        setState(() {
+          _selectedVariantIndex = picked;
+          _isOnRoadExpanded = false;
+        });
       }
     });
   }
@@ -688,11 +692,15 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             ? activeViewLabel.toUpperCase()
             : model.brand.toUpperCase());
 
-    final onRoadPrice = selectedVariant != null &&
-            selectedVariant.estimatedOnRoadLakh > 0
-        ? PriceFormatter.formatLakh(selectedVariant.estimatedOnRoadLakh)
-        : PriceFormatter.formatLakh(
-            model.startingPriceLakh > 0 ? model.startingPriceLakh * 1.14 : 0);
+    final hasValidPrice = _hasValidPrice(model, selectedVariant);
+    final exShowroomLakh =
+        selectedVariant != null && selectedVariant.exShowroomPriceLakh > 0
+            ? selectedVariant.exShowroomPriceLakh
+            : (model.startingPriceLakh > 0 ? model.startingPriceLakh : 0.0);
+    final onRoadLakh =
+        selectedVariant != null && selectedVariant.estimatedOnRoadLakh > 0
+            ? selectedVariant.estimatedOnRoadLakh
+            : (exShowroomLakh > 0 ? exShowroomLakh * 1.14 : 0.0);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -922,35 +930,263 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const Text(
-                      'Est. On-Road',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF6B7280),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      onRoadPrice,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                  ],
-                ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Ex-Showroom Price',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: Color(0xFF4B5563),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
+                hasValidPrice
+                    ? PriceFormatter.formatLakh(exShowroomLakh)
+                    : 'Price N/A',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: hasValidPrice
+                      ? const Color(0xFF0038A8)
+                      : const Color(0xFF6B7280),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: hasValidPrice
+                ? () => setState(() => _isOnRoadExpanded = !_isOnRoadExpanded)
+                : null,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        'On-Road Price',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      if (hasValidPrice) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFECFDF5),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Breakup',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF059669),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                _isOnRoadExpanded
+                                    ? Icons.keyboard_arrow_up_rounded
+                                    : Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color: const Color(0xFF059669),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Text(
+                    hasValidPrice
+                        ? PriceFormatter.formatLakh(onRoadLakh)
+                        : 'Price N/A',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: hasValidPrice
+                          ? const Color(0xFF059669)
+                          : const Color(0xFF6B7280),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: hasValidPrice
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: _buildOnRoadBreakdownBox(
+                      model: model,
+                      exShowroomLakh: exShowroomLakh,
+                      onRoadLakh: onRoadLakh,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+            crossFadeState: (_isOnRoadExpanded && hasValidPrice)
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 220),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOnRoadBreakdownBox({
+    required CatalogModel model,
+    required double exShowroomLakh,
+    required double onRoadLakh,
+  }) {
+    final exShowroomRupees = (exShowroomLakh * 100000).round();
+    final onRoadRupees = (onRoadLakh * 100000).round();
+    final totalSpread = math.max(0, onRoadRupees - exShowroomRupees);
+
+    final rawTcs =
+        exShowroomLakh > 10.0 ? (exShowroomRupees * 0.01).round() : 0;
+    final tcs = math.min(totalSpread, rawTcs);
+    final afterTcs = math.max(0, totalSpread - tcs);
+    final insurance = math.min(afterTcs, (exShowroomRupees * 0.032).round());
+    final afterIns = math.max(0, afterTcs - insurance);
+    final regFastag =
+        math.min(afterIns, model.vehicleCategory == 'bike' ? 1200 : 2500);
+    final rto = math.max(0, totalSpread - tcs - insurance - regFastag);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildBreakdownLine(
+            'Ex-Showroom Price',
+            _formatRupees(exShowroomRupees),
+          ),
+          if (tcs > 0)
+            _buildBreakdownLine(
+              'TCS (1% above Rs. 10L)',
+              _formatRupees(tcs),
+            ),
+          _buildBreakdownLine(
+            'Comprehensive Insurance',
+            _formatRupees(insurance),
+          ),
+          _buildBreakdownLine(
+            'Registration, HSRP & FASTag',
+            _formatRupees(regFastag),
+          ),
+          _buildBreakdownLine(
+            'RTO & Road Tax',
+            _formatRupees(rto),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Total Est. On-Road Price',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF059669),
+                ),
+              ),
+              Text(
+                _formatRupees(onRoadRupees),
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF059669),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '*Indicative estimate; exact RTO tax & insurance vary by state & dealer.',
+            style: TextStyle(
+              fontSize: 11,
+              color: Color(0xFF64748B),
+              height: 1.3,
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildBreakdownLine(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF4B5563),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF111827),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatRupees(int rupees) {
+    final s = rupees.abs().toString();
+    if (s.length <= 3) {
+      return rupees < 0 ? '-Rs. $s' : 'Rs. $s';
+    }
+    final last3 = s.substring(s.length - 3);
+    var rest = s.substring(0, s.length - 3);
+    final groups = <String>[];
+    while (rest.length > 2) {
+      groups.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) groups.insert(0, rest);
+    final formatted = '${groups.join(',')},$last3';
+    return rupees < 0 ? '-Rs. $formatted' : 'Rs. $formatted';
   }
 
   Widget _buildOverviewStatsSection(
