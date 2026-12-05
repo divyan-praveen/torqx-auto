@@ -732,9 +732,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
   void _showEmiCalculator(CatalogModel model, CatalogVariant? variant) {
     final breakdown = _computeOnRoadBreakdown(model, variant);
-    final vehiclePriceLakh = breakdown.totalOnRoadLakh;
-    if (model.isDiscontinued || vehiclePriceLakh <= 0) return;
-    final totalPrice = (vehiclePriceLakh * 100000).roundToDouble();
+    if (model.isDiscontinued || breakdown.totalOnRoadLakh <= 0) return;
+    final totalPrice = breakdown.totalOnRoadRupees.toDouble();
     double downPaymentPct = 20;
     double interestRate = 9.2;
     int tenureMonths = 60;
@@ -746,124 +745,289 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
+      builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final loanAmount = totalPrice * (1 - downPaymentPct / 100);
+          builder: (sheetContext, setModalState) {
+            final downPaymentRupees = totalPrice * downPaymentPct / 100;
+            final downPaymentLakh = downPaymentRupees / 100000;
+            final loanAmount = totalPrice - downPaymentRupees;
+            final loanPrincipalLakh = loanAmount / 100000;
             final r = interestRate / 12 / 100;
             final n = tenureMonths;
             final emi = r > 0
                 ? (loanAmount * r * math.pow(1 + r, n)) /
                     (math.pow(1 + r, n) - 1)
                 : loanAmount / n;
+            final totalPayableRupees = emi * n;
+            final totalPayableLakh = totalPayableRupees / 100000;
+            final totalInterestLakh =
+                math.max(0.0, totalPayableRupees - loanAmount) / 100000;
 
             return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE5E7EB),
-                          borderRadius: BorderRadius.circular(2),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(sheetContext).size.height * 0.88,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE5E7EB),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'EMI Calculator • ${model.displayTitle}',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF2F3F5),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Estimated Monthly EMI',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF4B5563),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'EMI Calculator • ${model.displayTitle}',
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${variant?.variantName ?? model.modelName} • ${breakdown.stateName}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF6B7280),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Text(
-                            '${PriceFormatter.formatLakh(emi / 100000)}/mo',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF111827),
-                            ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: () => Navigator.of(sheetContext).pop(),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Down Payment: ${downPaymentPct.round()}% (${PriceFormatter.formatLakh((totalPrice * downPaymentPct / 100) / 100000)})',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: Color(0xFF374151),
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Flexible(
+                              child: Text(
+                                'Estimated Monthly EMI (On-Road)',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF065F46),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${_formatRupees(emi.round())}/mo',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF059669),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Slider(
-                      value: downPaymentPct,
-                      min: 10,
-                      max: 60,
-                      divisions: 10,
-                      activeColor: const Color(0xFF18181B),
-                      onChanged: (v) => setModalState(() => downPaymentPct = v),
-                    ),
-                    Text(
-                      'Interest Rate: ${interestRate.toStringAsFixed(1)}% p.a.',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: Color(0xFF374151),
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildBreakdownLine(
+                              'Ex-Showroom Price',
+                              PriceFormatter.formatLakh(
+                                breakdown.exShowroomLakh,
+                              ),
+                            ),
+                            _buildBreakdownLine(
+                              'RTO & Road Tax (${breakdown.stateCode})',
+                              _formatRupees(breakdown.rtoRoadTaxRupees),
+                            ),
+                            _buildBreakdownLine(
+                              'Comprehensive Insurance',
+                              _formatRupees(breakdown.insuranceRupees),
+                            ),
+                            if (breakdown.tcsRupees > 0)
+                              _buildBreakdownLine(
+                                'TCS (1% above Rs. 10L)',
+                                _formatRupees(breakdown.tcsRupees),
+                              ),
+                            _buildBreakdownLine(
+                              'Registration, HSRP & FASTag',
+                              _formatRupees(breakdown.regFastagRupees),
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 6),
+                              child:
+                                  Divider(height: 1, color: Color(0xFFE2E8F0)),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Total On-Road Price',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF059669),
+                                  ),
+                                ),
+                                Text(
+                                  PriceFormatter.formatLakh(
+                                    breakdown.totalOnRoadLakh,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF059669),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            _buildBreakdownLine(
+                              'Down Payment (${downPaymentPct.round()}%)',
+                              '- ${PriceFormatter.formatLakh(downPaymentLakh)}',
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 6),
+                              child:
+                                  Divider(height: 1, color: Color(0xFFE2E8F0)),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Principal Loan Amount',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                Text(
+                                  PriceFormatter.formatLakh(loanPrincipalLakh),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            _buildBreakdownLine(
+                              'Total Interest Payable ($tenureMonths mos)',
+                              '+ ${PriceFormatter.formatLakh(totalInterestLakh)}',
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Total Payable (Principal + Interest)',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                Text(
+                                  PriceFormatter.formatLakh(totalPayableLakh),
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Slider(
-                      value: interestRate,
-                      min: 7.0,
-                      max: 15.0,
-                      divisions: 16,
-                      activeColor: const Color(0xFF18181B),
-                      onChanged: (v) => setModalState(() => interestRate = v),
-                    ),
-                    Text(
-                      'Tenure: $tenureMonths months (${(tenureMonths / 12).toStringAsFixed(0)} yrs)',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        color: Color(0xFF374151),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Down Payment: ${downPaymentPct.round()}% (${PriceFormatter.formatLakh(downPaymentLakh)})',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: Color(0xFF374151),
+                        ),
                       ),
-                    ),
-                    Slider(
-                      value: tenureMonths.toDouble(),
-                      min: 12,
-                      max: 84,
-                      divisions: 6,
-                      activeColor: const Color(0xFF18181B),
-                      onChanged: (v) =>
-                          setModalState(() => tenureMonths = v.round()),
-                    ),
-                  ],
+                      Slider(
+                        value: downPaymentPct,
+                        min: 10,
+                        max: 60,
+                        divisions: 10,
+                        activeColor: const Color(0xFF18181B),
+                        onChanged: (v) =>
+                            setModalState(() => downPaymentPct = v),
+                      ),
+                      Text(
+                        'Interest Rate: ${interestRate.toStringAsFixed(1)}% p.a.',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: Color(0xFF374151),
+                        ),
+                      ),
+                      Slider(
+                        value: interestRate,
+                        min: 7.0,
+                        max: 15.0,
+                        divisions: 16,
+                        activeColor: const Color(0xFF18181B),
+                        onChanged: (v) => setModalState(() => interestRate = v),
+                      ),
+                      Text(
+                        'Tenure: $tenureMonths months (${(tenureMonths / 12).toStringAsFixed(0)} yrs)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: Color(0xFF374151),
+                        ),
+                      ),
+                      Slider(
+                        value: tenureMonths.toDouble(),
+                        min: 12,
+                        max: 84,
+                        divisions: 6,
+                        activeColor: const Color(0xFF18181B),
+                        onChanged: (v) =>
+                            setModalState(() => tenureMonths = v.round()),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
