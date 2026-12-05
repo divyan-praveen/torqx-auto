@@ -371,16 +371,20 @@ class HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
             title,
-            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            style: const TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _TabStrip(
           labels: tabs.map((t) => t.label).toList(),
           selectedIndex: safeIndex,
           onSelect: (idx) => onSelectLabel(tabs[idx].label),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         _buildHorizontalSnapCarousel(
           tabs[safeIndex].items,
           showMileage: showMileage,
@@ -402,8 +406,10 @@ class HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Text(
                   'Browse by Brand',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
                   ),
                 ),
               ),
@@ -563,7 +569,7 @@ class HomeScreenState extends State<HomeScreen> {
     }
 
     return SizedBox(
-      height: 178,
+      height: showMileage ? 170 : 152,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -571,17 +577,17 @@ class HomeScreenState extends State<HomeScreen> {
         itemBuilder: (context, index) {
           final model = models[index];
           return Container(
-            width: 158,
+            width: 148,
             margin: EdgeInsets.only(right: index == models.length - 1 ? 0 : 10),
             child: Card(
               elevation: 0,
               margin: EdgeInsets.zero,
               color: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(18),
                 onTap: () => _openDetail(model),
                 child: Padding(
                   padding: const EdgeInsets.all(10),
@@ -589,7 +595,7 @@ class HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
-                        height: 82,
+                        height: 76,
                         width: double.infinity,
                         child: CachedNetworkImage(
                           imageUrl: model.cardImageUrl,
@@ -605,22 +611,23 @@ class HomeScreenState extends State<HomeScreen> {
                             model.vehicleCategory == 'bike'
                                 ? Icons.two_wheeler_rounded
                                 : Icons.directions_car_rounded,
-                            size: 40,
+                            size: 36,
                             color: Colors.grey.shade400,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Text(
                         model.displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 13,
+                          color: Color(0xFF111827),
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
                         model.formattedPrice,
                         maxLines: 1,
@@ -634,7 +641,7 @@ class HomeScreenState extends State<HomeScreen> {
                       if (showMileage &&
                           model.bestMileageDisplay != null &&
                           model.bestMileageDisplay!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Row(
                           children: [
                             Icon(
@@ -651,7 +658,7 @@ class HomeScreenState extends State<HomeScreen> {
                                 style: TextStyle(
                                   color: Colors.green.shade700,
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 11,
+                                  fontSize: 11.5,
                                 ),
                               ),
                             ),
@@ -792,7 +799,7 @@ class _TabStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 36,
+      height: 32,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -800,21 +807,31 @@ class _TabStrip extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final active = index == selectedIndex;
-          return ChoiceChip(
-            label: Text(labels[index]),
-            selected: active,
-            onSelected: (_) => onSelect(index),
-            selectedColor: const Color(0xFF18181B),
-            backgroundColor: Colors.white,
-            labelStyle: TextStyle(
-              color: active ? Colors.white : const Color(0xFF374151),
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
+          return GestureDetector(
+            onTap: () => onSelect(index),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: active ? const Color(0xFF18181B) : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: active
+                      ? const Color(0xFF18181B)
+                      : const Color(0xFFE5E7EB),
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  labels[index],
+                  style: TextStyle(
+                    color: active ? Colors.white : const Color(0xFF374151),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
             ),
-            side: BorderSide(
-              color: active ? const Color(0xFF18181B) : const Color(0xFFE5E7EB),
-            ),
-            showCheckmark: false,
           );
         },
       ),
