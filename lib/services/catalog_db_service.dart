@@ -11,6 +11,58 @@ import 'package:sqflite/sqflite.dart';
 import '../config/api_config.dart';
 import '../models/catalog_models.dart';
 
+class VehicleFilterCriteria {
+  final String category;
+  final String? budgetLabel;
+  final double? minBudgetLakh;
+  final double? maxBudgetLakh;
+  final String? bodyStyle;
+  final String? fuel;
+  final String? gearOrSpec;
+
+  const VehicleFilterCriteria({
+    required this.category,
+    this.budgetLabel,
+    this.minBudgetLakh,
+    this.maxBudgetLakh,
+    this.bodyStyle,
+    this.fuel,
+    this.gearOrSpec,
+  });
+
+  bool get hasAnyFilter =>
+      budgetLabel != null ||
+      bodyStyle != null ||
+      fuel != null ||
+      gearOrSpec != null;
+
+  VehicleFilterCriteria copyWith({
+    String? category,
+    String? budgetLabel,
+    double? minBudgetLakh,
+    double? maxBudgetLakh,
+    String? bodyStyle,
+    String? fuel,
+    String? gearOrSpec,
+    bool clearBudget = false,
+    bool clearBodyStyle = false,
+    bool clearFuel = false,
+    bool clearGearOrSpec = false,
+  }) {
+    return VehicleFilterCriteria(
+      category: category ?? this.category,
+      budgetLabel: clearBudget ? null : (budgetLabel ?? this.budgetLabel),
+      minBudgetLakh:
+          clearBudget ? null : (minBudgetLakh ?? this.minBudgetLakh),
+      maxBudgetLakh:
+          clearBudget ? null : (maxBudgetLakh ?? this.maxBudgetLakh),
+      bodyStyle: clearBodyStyle ? null : (bodyStyle ?? this.bodyStyle),
+      fuel: clearFuel ? null : (fuel ?? this.fuel),
+      gearOrSpec: clearGearOrSpec ? null : (gearOrSpec ?? this.gearOrSpec),
+    );
+  }
+}
+
 class CatalogDbService {
   CatalogDbService._();
   static final CatalogDbService instance = CatalogDbService._();
@@ -607,5 +659,109 @@ class CatalogDbService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_recentKeyForCategory(category));
     recentVersion.value++;
+  }
+
+  ({String whereSql, List<Object?> args}) _buildFilterWhereClause(
+    VehicleFilterCriteria criteria,
+  ) {
+    final normalizedCat = criteria.category == 'bike' ? 'bike' : 'car';
+    final parts = <String>['is_discontinued = 0', 'vehicle_category = ?'];
+    final args = <Object?>[normalizedCat];
+
+    if (criteria.minBudgetLakh != null && criteria.maxBudgetLakh != null) {
+      parts.add(
+        'starting_price_lakh > 0 AND starting_price_lakh <= ? AND COALESCE(NULLIF(max_price_lakh, 0), starting_price_lakh) >= ?',
+      );
+      args.addAll([criteria.maxBudgetLakh, criteria.minBudgetLakh]);
+    }
+
+    if (criteria.bodyStyle != null && criteria.bodyStyle!.trim().isNotEmpty) {
+      final bs = criteria.bodyStyle!.trim().toLowerCase();
+      if (bs == 'muv') {
+        parts.add(
+          "(LOWER(COALESCE(body_type, '')) LIKE '%muv%' OR LOWER(COALESCE(body_type, '')) LIKE '%mpv%')",
+        );
+      } else if (bs == 'sports') {
+        parts.add(
+          "(LOWER(COALESCE(body_type, '')) LIKE '%sport%' OR LOWER(COALESCE(body_type, '')) LIKE '%super%' OR LOWER(COALESCE(body_type, '')) LIKE '%naked%')",
+        );
+      } else if (bs == 'commuter') {
+        parts.add(
+          "(LOWER(COALESCE(body_type, '')) LIKE '%commuter%' OR LOWER(COALESCE(body_type, '')) LIKE '%street%')",
+        );
+      } else {
+        parts.add("LOWER(COALESCE(body_type, '')) LIKE ?");
+        args.add('%$bs%');
+      }
+    }
+
+    if (criteria.fuel != null && criteria.fuel!.trim().isNotEmpty) {
+      parts.add('LOWER(fuel_types) LIKE ?');
+      args.add('%${criteria.fuel!.trim().toLowerCase()}%');
+    }
+
+    if (criteria.gearOrSpec != null && criteria.gearOrSpec!.trim().isNotEmpty) {
+      final gs = criteria.gearOrSpec!.trim();
+      switch (gs) {
+        case '5 Seater':
+          parts.add('seating_capacity = 5');
+        case '6-7 Seater':
+          parts.add('seating_capacity >= 6');
+        case 'Manual':
+        case 'Geared':
+          parts.add(
+            "EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND LOWER(v.transmission) LIKE '%manual%')",
+          );
+        case 'Automatic':
+          parts.add(
+            "EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND (LOWER(v.transmission) LIKE '%auto%' OR LOWER(v.transmission) LIKE '%cvt%' OR LOWER(v.transmission) LIKE '%dct%' OR LOWER(v.transmission) LIKE '%amt%' OR LOWER(v.transmission) LIKE '%imt%' OR LOWER(v.transmission) LIKE '%dsg%'))",
+          );
+        case 'Gearless':
+          parts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%scooter%' OR EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND (LOWER(v.transmission) LIKE '%auto%' OR LOWER(v.transmission) LIKE '%cvt%' OR LOWER(v.transmission) LIKE '%gearless%')))",
+          );
+        case '100–125cc':
+          parts.add(
+            'EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND v.engine_cc BETWEEN 90 AND 135)',
+          );
+        case '150cc+':
+          parts.add(
+            'EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND v.engine_cc >= 145)',
+          );
+      }
+    }
+
+    return (whereSql: parts.join(' AND '), args: args);
+  }
+
+  Future<int> countFilteredVehicles(VehicleFilterCriteria criteria) async {
+    final db = await database;
+    final built = _buildFilterWhereClause(criteria);
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS cnt FROM models WHERE ${built.whereSql}',
+      built.args,
+    );
+    return (rows.first['cnt'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<List<CatalogModel>> filterVehicles(
+    VehicleFilterCriteria criteria,
+  ) async {
+    final db = await database;
+    final built = _buildFilterWhereClause(criteria);
+    final rows = await db.rawQuery(
+      'SELECT * FROM models WHERE ${built.whereSql} ORDER BY popularity_rank ASC, starting_price_lakh ASC, id ASC',
+      built.args,
+    );
+    return rows.map(CatalogModel.fromMap).toList();
+  }
+
+  Future<bool> hasBikeFuel(String fuel) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      "SELECT 1 FROM models WHERE is_discontinued = 0 AND vehicle_category = 'bike' AND LOWER(fuel_types) LIKE ? LIMIT 1",
+      ['%${fuel.trim().toLowerCase()}%'],
+    );
+    return rows.isNotEmpty;
   }
 }

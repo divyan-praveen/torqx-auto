@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import 'brand_explorer_screen.dart';
+import 'filtered_vehicles_screen.dart';
 import 'model_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -29,6 +30,12 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<CatalogBrand> _topBrands = const [];
   List<CatalogModel> _recentVehicles = const [];
   bool _loading = true;
+
+  int _finderTabIndex = 0;
+  VehicleFilterCriteria _finderCriteria =
+      const VehicleFilterCriteria(category: 'car');
+  int _finderMatchCount = 0;
+  bool _hasBikeCng = false;
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
@@ -92,14 +99,25 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       CatalogDbService.instance.getHomeFeed(category: _category),
       CatalogDbService.instance.getBrands(category: _category),
       CatalogDbService.instance.getRecentVehicles(category: _category),
+      CatalogDbService.instance.countFilteredVehicles(_finderCriteria),
+      CatalogDbService.instance.hasBikeFuel('CNG'),
     ]);
     if (!mounted) return;
     setState(() {
       _feed = results[0] as HomeFeedData;
       _topBrands = (results[1] as List<CatalogBrand>).take(8).toList();
       _recentVehicles = results[2] as List<CatalogModel>;
+      _finderMatchCount = results[3] as int;
+      _hasBikeCng = results[4] as bool;
       _loading = false;
     });
+  }
+
+  Future<void> _refreshFinderCount() async {
+    final count =
+        await CatalogDbService.instance.countFilteredVehicles(_finderCriteria);
+    if (!mounted) return;
+    setState(() => _finderMatchCount = count);
   }
 
   Future<void> _onSearchChanged(String value) async {
@@ -124,6 +142,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _loading = true;
       _searchController.clear();
       _searchResults = null;
+      _finderTabIndex = 0;
+      _finderCriteria = VehicleFilterCriteria(category: cat);
+      _finderMatchCount = 0;
     });
     widget.onCategoryChanged?.call(cat);
     _loadFeed();
@@ -170,6 +191,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               _buildNewVehiclesSection(theme, isCars),
                               const SizedBox(height: 22),
                               _buildFuelTypeSection(theme, isCars),
+                              const SizedBox(height: 22),
+                              _buildQuickFinderSection(isCars),
                               const SizedBox(height: 22),
                               _buildBrowseByBrandSection(theme),
                             ],
@@ -464,6 +487,302 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           showMileage: showMileage,
         ),
       ],
+    );
+  }
+
+  Widget _buildQuickFinderSection(bool isCars) {
+    final tabLabels = <String>[
+      'Budget',
+      'Body Style',
+      'Fuel',
+      isCars ? 'Gear & Seats' : 'Gear & CC',
+    ];
+
+    const carBudgets = <({String label, double min, double max})>[
+      (label: 'Under ₹6L', min: 0.0, max: 6.0),
+      (label: '₹6L – ₹10L', min: 6.0, max: 10.0),
+      (label: '₹10L – ₹15L', min: 10.0, max: 15.0),
+      (label: '₹15L – ₹25L', min: 15.0, max: 25.0),
+      (label: 'Above ₹25L', min: 25.0, max: 9999.0),
+    ];
+    const bikeBudgets = <({String label, double min, double max})>[
+      (label: 'Under ₹80K', min: 0.0, max: 0.8),
+      (label: '₹80K – ₹1.2L', min: 0.8, max: 1.2),
+      (label: '₹1.2L – ₹2L', min: 1.2, max: 2.0),
+      (label: '₹2L – ₹4L', min: 2.0, max: 4.0),
+      (label: 'Above ₹4L', min: 4.0, max: 9999.0),
+    ];
+
+    final budgets = isCars ? carBudgets : bikeBudgets;
+    final bodyStyles = isCars
+        ? const ['SUV', 'Hatchback', 'Sedan', 'MUV']
+        : const ['Scooter', 'Commuter', 'Sports', 'Cruiser', 'Adventure'];
+    final fuels = isCars
+        ? const ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid']
+        : <String>['Petrol', 'Electric', if (_hasBikeCng) 'CNG'];
+    final gearSpecs = isCars
+        ? const ['Manual', 'Automatic', '5 Seater', '6-7 Seater']
+        : const ['Gearless', 'Geared', '100–125cc', '150cc+'];
+
+    bool hasSelectionForTab(int idx) => switch (idx) {
+          0 => _finderCriteria.budgetLabel != null,
+          1 => _finderCriteria.bodyStyle != null,
+          2 => _finderCriteria.fuel != null,
+          _ => _finderCriteria.gearOrSpec != null,
+        };
+
+    Widget buildOptionPill({
+      required String label,
+      required bool active,
+      required VoidCallback onTap,
+    }) {
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: active ? const Color(0xFF18181B) : const Color(0xFFF3F4F6),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: active ? Colors.white : const Color(0xFF374151),
+            ),
+          ),
+        ),
+      );
+    }
+
+    List<Widget> buildActiveOptions() {
+      switch (_finderTabIndex) {
+        case 0:
+          return budgets.map((b) {
+            final active = _finderCriteria.budgetLabel == b.label;
+            return buildOptionPill(
+              label: b.label,
+              active: active,
+              onTap: () {
+                setState(() {
+                  _finderCriteria = active
+                      ? _finderCriteria.copyWith(clearBudget: true)
+                      : _finderCriteria.copyWith(
+                          budgetLabel: b.label,
+                          minBudgetLakh: b.min,
+                          maxBudgetLakh: b.max,
+                        );
+                });
+                _refreshFinderCount();
+              },
+            );
+          }).toList();
+        case 1:
+          return bodyStyles.map((bs) {
+            final active = _finderCriteria.bodyStyle == bs;
+            return buildOptionPill(
+              label: bs,
+              active: active,
+              onTap: () {
+                setState(() {
+                  _finderCriteria = active
+                      ? _finderCriteria.copyWith(clearBodyStyle: true)
+                      : _finderCriteria.copyWith(bodyStyle: bs);
+                });
+                _refreshFinderCount();
+              },
+            );
+          }).toList();
+        case 2:
+          return fuels.map((f) {
+            final active = _finderCriteria.fuel == f;
+            return buildOptionPill(
+              label: f,
+              active: active,
+              onTap: () {
+                setState(() {
+                  _finderCriteria = active
+                      ? _finderCriteria.copyWith(clearFuel: true)
+                      : _finderCriteria.copyWith(fuel: f);
+                });
+                _refreshFinderCount();
+              },
+            );
+          }).toList();
+        default:
+          return gearSpecs.map((gs) {
+            final active = _finderCriteria.gearOrSpec == gs;
+            return buildOptionPill(
+              label: gs,
+              active: active,
+              onTap: () {
+                setState(() {
+                  _finderCriteria = active
+                      ? _finderCriteria.copyWith(clearGearOrSpec: true)
+                      : _finderCriteria.copyWith(gearOrSpec: gs);
+                });
+                _refreshFinderCount();
+              },
+            );
+          }).toList();
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isCars ? 'Find Your Desired Car' : 'Find Your Desired Bike',
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              if (_finderCriteria.hasAnyFilter)
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _finderCriteria = VehicleFilterCriteria(
+                        category: _category,
+                      );
+                    });
+                    _refreshFinderCount();
+                  },
+                  child: const Text(
+                    'Clear',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: List.generate(tabLabels.length, (idx) {
+                      final activeTab = _finderTabIndex == idx;
+                      final hasVal = hasSelectionForTab(idx);
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          right: idx == tabLabels.length - 1 ? 0 : 8,
+                        ),
+                        child: GestureDetector(
+                          onTap: () => setState(() => _finderTabIndex = idx),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: activeTab
+                                  ? const Color(0xFFF3F4F6)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: activeTab
+                                    ? const Color(0xFFD1D5DB)
+                                    : const Color(0xFFE5E7EB),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  tabLabels[idx],
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: activeTab
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: activeTab
+                                        ? const Color(0xFF111827)
+                                        : const Color(0xFF4B5563),
+                                  ),
+                                ),
+                                if (hasVal) ...[
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF059669),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: buildActiveOptions(),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => FilteredVehiclesScreen(
+                            initialCriteria: _finderCriteria,
+                          ),
+                        ),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF18181B),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      isCars
+                          ? 'View Matching Cars ($_finderMatchCount)'
+                          : 'View Matching Bikes ($_finderMatchCount)',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
