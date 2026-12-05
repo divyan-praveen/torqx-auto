@@ -483,21 +483,21 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     );
   }
 
-  void _showStatePickerSheet() {
-    final searchCtrl = TextEditingController();
+  Future<void> _showStatePickerSheet() async {
+    String searchQuery = '';
     bool detectingGps = false;
 
-    showModalBottomSheet<String>(
+    final selectedCode = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
+      builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final query = searchCtrl.text.trim().toLowerCase();
+          builder: (sheetContext, setModalState) {
+            final query = searchQuery.trim().toLowerCase();
             final rules = OnRoadPriceService.instance.allRules
                 .where(
                   (r) =>
@@ -541,7 +541,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             ),
                             IconButton(
                               icon: const Icon(Icons.close, size: 20),
-                              onPressed: () => Navigator.of(ctx).pop(),
+                              onPressed: () {
+                                FocusManager.instance.primaryFocus?.unfocus();
+                                Navigator.of(sheetContext).pop();
+                              },
                             ),
                           ],
                         ),
@@ -555,9 +558,11 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               : () async {
                                   setModalState(() => detectingGps = true);
                                   final code = await OnRoadPriceService.instance
-                                      .detectStateWithGps(saveResult: true);
-                                  if (ctx.mounted) {
-                                    Navigator.of(ctx).pop(code);
+                                      .detectStateWithGps(saveResult: false);
+                                  if (sheetContext.mounted) {
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
+                                    Navigator.of(sheetContext).pop(code);
                                   }
                                 },
                           child: Container(
@@ -609,8 +614,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: TextField(
-                          controller: searchCtrl,
-                          onChanged: (_) => setModalState(() {}),
+                          onChanged: (val) =>
+                              setModalState(() => searchQuery = val),
                           decoration: InputDecoration(
                             hintText: 'Search 28 States & 8 UTs...',
                             hintStyle: const TextStyle(
@@ -647,7 +652,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             final selected = r.stateCode == _selectedStateCode;
                             return ListTile(
                               dense: true,
-                              onTap: () => Navigator.of(ctx).pop(r.stateCode),
+                              onTap: () {
+                                FocusManager.instance.primaryFocus?.unfocus();
+                                Navigator.of(sheetContext).pop(r.stateCode);
+                              },
                               title: Row(
                                 children: [
                                   Flexible(
@@ -712,15 +720,14 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           },
         );
       },
-    ).then((picked) async {
-      searchCtrl.dispose();
-      if (picked != null && mounted) {
-        await OnRoadPriceService.instance
-            .saveSelectedStateCode(picked, autoDetected: false);
-        if (!mounted) return;
-        setState(() => _selectedStateCode = picked);
-      }
-    });
+    );
+
+    if (selectedCode != null && mounted) {
+      await OnRoadPriceService.instance
+          .saveSelectedStateCode(selectedCode, autoDetected: false);
+      if (!mounted) return;
+      setState(() => _selectedStateCode = selectedCode);
+    }
   }
 
   void _showEmiCalculator(CatalogModel model, CatalogVariant? variant) {
