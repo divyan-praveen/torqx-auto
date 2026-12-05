@@ -1619,11 +1619,15 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Ex-Showroom Price',
+              Text(
+                model.isDiscontinued
+                    ? 'Last Recorded Ex-Showroom'
+                    : 'Ex-Showroom Price',
                 style: TextStyle(
                   fontSize: 13.5,
-                  color: Color(0xFF4B5563),
+                  color: model.isDiscontinued
+                      ? const Color(0xFF6B7280)
+                      : const Color(0xFF4B5563),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -1635,14 +1639,48 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: hasValidPrice
-                      ? const Color(0xFF0038A8)
+                      ? (model.isDiscontinued
+                          ? const Color(0xFF374151)
+                          : const Color(0xFF0038A8))
                       : const Color(0xFF6B7280),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          InkWell(
+          if (model.isDiscontinued) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: Color(0xFFB45309),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Discontinued vehicle — price shown is the last recorded estimate.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            InkWell(
             onTap: hasValidPrice
                 ? () => setState(() => _isOnRoadExpanded = !_isOnRoadExpanded)
                 : null,
@@ -1779,6 +1817,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 : CrossFadeState.showFirst,
             duration: const Duration(milliseconds: 220),
           ),
+          ],
         ],
       ),
     );
@@ -2112,19 +2151,21 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   );
                 },
               ),
-              const Divider(
-                height: 1,
-                indent: 16,
-                endIndent: 16,
-                color: Color(0xFFF1F5F9),
-              ),
-              _NextMoveRow(
-                icon: Icons.receipt_long_outlined,
-                title: 'On-Road Price Breakup',
-                subtitle: 'Ex-showroom, RTO & insurance',
-                buttonLabel: 'View',
-                onPressed: () => _showOnRoadBreakup(model, selectedVariant),
-              ),
+              if (!model.isDiscontinued && hasValidPrice) ...[
+                const Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: Color(0xFFF1F5F9),
+                ),
+                _NextMoveRow(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'On-Road Price Breakup',
+                  subtitle: 'Ex-showroom, RTO & insurance',
+                  buttonLabel: 'View',
+                  onPressed: () => _showOnRoadBreakup(model, selectedVariant),
+                ),
+              ],
             ],
           ),
         ),
@@ -2230,7 +2271,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   subtitle: Text(
                     '${normalizeDisplayFuel(v.fuelType)} • ${v.transmission}'
                     '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}'
-                    '\nEst. On-Road: ${PriceFormatter.formatLakh(variantBreakdown.totalOnRoadLakh)}',
+                    '${model.isDiscontinued ? '\nLast recorded ex-showroom' : '\nEst. On-Road: ${PriceFormatter.formatLakh(variantBreakdown.totalOnRoadLakh)}'}',
                     style: const TextStyle(
                       fontSize: 12.5,
                       color: Color(0xFF6B7280),
