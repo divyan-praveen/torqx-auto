@@ -18,7 +18,9 @@ class VehicleFilterCriteria {
   final double? maxBudgetLakh;
   final String? bodyStyle;
   final String? fuel;
-  final String? gearOrSpec;
+  final String? transmission;
+  final Set<String> brands;
+  final Set<String> features;
 
   const VehicleFilterCriteria({
     required this.category,
@@ -27,14 +29,26 @@ class VehicleFilterCriteria {
     this.maxBudgetLakh,
     this.bodyStyle,
     this.fuel,
-    this.gearOrSpec,
+    this.transmission,
+    this.brands = const {},
+    this.features = const {},
   });
 
   bool get hasAnyFilter =>
       budgetLabel != null ||
       bodyStyle != null ||
       fuel != null ||
-      gearOrSpec != null;
+      transmission != null ||
+      brands.isNotEmpty ||
+      features.isNotEmpty;
+
+  int get activeFilterCount =>
+      (budgetLabel != null ? 1 : 0) +
+      (bodyStyle != null ? 1 : 0) +
+      (fuel != null ? 1 : 0) +
+      (transmission != null ? 1 : 0) +
+      brands.length +
+      features.length;
 
   VehicleFilterCriteria copyWith({
     String? category,
@@ -43,11 +57,13 @@ class VehicleFilterCriteria {
     double? maxBudgetLakh,
     String? bodyStyle,
     String? fuel,
-    String? gearOrSpec,
+    String? transmission,
+    Set<String>? brands,
+    Set<String>? features,
     bool clearBudget = false,
     bool clearBodyStyle = false,
     bool clearFuel = false,
-    bool clearGearOrSpec = false,
+    bool clearTransmission = false,
   }) {
     return VehicleFilterCriteria(
       category: category ?? this.category,
@@ -58,9 +74,24 @@ class VehicleFilterCriteria {
           clearBudget ? null : (maxBudgetLakh ?? this.maxBudgetLakh),
       bodyStyle: clearBodyStyle ? null : (bodyStyle ?? this.bodyStyle),
       fuel: clearFuel ? null : (fuel ?? this.fuel),
-      gearOrSpec: clearGearOrSpec ? null : (gearOrSpec ?? this.gearOrSpec),
+      transmission:
+          clearTransmission ? null : (transmission ?? this.transmission),
+      brands: brands ?? this.brands,
+      features: features ?? this.features,
     );
   }
+}
+
+class FilteredVehicleMatch {
+  final CatalogModel model;
+  final int variantCount;
+  final List<String> matchedFeatures;
+
+  const FilteredVehicleMatch({
+    required this.model,
+    required this.variantCount,
+    required this.matchedFeatures,
+  });
 }
 
 class CatalogDbService {
@@ -661,12 +692,48 @@ class CatalogDbService {
     recentVersion.value++;
   }
 
+  static const Map<String, List<String>> carFeatureKeywords = {
+    'Sunroof': ['sunroof', 'moonroof', 'panoramic'],
+    '360° Camera': ['360', 'surround view'],
+    'ADAS': [
+      'adas',
+      'lane keep',
+      'adaptive cruise',
+      'autonomous emergency',
+      'blind spot',
+    ],
+    'Ventilated Seats': ['ventilated'],
+    'Cruise Control': ['cruise control'],
+    'Touchscreen & CarPlay': ['touchscreen', 'carplay', 'android auto'],
+    '6 Airbags': ['6 airbags', '7 airbags', '8 airbags', 'curtain airbags'],
+    'Auto Climate Control': ['automatic climate', 'auto ac', 'dual zone'],
+    'Wireless Charger': ['wireless charg'],
+    'Rear AC Vents': ['rear ac'],
+    'Alloy Wheels': ['alloy'],
+    'LED Headlamps': ['led headlamp', 'led projector'],
+  };
+
+  static const Map<String, List<String>> bikeFeatureKeywords = {
+    'ABS': ['abs', 'anti-lock'],
+    'Digital Cluster': ['digital', 'tft', 'lcd'],
+    'Bluetooth / Navigation': ['bluetooth', 'navigation', 'turn-by-turn'],
+    'LED Headlight': ['led'],
+    'Disc Brakes': ['disc'],
+    'Quickshifter / Traction Control': ['quickshifter', 'traction'],
+  };
+
   ({String whereSql, List<Object?> args}) _buildFilterWhereClause(
     VehicleFilterCriteria criteria,
   ) {
     final normalizedCat = criteria.category == 'bike' ? 'bike' : 'car';
     final parts = <String>['is_discontinued = 0', 'vehicle_category = ?'];
     final args = <Object?>[normalizedCat];
+
+    if (criteria.brands.isNotEmpty) {
+      final placeholders = List.filled(criteria.brands.length, '?').join(',');
+      parts.add('LOWER(brand) IN ($placeholders)');
+      args.addAll(criteria.brands.map((b) => b.trim().toLowerCase()));
+    }
 
     if (criteria.minBudgetLakh != null && criteria.maxBudgetLakh != null) {
       parts.add(
@@ -700,51 +767,37 @@ class CatalogDbService {
       args.add('%${criteria.fuel!.trim().toLowerCase()}%');
     }
 
-    if (criteria.gearOrSpec != null && criteria.gearOrSpec!.trim().isNotEmpty) {
-      final gs = criteria.gearOrSpec!.trim();
-      switch (gs) {
-        case '5 Seater':
-          parts.add('seating_capacity = 5');
-        case '6-7 Seater':
-          parts.add('seating_capacity >= 6');
-        case 'Manual':
-        case 'Geared':
-          parts.add(
-            "EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND LOWER(v.transmission) LIKE '%manual%')",
-          );
-        case 'Automatic':
-          parts.add(
-            "EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND (LOWER(v.transmission) LIKE '%auto%' OR LOWER(v.transmission) LIKE '%cvt%' OR LOWER(v.transmission) LIKE '%dct%' OR LOWER(v.transmission) LIKE '%amt%' OR LOWER(v.transmission) LIKE '%imt%' OR LOWER(v.transmission) LIKE '%dsg%'))",
-          );
-        case 'Gearless':
-          parts.add(
-            "(LOWER(COALESCE(body_type, '')) LIKE '%scooter%' OR EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND (LOWER(v.transmission) LIKE '%auto%' OR LOWER(v.transmission) LIKE '%cvt%' OR LOWER(v.transmission) LIKE '%gearless%')))",
-          );
-        case '100–125cc':
-          parts.add(
-            'EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND v.engine_cc BETWEEN 90 AND 135)',
-          );
-        case '150cc+':
-          parts.add(
-            'EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND v.engine_cc >= 145)',
-          );
+    if (criteria.transmission != null &&
+        criteria.transmission!.trim().isNotEmpty) {
+      final tx = criteria.transmission!.trim();
+      if (tx == 'Manual') {
+        parts.add(
+          "EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND LOWER(v.transmission) LIKE '%manual%')",
+        );
+      } else if (tx == 'Automatic') {
+        parts.add(
+          "EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND (LOWER(v.transmission) LIKE '%auto%' OR LOWER(v.transmission) LIKE '%cvt%' OR LOWER(v.transmission) LIKE '%dct%' OR LOWER(v.transmission) LIKE '%amt%' OR LOWER(v.transmission) LIKE '%imt%' OR LOWER(v.transmission) LIKE '%dsg%'))",
+        );
       }
     }
 
     return (whereSql: parts.join(' AND '), args: args);
   }
 
-  Future<int> countFilteredVehicles(VehicleFilterCriteria criteria) async {
+  Future<List<String>> getAvailableBrands({required String category}) async {
     final db = await database;
-    final built = _buildFilterWhereClause(criteria);
+    final normalizedCat = category == 'bike' ? 'bike' : 'car';
     final rows = await db.rawQuery(
-      'SELECT COUNT(*) AS cnt FROM models WHERE ${built.whereSql}',
-      built.args,
+      'SELECT DISTINCT brand FROM models WHERE is_discontinued = 0 AND vehicle_category = ? ORDER BY brand ASC',
+      [normalizedCat],
     );
-    return (rows.first['cnt'] as num?)?.toInt() ?? 0;
+    return rows
+        .map((r) => (r['brand'] ?? '').toString().trim())
+        .where((b) => b.isNotEmpty)
+        .toList();
   }
 
-  Future<List<CatalogModel>> filterVehicles(
+  Future<List<FilteredVehicleMatch>> filterVehiclesWithFeatures(
     VehicleFilterCriteria criteria,
   ) async {
     final db = await database;
@@ -753,7 +806,124 @@ class CatalogDbService {
       'SELECT * FROM models WHERE ${built.whereSql} ORDER BY popularity_rank ASC, starting_price_lakh ASC, id ASC',
       built.args,
     );
-    return rows.map(CatalogModel.fromMap).toList();
+    final models = rows.map(CatalogModel.fromMap).toList();
+    if (models.isEmpty) return const [];
+
+    final modelIds = models.map((m) => m.id).toList();
+    final variantCounts = await getVariantCountsForModels(modelIds);
+
+    if (criteria.features.isEmpty) {
+      return models
+          .map(
+            (m) => FilteredVehicleMatch(
+              model: m,
+              variantCount: variantCounts[m.id] ?? 0,
+              matchedFeatures: const [],
+            ),
+          )
+          .toList();
+    }
+
+    final keywordMap = criteria.category == 'bike'
+        ? bikeFeatureKeywords
+        : carFeatureKeywords;
+
+    final placeholders = List.filled(modelIds.length, '?').join(',');
+    final variantRows = await db.rawQuery(
+      'SELECT model_id, key_additions, full_specifications, specifications_json, features_json FROM variants WHERE model_id IN ($placeholders)',
+      modelIds,
+    );
+
+    final haystackByModel = <int, StringBuffer>{};
+    for (final m in models) {
+      final buf = StringBuffer()
+        ..write(m.standardFeatures.join(' ').toLowerCase())
+        ..write(' ');
+      haystackByModel[m.id] = buf;
+    }
+
+    for (final vr in variantRows) {
+      final mid = (vr['model_id'] as num?)?.toInt();
+      if (mid == null) continue;
+      final buf = haystackByModel[mid];
+      if (buf == null) continue;
+
+      final v = CatalogVariant.fromMap({
+        'id': 0,
+        'model_id': mid,
+        'variant_name': '',
+        'ex_showroom_price_lakh': 0,
+        'fuel_type': 'Petrol',
+        'transmission': 'Manual',
+        'key_additions': vr['key_additions'],
+        'full_specifications': vr['full_specifications'],
+        'specifications_json': vr['specifications_json'],
+        'features_json': vr['features_json'],
+      });
+
+      for (final item in v.includedFeatures) {
+        final val = (item['value'] ?? '').trim().toLowerCase();
+        if (val == 'no' || val == 'not available') continue;
+        buf
+          ..write((item['name'] ?? '').toLowerCase())
+          ..write(' ')
+          ..write(val)
+          ..write(' ');
+      }
+      if (v.keyAdditions.isNotEmpty) {
+        buf
+          ..write(v.keyAdditions.join(' ').toLowerCase())
+          ..write(' ');
+      }
+      if (v.specifications.isNotEmpty) {
+        buf
+          ..write(jsonEncode(v.specifications).toLowerCase())
+          ..write(' ');
+      }
+      if (v.fullSpecifications.isNotEmpty) {
+        buf
+          ..write(jsonEncode(v.fullSpecifications).toLowerCase())
+          ..write(' ');
+      }
+    }
+
+    final results = <FilteredVehicleMatch>[];
+    for (final m in models) {
+      final hay = haystackByModel[m.id]?.toString() ?? '';
+      final matched = <String>[];
+      bool allMatched = true;
+      for (final feat in criteria.features) {
+        final keywords = keywordMap[feat] ?? [feat.toLowerCase()];
+        final hit = keywords.any((kw) => hay.contains(kw));
+        if (!hit) {
+          allMatched = false;
+          break;
+        }
+        matched.add(feat);
+      }
+      if (allMatched) {
+        results.add(
+          FilteredVehicleMatch(
+            model: m,
+            variantCount: variantCounts[m.id] ?? 0,
+            matchedFeatures: matched,
+          ),
+        );
+      }
+    }
+    return results;
+  }
+
+  Future<int> countFilteredVehicles(VehicleFilterCriteria criteria) async {
+    final matches = await filterVehiclesWithFeatures(criteria);
+    return matches.length;
+  }
+
+  Future<List<CatalogModel>> filterVehicles(
+    VehicleFilterCriteria criteria,
+  ) async {
+    final matches = await filterVehiclesWithFeatures(criteria);
+    return matches.map((e) => e.model).toList();
   }
 
   Future<bool> hasBikeFuel(String fuel) async {

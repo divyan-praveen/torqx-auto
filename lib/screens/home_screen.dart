@@ -34,7 +34,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _finderTabIndex = 0;
   VehicleFilterCriteria _finderCriteria =
       const VehicleFilterCriteria(category: 'car');
-  int _finderMatchCount = 0;
   bool _hasBikeCng = false;
 
   final TextEditingController _searchController = TextEditingController();
@@ -99,7 +98,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       CatalogDbService.instance.getHomeFeed(category: _category),
       CatalogDbService.instance.getBrands(category: _category),
       CatalogDbService.instance.getRecentVehicles(category: _category),
-      CatalogDbService.instance.countFilteredVehicles(_finderCriteria),
       CatalogDbService.instance.hasBikeFuel('CNG'),
     ]);
     if (!mounted) return;
@@ -107,17 +105,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _feed = results[0] as HomeFeedData;
       _topBrands = (results[1] as List<CatalogBrand>).take(8).toList();
       _recentVehicles = results[2] as List<CatalogModel>;
-      _finderMatchCount = results[3] as int;
-      _hasBikeCng = results[4] as bool;
+      _hasBikeCng = results[3] as bool;
       _loading = false;
     });
-  }
-
-  Future<void> _refreshFinderCount() async {
-    final count =
-        await CatalogDbService.instance.countFilteredVehicles(_finderCriteria);
-    if (!mounted) return;
-    setState(() => _finderMatchCount = count);
   }
 
   Future<void> _onSearchChanged(String value) async {
@@ -144,7 +134,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _searchResults = null;
       _finderTabIndex = 0;
       _finderCriteria = VehicleFilterCriteria(category: cat);
-      _finderMatchCount = 0;
     });
     widget.onCategoryChanged?.call(cat);
     _loadFeed();
@@ -491,12 +480,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildQuickFinderSection(bool isCars) {
-    final tabLabels = <String>[
-      'Budget',
-      'Body Style',
-      'Fuel',
-      isCars ? 'Gear & Seats' : 'Gear & CC',
-    ];
+    const tabLabels = <String>['Budget', 'Body Style', 'Fuel'];
 
     const carBudgets = <({String label, double min, double max})>[
       (label: 'Under ₹6L', min: 0.0, max: 6.0),
@@ -520,15 +504,11 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final fuels = isCars
         ? const ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid']
         : <String>['Petrol', 'Electric', if (_hasBikeCng) 'CNG'];
-    final gearSpecs = isCars
-        ? const ['Manual', 'Automatic', '5 Seater', '6-7 Seater']
-        : const ['Gearless', 'Geared', '100–125cc', '150cc+'];
 
     bool hasSelectionForTab(int idx) => switch (idx) {
           0 => _finderCriteria.budgetLabel != null,
           1 => _finderCriteria.bodyStyle != null,
-          2 => _finderCriteria.fuel != null,
-          _ => _finderCriteria.gearOrSpec != null,
+          _ => _finderCriteria.fuel != null,
         };
 
     Widget buildOptionPill({
@@ -574,7 +554,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           maxBudgetLakh: b.max,
                         );
                 });
-                _refreshFinderCount();
               },
             );
           }).toList();
@@ -590,11 +569,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ? _finderCriteria.copyWith(clearBodyStyle: true)
                       : _finderCriteria.copyWith(bodyStyle: bs);
                 });
-                _refreshFinderCount();
               },
             );
           }).toList();
-        case 2:
+        default:
           return fuels.map((f) {
             final active = _finderCriteria.fuel == f;
             return buildOptionPill(
@@ -606,23 +584,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ? _finderCriteria.copyWith(clearFuel: true)
                       : _finderCriteria.copyWith(fuel: f);
                 });
-                _refreshFinderCount();
-              },
-            );
-          }).toList();
-        default:
-          return gearSpecs.map((gs) {
-            final active = _finderCriteria.gearOrSpec == gs;
-            return buildOptionPill(
-              label: gs,
-              active: active,
-              onTap: () {
-                setState(() {
-                  _finderCriteria = active
-                      ? _finderCriteria.copyWith(clearGearOrSpec: true)
-                      : _finderCriteria.copyWith(gearOrSpec: gs);
-                });
-                _refreshFinderCount();
               },
             );
           }).toList();
@@ -653,7 +614,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         category: _category,
                       );
                     });
-                    _refreshFinderCount();
                   },
                   child: const Text(
                     'Clear',
@@ -768,9 +728,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                     ),
                     child: Text(
-                      isCars
-                          ? 'View Matching Cars ($_finderMatchCount)'
-                          : 'View Matching Bikes ($_finderMatchCount)',
+                      isCars ? 'View Matching Cars' : 'View Matching Bikes',
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
