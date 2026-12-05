@@ -597,9 +597,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     _buildTopTitleHeader(model),
                     const SizedBox(height: 16),
                     _buildShowcaseCard(model, variants, selectedVariant),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 16),
                     _buildOverviewStatsSection(model, selectedVariant),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 16),
                     _buildQuickToolsSection(model, selectedVariant),
                     if (model.quickSummary != null &&
                         model.quickSummary!.trim().isNotEmpty) ...[
@@ -1220,15 +1220,6 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Overview Stats',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF111827),
-          ),
-        ),
-        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
           decoration: BoxDecoration(
@@ -1363,15 +1354,6 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Quick Tools',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF111827),
-          ),
-        ),
-        const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
