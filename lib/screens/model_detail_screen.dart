@@ -233,8 +233,36 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     );
   }
 
+  String _normalizeFuelCategory(String raw) {
+    final lower = raw.toLowerCase();
+    if (lower.contains('hybrid')) return 'Hybrid';
+    if (lower.contains('electric') || lower == 'ev') return 'Electric';
+    if (lower.contains('cng')) return 'CNG';
+    if (lower.contains('diesel')) return 'Diesel';
+    if (lower.contains('petrol')) return 'Petrol';
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? 'Other' : trimmed;
+  }
+
   void _showVariantPicker(List<CatalogVariant> variants) {
     if (variants.isEmpty) return;
+    final orderedCategories = <String>[
+      'Petrol',
+      'Diesel',
+      'CNG',
+      'Electric',
+      'Hybrid',
+    ];
+    final presentSet = variants
+        .map((v) => _normalizeFuelCategory(v.fuelType))
+        .toSet();
+    final fuelCategories = <String>[
+      ...orderedCategories.where(presentSet.contains),
+      ...presentSet.where((c) => !orderedCategories.contains(c)),
+    ];
+    final showFuelFilters = fuelCategories.length >= 2;
+    String selectedFuel = 'All';
+
     showModalBottomSheet<int>(
       context: context,
       backgroundColor: Colors.white,
@@ -242,74 +270,138 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Select Variant',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF111827),
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final filteredEntries = variants
+                .asMap()
+                .entries
+                .where(
+                  (e) =>
+                      selectedFuel == 'All' ||
+                      _normalizeFuelCategory(e.value.fuelType) == selectedFuel,
+                )
+                .toList();
+
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 12),
+                  Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5E7EB),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                ),
-              ),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: variants.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: Color(0xFFF3F4F6)),
-                  itemBuilder: (_, idx) {
-                    final v = variants[idx];
-                    final selected = idx == _selectedVariantIndex;
-                    return ListTile(
-                      onTap: () => Navigator.of(ctx).pop(idx),
-                      title: Text(
-                        v.variantName,
-                        style: TextStyle(
-                          fontWeight:
-                              selected ? FontWeight.w800 : FontWeight.w600,
-                          color: const Color(0xFF111827),
-                        ),
-                      ),
-                      subtitle: Text(
-                        '${v.fuelType} • ${v.transmission}'
-                        '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}',
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Select Variant (${filteredEntries.length})',
                         style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                      trailing: Text(
-                        PriceFormatter.formatLakh(v.exShowroomPriceLakh,
-                            shortLakh: true),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
                           color: Color(0xFF111827),
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                  if (showFuelFilters) ...[
+                    SizedBox(
+                      height: 36,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        itemCount: fuelCategories.length + 1,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, chipIdx) {
+                          final label = chipIdx == 0
+                              ? 'All'
+                              : fuelCategories[chipIdx - 1];
+                          final isActive = selectedFuel == label;
+                          return GestureDetector(
+                            onTap: () =>
+                                setModalState(() => selectedFuel = label),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? const Color(0xFF18181B)
+                                    : const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isActive
+                                        ? Colors.white
+                                        : const Color(0xFF374151),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: filteredEntries.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                      itemBuilder: (_, idx) {
+                        final entry = filteredEntries[idx];
+                        final origIdx = entry.key;
+                        final v = entry.value;
+                        final selected = origIdx == _selectedVariantIndex;
+                        return ListTile(
+                          onTap: () => Navigator.of(ctx).pop(origIdx),
+                          title: Text(
+                            v.variantName,
+                            style: TextStyle(
+                              fontWeight:
+                                  selected ? FontWeight.w800 : FontWeight.w600,
+                              color: const Color(0xFF111827),
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${v.fuelType} • ${v.transmission}'
+                            '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFF6B7280),
+                            ),
+                          ),
+                          trailing: Text(
+                            PriceFormatter.formatLakh(
+                              v.exShowroomPriceLakh,
+                              shortLakh: true,
+                            ),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     ).then((picked) {
@@ -919,8 +1011,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         selectedVariant != null
                             ? '${selectedVariant.fuelType} • ${selectedVariant.transmission}'
                             : model.fuelTypes.join(', '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        softWrap: true,
                         style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF6B7280),
@@ -1327,12 +1418,16 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       const SizedBox(height: 4),
                       Text(
                         fuelText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
+                        maxLines: 3,
+                        softWrap: true,
+                        overflow: TextOverflow.visible,
+                        style: TextStyle(
+                          fontSize: fuelText.length > 24
+                              ? 11.5
+                              : (fuelText.length > 16 ? 12.5 : 15),
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF111827),
+                          height: 1.2,
+                          color: const Color(0xFF111827),
                         ),
                       ),
                     ],
