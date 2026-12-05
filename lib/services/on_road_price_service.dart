@@ -135,6 +135,26 @@ class OnRoadPriceService {
   List<StateRtoRule> _rules = List<StateRtoRule>.from(_defaultRules);
   bool _initialized = false;
   bool _syncInFlight = false;
+  String _cachedStateCode = 'KA';
+
+  String get cachedStateCode => _cachedStateCode;
+
+  static String formatRupees(int rupees) {
+    final s = rupees.abs().toString();
+    if (s.length <= 3) {
+      return rupees < 0 ? '-Rs. $s' : 'Rs. $s';
+    }
+    final last3 = s.substring(s.length - 3);
+    var rest = s.substring(0, s.length - 3);
+    final groups = <String>[];
+    while (rest.length > 2) {
+      groups.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) groups.insert(0, rest);
+    final formatted = '${groups.join(',')},$last3';
+    return rupees < 0 ? '-Rs. $formatted' : 'Rs. $formatted';
+  }
 
   List<StateRtoRule> get allRules => List<StateRtoRule>.unmodifiable(_rules);
 
@@ -204,15 +224,19 @@ class OnRoadPriceService {
 
   Future<String> getSavedStateCode() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_prefSelectedStateKey) ?? 'KA';
+    final code = prefs.getString(_prefSelectedStateKey) ?? 'KA';
+    _cachedStateCode = code;
+    return code;
   }
 
   Future<void> saveSelectedStateCode(
     String stateCode, {
     bool autoDetected = false,
   }) async {
+    final normalized = stateCode.toUpperCase().trim();
+    _cachedStateCode = normalized;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefSelectedStateKey, stateCode.toUpperCase().trim());
+    await prefs.setString(_prefSelectedStateKey, normalized);
     await prefs.setBool(_prefAutoDetectedKey, autoDetected);
   }
 
@@ -223,6 +247,7 @@ class OnRoadPriceService {
     final prefs = await SharedPreferences.getInstance();
     final existing = prefs.getString(_prefSelectedStateKey);
     if (existing != null && existing.isNotEmpty) {
+      _cachedStateCode = existing;
       return existing;
     }
     return detectStateWithGps(saveResult: true);

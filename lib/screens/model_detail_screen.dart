@@ -2541,8 +2541,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             const SizedBox(height: 5),
                             InkWell(
                               borderRadius: BorderRadius.circular(8),
-                              onTap: () {
-                                Navigator.of(context).push(
+                              onTap: () async {
+                                await Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (_) => VariantDetailScreen(
                                       model: model,
@@ -2550,6 +2550,15 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                     ),
                                   ),
                                 );
+                                final latestState = await OnRoadPriceService
+                                    .instance
+                                    .getSavedStateCode();
+                                if (mounted &&
+                                    latestState != _selectedStateCode) {
+                                  setState(
+                                    () => _selectedStateCode = latestState,
+                                  );
+                                }
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(

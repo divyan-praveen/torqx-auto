@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 
 class CompareScreen extends StatefulWidget {
@@ -32,11 +33,19 @@ class _CompareScreenState extends State<CompareScreen> {
   String? _selectedTransmissionFilter2;
   bool _loadingInitial = true;
   bool _showDifferencesOnly = false;
+  String _selectedStateCode = OnRoadPriceService.instance.cachedStateCode;
 
   @override
   void initState() {
     super.initState();
+    _loadStateCode();
     _loadDefaultComparison();
+  }
+
+  Future<void> _loadStateCode() async {
+    final code = await OnRoadPriceService.instance.detectUserStateOnce();
+    if (!mounted) return;
+    setState(() => _selectedStateCode = code);
   }
 
   @override
@@ -882,13 +891,37 @@ class _CompareScreenState extends State<CompareScreen> {
         valueWeight: FontWeight.w700,
       ),
       _CompareRow(
-        label: 'Est. On-Road Price',
-        left: v1 != null
-            ? PriceFormatter.formatLakh(v1.estimatedOnRoadLakh)
-            : '-',
-        right: v2 != null
-            ? PriceFormatter.formatLakh(v2.estimatedOnRoadLakh)
-            : '-',
+        label: 'Est. On-Road ($_selectedStateCode)',
+        left: m1.isDiscontinued
+            ? 'Last recorded'
+            : (v1 != null && v1.exShowroomPriceLakh > 0
+                ? PriceFormatter.formatLakh(
+                    OnRoadPriceService.instance
+                        .calculateBreakdown(
+                          exShowroomLakh: v1.exShowroomPriceLakh,
+                          stateCode: _selectedStateCode,
+                          vehicleCategory: m1.vehicleCategory,
+                          fuelType: v1.fuelType,
+                          engineCc: v1.engineCc,
+                        )
+                        .totalOnRoadLakh,
+                  )
+                : '-'),
+        right: m2.isDiscontinued
+            ? 'Last recorded'
+            : (v2 != null && v2.exShowroomPriceLakh > 0
+                ? PriceFormatter.formatLakh(
+                    OnRoadPriceService.instance
+                        .calculateBreakdown(
+                          exShowroomLakh: v2.exShowroomPriceLakh,
+                          stateCode: _selectedStateCode,
+                          vehicleCategory: m2.vehicleCategory,
+                          fuelType: v2.fuelType,
+                          engineCc: v2.engineCc,
+                        )
+                        .totalOnRoadLakh,
+                  )
+                : '-'),
         valueColor: const Color(0xFF059669),
         valueWeight: FontWeight.w800,
         pillHighlight: true,
