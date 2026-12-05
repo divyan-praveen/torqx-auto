@@ -490,16 +490,87 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         backgroundColor: const Color(0xFFF2F3F5),
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text(
-          model?.displayTitle ?? 'Vehicle Details',
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 17,
-            color: Color(0xFF111827),
-          ),
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF111827)),
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
+        title: model == null
+            ? null
+            : Row(
+                children: [
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: const Color(0xFFE5E7EB),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_brandLogoUrl != null) ...[
+                            CachedNetworkImage(
+                              imageUrl: _brandLogoUrl!,
+                              height: 18,
+                              width: 22,
+                              fit: BoxFit.contain,
+                              errorWidget: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              model.brand,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF374151),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
         actions: [
-          if (model != null)
+          if (model != null) ...[
+            Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  PriceFormatter.formatLakhRange(
+                    model.startingPriceLakh,
+                    model.maxPriceLakh,
+                    shortLakh: true,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ),
+            ),
             IconButton(
               icon: const Icon(Icons.share_outlined, color: Color(0xFF111827)),
               onPressed: () {
@@ -508,6 +579,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 );
               },
             ),
+          ],
         ],
       ),
       body: model == null && _loading
@@ -547,112 +619,48 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         ? 'A dynamic $bodyLabel built for Indian roads'
         : 'A versatile ${model.seatingCapacity}-seater $bodyLabel';
 
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0xFFE5E7EB),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_brandLogoUrl != null) ...[
-                      CachedNetworkImage(
-                        imageUrl: _brandLogoUrl!,
-                        height: 18,
-                        width: 24,
-                        fit: BoxFit.contain,
-                        errorWidget: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(
-                      model.brand,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF374151),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                model.displayTitle,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: Color(0xFF111827),
-                  height: 1.15,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: Color(0xFF4B5563),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              if (model.isDiscontinued) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5E7EB),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    model.discontinuedLabel,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF374151),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+        Text(
+          model.displayTitle,
+          style: const TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+            color: Color(0xFF111827),
+            height: 1.15,
           ),
         ),
-        const SizedBox(width: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            PriceFormatter.formatLakhRange(
-              model.startingPriceLakh,
-              model.maxPriceLakh,
-              shortLakh: true,
-            ),
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF111827),
-            ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: Color(0xFF4B5563),
+            fontWeight: FontWeight.w500,
           ),
         ),
+        if (model.isDiscontinued) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5E7EB),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              model.discontinuedLabel,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF374151),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
