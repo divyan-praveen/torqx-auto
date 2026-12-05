@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 import 'compare_screen.dart';
 import 'variant_detail_screen.dart';
@@ -39,6 +40,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   int _heroPageIndex = 0;
   int _selectedVariantIndex = 0;
   String? _selectedVariantFuelFilter;
+  String _selectedStateCode = 'KA';
   bool _isOnRoadExpanded = false;
   bool _showColourStrip = false;
   int? _selectedColorIndex;
@@ -47,7 +49,14 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   void initState() {
     super.initState();
     _selectedVariantFuelFilter = null;
+    _initStateAndRules();
     _load();
+  }
+
+  Future<void> _initStateAndRules() async {
+    final detected = await OnRoadPriceService.instance.detectUserStateOnce();
+    if (!mounted) return;
+    setState(() => _selectedStateCode = detected);
   }
 
   @override
@@ -455,14 +464,268 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return price > 0;
   }
 
+  OnRoadPriceBreakdown _computeOnRoadBreakdown(
+    CatalogModel model,
+    CatalogVariant? selectedVariant,
+  ) {
+    final exShowroomLakh =
+        selectedVariant != null && selectedVariant.exShowroomPriceLakh > 0
+            ? selectedVariant.exShowroomPriceLakh
+            : (model.startingPriceLakh > 0 ? model.startingPriceLakh : 0.0);
+    final fuel = selectedVariant?.fuelType ??
+        (model.fuelTypes.isNotEmpty ? model.fuelTypes.first : 'Petrol');
+    return OnRoadPriceService.instance.calculateBreakdown(
+      exShowroomLakh: exShowroomLakh,
+      stateCode: _selectedStateCode,
+      vehicleCategory: model.vehicleCategory,
+      fuelType: fuel,
+      engineCc: selectedVariant?.engineCc,
+    );
+  }
+
+  void _showStatePickerSheet() {
+    final searchCtrl = TextEditingController();
+    bool detectingGps = false;
+
+    showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final query = searchCtrl.text.trim().toLowerCase();
+            final rules = OnRoadPriceService.instance.allRules
+                .where(
+                  (r) =>
+                      query.isEmpty ||
+                      r.stateName.toLowerCase().contains(query) ||
+                      r.stateCode.toLowerCase().contains(query),
+                )
+                .toList();
+
+            return DraggableScrollableSheet(
+              initialChildSize: 0.72,
+              minChildSize: 0.45,
+              maxChildSize: 0.92,
+              expand: false,
+              builder: (_, scrollCtrl) {
+                return SafeArea(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE5E7EB),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Select State / UT',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF111827),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () => Navigator.of(ctx).pop(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: detectingGps
+                              ? null
+                              : () async {
+                                  setModalState(() => detectingGps = true);
+                                  final code = await OnRoadPriceService.instance
+                                      .detectStateWithGps(saveResult: true);
+                                  if (ctx.mounted) {
+                                    Navigator.of(ctx).pop(code);
+                                  }
+                                },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFA7F3D0),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                if (detectingGps)
+                                  const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Color(0xFF059669),
+                                    ),
+                                  )
+                                else
+                                  const Icon(
+                                    Icons.my_location_rounded,
+                                    size: 18,
+                                    color: Color(0xFF059669),
+                                  ),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Text(
+                                    'Use Current GPS Location',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF065F46),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: TextField(
+                          controller: searchCtrl,
+                          onChanged: (_) => setModalState(() {}),
+                          decoration: InputDecoration(
+                            hintText: 'Search 28 States & 8 UTs...',
+                            hintStyle: const TextStyle(
+                              fontSize: 13.5,
+                              color: Color(0xFF9CA3AF),
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              size: 20,
+                              color: Color(0xFF6B7280),
+                            ),
+                            filled: true,
+                            fillColor: const Color(0xFFF3F4F6),
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: ListView.separated(
+                          controller: scrollCtrl,
+                          itemCount: rules.length,
+                          separatorBuilder: (_, _) => const Divider(
+                            height: 1,
+                            color: Color(0xFFF3F4F6),
+                          ),
+                          itemBuilder: (_, idx) {
+                            final r = rules[idx];
+                            final selected = r.stateCode == _selectedStateCode;
+                            return ListTile(
+                              dense: true,
+                              onTap: () => Navigator.of(ctx).pop(r.stateCode),
+                              title: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      r.stateName,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: const Color(0xFF111827),
+                                      ),
+                                    ),
+                                  ),
+                                  if (r.isUt) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF3F4F6),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: const Text(
+                                        'UT',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF4B5563),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              trailing: selected
+                                  ? const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: Color(0xFF059669),
+                                      size: 20,
+                                    )
+                                  : Text(
+                                      r.stateCode,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF9CA3AF),
+                                      ),
+                                    ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    ).then((picked) async {
+      searchCtrl.dispose();
+      if (picked != null && mounted) {
+        await OnRoadPriceService.instance
+            .saveSelectedStateCode(picked, autoDetected: false);
+        if (!mounted) return;
+        setState(() => _selectedStateCode = picked);
+      }
+    });
+  }
+
   void _showEmiCalculator(CatalogModel model, CatalogVariant? variant) {
-    final vehiclePriceLakh = variant != null && variant.estimatedOnRoadLakh > 0
-        ? variant.estimatedOnRoadLakh
-        : (variant != null && variant.exShowroomPriceLakh > 0
-            ? variant.exShowroomPriceLakh * 1.14
-            : (model.startingPriceLakh > 0
-                ? model.startingPriceLakh * 1.14
-                : 0.0));
+    final breakdown = _computeOnRoadBreakdown(model, variant);
+    final vehiclePriceLakh = breakdown.totalOnRoadLakh;
     if (model.isDiscontinued || vehiclePriceLakh <= 0) return;
     final totalPrice = (vehiclePriceLakh * 100000).roundToDouble();
     double downPaymentPct = 20;
@@ -816,14 +1079,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             : model.brand.toUpperCase());
 
     final hasValidPrice = _hasValidPrice(model, selectedVariant);
-    final exShowroomLakh =
-        selectedVariant != null && selectedVariant.exShowroomPriceLakh > 0
-            ? selectedVariant.exShowroomPriceLakh
-            : (model.startingPriceLakh > 0 ? model.startingPriceLakh : 0.0);
-    final onRoadLakh =
-        selectedVariant != null && selectedVariant.estimatedOnRoadLakh > 0
-            ? selectedVariant.estimatedOnRoadLakh
-            : (exShowroomLakh > 0 ? exShowroomLakh * 1.14 : 0.0);
+    final breakdown = _computeOnRoadBreakdown(model, selectedVariant);
+    final exShowroomLakh = breakdown.exShowroomLakh;
+    final onRoadLakh = breakdown.totalOnRoadLakh;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1093,53 +1351,105 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Row(
-                    children: [
-                      const Text(
-                        'On-Road Price',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF111827),
+                  Expanded(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        const Text(
+                          'On-Road Price',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF111827),
+                          ),
                         ),
-                      ),
-                      if (hasValidPrice) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFECFDF5),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'Breakup',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF059669),
+                        if (hasValidPrice) ...[
+                          GestureDetector(
+                            onTap: _showStatePickerSheet,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFE5E7EB),
                                 ),
                               ),
-                              const SizedBox(width: 2),
-                              Icon(
-                                _isOnRoadExpanded
-                                    ? Icons.keyboard_arrow_up_rounded
-                                    : Icons.keyboard_arrow_down_rounded,
-                                size: 16,
-                                color: const Color(0xFF059669),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.location_on_outlined,
+                                    size: 13,
+                                    color: Color(0xFF374151),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 110),
+                                    child: Text(
+                                      breakdown.stateName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF374151),
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 14,
+                                    color: Color(0xFF4B5563),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Breakup',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF059669),
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  _isOnRoadExpanded
+                                      ? Icons.keyboard_arrow_up_rounded
+                                      : Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: const Color(0xFF059669),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     hasValidPrice
                         ? PriceFormatter.formatLakh(onRoadLakh)
@@ -1161,11 +1471,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             secondChild: hasValidPrice
                 ? Padding(
                     padding: const EdgeInsets.only(top: 10),
-                    child: _buildOnRoadBreakdownBox(
-                      model: model,
-                      exShowroomLakh: exShowroomLakh,
-                      onRoadLakh: onRoadLakh,
-                    ),
+                    child: _buildOnRoadBreakdownBox(breakdown),
                   )
                 : const SizedBox.shrink(),
             crossFadeState: (_isOnRoadExpanded && hasValidPrice)
@@ -1178,24 +1484,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     );
   }
 
-  Widget _buildOnRoadBreakdownBox({
-    required CatalogModel model,
-    required double exShowroomLakh,
-    required double onRoadLakh,
-  }) {
-    final exShowroomRupees = (exShowroomLakh * 100000).round();
-    final onRoadRupees = (onRoadLakh * 100000).round();
-    final totalSpread = math.max(0, onRoadRupees - exShowroomRupees);
-
-    final rawTcs =
-        exShowroomLakh > 10.0 ? (exShowroomRupees * 0.01).round() : 0;
-    final tcs = math.min(totalSpread, rawTcs);
-    final afterTcs = math.max(0, totalSpread - tcs);
-    final insurance = math.min(afterTcs, (exShowroomRupees * 0.032).round());
-    final afterIns = math.max(0, afterTcs - insurance);
-    final regFastag =
-        math.min(afterIns, model.vehicleCategory == 'bike' ? 1200 : 2500);
-    final rto = math.max(0, totalSpread - tcs - insurance - regFastag);
+  Widget _buildOnRoadBreakdownBox(OnRoadPriceBreakdown breakdown) {
+    final pctLabel = breakdown.effectiveRtoPct % 1 == 0
+        ? breakdown.effectiveRtoPct.toStringAsFixed(0)
+        : breakdown.effectiveRtoPct.toStringAsFixed(2);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1209,24 +1501,24 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         children: [
           _buildBreakdownLine(
             'Ex-Showroom Price',
-            _formatRupees(exShowroomRupees),
+            _formatRupees(breakdown.exShowroomRupees),
           ),
-          if (tcs > 0)
-            _buildBreakdownLine(
-              'TCS (1% above Rs. 10L)',
-              _formatRupees(tcs),
-            ),
+          _buildBreakdownLine(
+            'RTO & Road Tax ($pctLabel%)',
+            _formatRupees(breakdown.rtoRoadTaxRupees),
+          ),
           _buildBreakdownLine(
             'Comprehensive Insurance',
-            _formatRupees(insurance),
+            _formatRupees(breakdown.insuranceRupees),
           ),
+          if (breakdown.tcsRupees > 0)
+            _buildBreakdownLine(
+              'TCS (1% above Rs. 10L)',
+              _formatRupees(breakdown.tcsRupees),
+            ),
           _buildBreakdownLine(
             'Registration, HSRP & FASTag',
-            _formatRupees(regFastag),
-          ),
-          _buildBreakdownLine(
-            'RTO & Road Tax',
-            _formatRupees(rto),
+            _formatRupees(breakdown.regFastagRupees),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
@@ -1244,7 +1536,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 ),
               ),
               Text(
-                _formatRupees(onRoadRupees),
+                _formatRupees(breakdown.totalOnRoadRupees),
                 style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
@@ -1254,9 +1546,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
-            '*Indicative estimate; exact RTO tax & insurance vary by state & dealer.',
-            style: TextStyle(
+          Text(
+            '*Indicative ${breakdown.stateName} estimate; exact RTO tax & insurance vary by state & dealer.',
+            style: const TextStyle(
               fontSize: 11,
               color: Color(0xFF64748B),
               height: 1.3,
