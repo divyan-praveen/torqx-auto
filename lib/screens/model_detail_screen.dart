@@ -318,11 +318,26 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     });
   }
 
+  bool _hasValidPrice(CatalogModel model, CatalogVariant? selectedVariant) {
+    final price = selectedVariant != null &&
+            selectedVariant.estimatedOnRoadLakh > 0
+        ? selectedVariant.estimatedOnRoadLakh
+        : (selectedVariant != null && selectedVariant.exShowroomPriceLakh > 0
+            ? selectedVariant.exShowroomPriceLakh
+            : model.startingPriceLakh);
+    return price > 0;
+  }
+
   void _showEmiCalculator(CatalogModel model, CatalogVariant? variant) {
-    final baseLakh = variant != null && variant.estimatedOnRoadLakh > 0
+    final vehiclePriceLakh = variant != null && variant.estimatedOnRoadLakh > 0
         ? variant.estimatedOnRoadLakh
-        : (model.startingPriceLakh > 0 ? model.startingPriceLakh * 1.14 : 8.0);
-    final totalPrice = (baseLakh * 100000).roundToDouble();
+        : (variant != null && variant.exShowroomPriceLakh > 0
+            ? variant.exShowroomPriceLakh * 1.14
+            : (model.startingPriceLakh > 0
+                ? model.startingPriceLakh * 1.14
+                : 0.0));
+    if (vehiclePriceLakh <= 0) return;
+    final totalPrice = (vehiclePriceLakh * 100000).roundToDouble();
     double downPaymentPct = 20;
     double interestRate = 9.2;
     int tenureMonths = 60;
@@ -539,15 +554,61 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                model.displayTitle,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: Color(0xFF111827),
-                  height: 1.15,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFFE5E7EB),
+                        width: 1,
+                      ),
+                    ),
+                    child: _brandLogoUrl != null
+                        ? CachedNetworkImage(
+                            imageUrl: _brandLogoUrl!,
+                            fit: BoxFit.contain,
+                            errorWidget: (_, _, _) => Center(
+                              child: Text(
+                                model.brand.isNotEmpty ? model.brand[0] : 'T',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                  color: Color(0xFF111827),
+                                ),
+                              ),
+                            ),
+                          )
+                        : Center(
+                            child: Text(
+                              model.brand.isNotEmpty ? model.brand[0] : 'T',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      model.displayTitle,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: Color(0xFF111827),
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 4),
               Text(
@@ -819,41 +880,6 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             borderRadius: BorderRadius.circular(14),
             child: Row(
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: _brandLogoUrl != null
-                      ? CachedNetworkImage(
-                          imageUrl: _brandLogoUrl!,
-                          fit: BoxFit.contain,
-                          errorWidget: (_, _, _) => Center(
-                            child: Text(
-                              model.brand.isNotEmpty ? model.brand[0] : 'T',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
-                                color: Color(0xFF111827),
-                              ),
-                            ),
-                          ),
-                        )
-                      : Center(
-                          child: Text(
-                            model.brand.isNotEmpty ? model.brand[0] : 'T',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 18,
-                              color: Color(0xFF111827),
-                            ),
-                          ),
-                        ),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1099,6 +1125,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     CatalogModel model,
     CatalogVariant? selectedVariant,
   ) {
+    final hasValidPrice = _hasValidPrice(model, selectedVariant);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1118,19 +1145,21 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           ),
           child: Column(
             children: [
-              _NextMoveRow(
-                icon: Icons.calculate_outlined,
-                title: 'Calculate EMI',
-                subtitle: 'Customise down payment & tenure',
-                buttonLabel: 'Calculate',
-                onPressed: () => _showEmiCalculator(model, selectedVariant),
-              ),
-              const Divider(
-                height: 1,
-                indent: 16,
-                endIndent: 16,
-                color: Color(0xFFF1F5F9),
-              ),
+              if (hasValidPrice) ...[
+                _NextMoveRow(
+                  icon: Icons.calculate_outlined,
+                  title: 'Calculate EMI',
+                  subtitle: 'Customise down payment & tenure',
+                  buttonLabel: 'Calculate',
+                  onPressed: () => _showEmiCalculator(model, selectedVariant),
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: Color(0xFFF1F5F9),
+                ),
+              ],
               _NextMoveRow(
                 icon: Icons.compare_arrows_rounded,
                 title: 'Compare Vehicle',
