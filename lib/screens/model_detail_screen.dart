@@ -16,11 +16,13 @@ import 'vehicle_gallery_screen.dart';
 class ModelDetailScreen extends StatefulWidget {
   final String slug;
   final CatalogModel? initialModel;
+  final int? initialVariantId;
 
   const ModelDetailScreen({
     super.key,
     required this.slug,
     this.initialModel,
+    this.initialVariantId,
   });
 
   @override
@@ -87,9 +89,16 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           .getBrandLogoUrl(m.brand, m.vehicleCategory);
     }
     if (!mounted) return;
+    int initialIdx = _selectedVariantIndex;
+    if (widget.initialVariantId != null && detail != null) {
+      final found = detail.variants
+          .indexWhere((v) => v.id == widget.initialVariantId);
+      if (found >= 0) initialIdx = found;
+    }
     setState(() {
       _detail = detail;
       _brandLogoUrl = logo;
+      _selectedVariantIndex = initialIdx;
       _loading = false;
     });
 
@@ -104,8 +113,15 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           await CatalogDbService.instance.fetchAndCacheModelDetail(widget.slug);
       if (!mounted || fresh == null) return;
       CatalogDbService.instance.recordRecentVehicle(fresh.model);
+      int freshIdx = _selectedVariantIndex;
+      if (widget.initialVariantId != null) {
+        final found = fresh.variants
+            .indexWhere((v) => v.id == widget.initialVariantId);
+        if (found >= 0) freshIdx = found;
+      }
       setState(() {
         _detail = fresh;
+        _selectedVariantIndex = freshIdx;
       });
     }
   }

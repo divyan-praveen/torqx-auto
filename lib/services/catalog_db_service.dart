@@ -84,12 +84,18 @@ class VehicleFilterCriteria {
 
 class FilteredVehicleMatch {
   final CatalogModel model;
-  final int variantCount;
+  final int totalVariantCount;
+  final int matchingVariantCount;
+  final CatalogVariant? bestMatchingVariant;
+  final List<String> distinctVariantFuels;
   final List<String> matchedFeatures;
 
   const FilteredVehicleMatch({
     required this.model,
-    required this.variantCount,
+    required this.totalVariantCount,
+    required this.matchingVariantCount,
+    required this.bestMatchingVariant,
+    required this.distinctVariantFuels,
     required this.matchedFeatures,
   });
 }
@@ -722,7 +728,7 @@ class CatalogDbService {
     'Quickshifter / Traction Control': ['quickshifter', 'traction'],
   };
 
-  ({String whereSql, List<Object?> args}) _buildFilterWhereClause(
+  ({String whereSql, List<Object?> args}) _buildModelLevelWhereClause(
     VehicleFilterCriteria criteria,
   ) {
     final normalizedCat = criteria.category == 'bike' ? 'bike' : 'car';
@@ -733,13 +739,6 @@ class CatalogDbService {
       final placeholders = List.filled(criteria.brands.length, '?').join(',');
       parts.add('LOWER(brand) IN ($placeholders)');
       args.addAll(criteria.brands.map((b) => b.trim().toLowerCase()));
-    }
-
-    if (criteria.minBudgetLakh != null && criteria.maxBudgetLakh != null) {
-      parts.add(
-        'starting_price_lakh > 0 AND starting_price_lakh <= ? AND COALESCE(NULLIF(max_price_lakh, 0), starting_price_lakh) >= ?',
-      );
-      args.addAll([criteria.maxBudgetLakh, criteria.minBudgetLakh]);
     }
 
     if (criteria.bodyStyle != null && criteria.bodyStyle!.trim().isNotEmpty) {
@@ -762,26 +761,36 @@ class CatalogDbService {
       }
     }
 
-    if (criteria.fuel != null && criteria.fuel!.trim().isNotEmpty) {
-      parts.add('LOWER(fuel_types) LIKE ?');
-      args.add('%${criteria.fuel!.trim().toLowerCase()}%');
-    }
-
-    if (criteria.transmission != null &&
-        criteria.transmission!.trim().isNotEmpty) {
-      final tx = criteria.transmission!.trim();
-      if (tx == 'Manual') {
-        parts.add(
-          "EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND LOWER(v.transmission) LIKE '%manual%')",
-        );
-      } else if (tx == 'Automatic') {
-        parts.add(
-          "EXISTS (SELECT 1 FROM variants v WHERE v.model_id = models.id AND (LOWER(v.transmission) LIKE '%auto%' OR LOWER(v.transmission) LIKE '%cvt%' OR LOWER(v.transmission) LIKE '%dct%' OR LOWER(v.transmission) LIKE '%amt%' OR LOWER(v.transmission) LIKE '%imt%' OR LOWER(v.transmission) LIKE '%dsg%'))",
-        );
-      }
-    }
-
     return (whereSql: parts.join(' AND '), args: args);
+  }
+
+  String _normalizeFuelBucket(String raw) {
+    final lower = raw.toLowerCase();
+    if (lower.contains('hybrid')) return 'Hybrid';
+    if (lower.contains('electric') || lower.contains('kwh') || lower == 'ev') {
+      return 'Electric';
+    }
+    if (lower.contains('cng')) return 'CNG';
+    if (lower.contains('diesel')) return 'Diesel';
+    if (lower.contains('petrol')) return 'Petrol';
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? 'Petrol' : trimmed;
+  }
+
+  bool _matchesTransmissionBucket(String raw, String target) {
+    final lower = raw.toLowerCase();
+    if (target == 'Manual') {
+      return lower.contains('manual');
+    }
+    if (target == 'Automatic') {
+      return lower.contains('auto') ||
+          lower.contains('cvt') ||
+          lower.contains('dct') ||
+          lower.contains('amt') ||
+          lower.contains('imt') ||
+          lower.contains('dsg');
+    }
+    return true;
   }
 
   Future<List<String>> getAvailableBrands({required String category}) async {
@@ -801,7 +810,7 @@ class CatalogDbService {
     VehicleFilterCriteria criteria,
   ) async {
     final db = await database;
-    final built = _buildFilterWhereClause(criteria);
+    final built = _buildModelLevelWhereClause(criteria);
     final rows = await db.rawQuery(
       'SELECT * FROM models WHERE ${built.whereSql} ORDER BY popularity_rank ASC, starting_price_lakh ASC, id ASC',
       built.args,
@@ -810,107 +819,119 @@ class CatalogDbService {
     if (models.isEmpty) return const [];
 
     final modelIds = models.map((m) => m.id).toList();
-    final variantCounts = await getVariantCountsForModels(modelIds);
+    final placeholders = List.filled(modelIds.length, '?').join(',');
+    final variantRows = await db.rawQuery(
+      'SELECT * FROM variants WHERE model_id IN ($placeholders) ORDER BY ex_showroom_price_lakh ASC, id ASC',
+      modelIds,
+    );
 
-    if (criteria.features.isEmpty) {
-      return models
-          .map(
-            (m) => FilteredVehicleMatch(
-              model: m,
-              variantCount: variantCounts[m.id] ?? 0,
-              matchedFeatures: const [],
-            ),
-          )
-          .toList();
+    final variantsByModel = <int, List<CatalogVariant>>{};
+    for (final vr in variantRows) {
+      final v = CatalogVariant.fromMap(vr);
+      variantsByModel.putIfAbsent(v.modelId, () => []).add(v);
     }
 
     final keywordMap = criteria.category == 'bike'
         ? bikeFeatureKeywords
         : carFeatureKeywords;
-
-    final placeholders = List.filled(modelIds.length, '?').join(',');
-    final variantRows = await db.rawQuery(
-      'SELECT model_id, key_additions, full_specifications, specifications_json, features_json FROM variants WHERE model_id IN ($placeholders)',
-      modelIds,
-    );
-
-    final haystackByModel = <int, StringBuffer>{};
-    for (final m in models) {
-      final buf = StringBuffer()
-        ..write(m.standardFeatures.join(' ').toLowerCase())
-        ..write(' ');
-      haystackByModel[m.id] = buf;
-    }
-
-    for (final vr in variantRows) {
-      final mid = (vr['model_id'] as num?)?.toInt();
-      if (mid == null) continue;
-      final buf = haystackByModel[mid];
-      if (buf == null) continue;
-
-      final v = CatalogVariant.fromMap({
-        'id': 0,
-        'model_id': mid,
-        'variant_name': '',
-        'ex_showroom_price_lakh': 0,
-        'fuel_type': 'Petrol',
-        'transmission': 'Manual',
-        'key_additions': vr['key_additions'],
-        'full_specifications': vr['full_specifications'],
-        'specifications_json': vr['specifications_json'],
-        'features_json': vr['features_json'],
-      });
-
-      for (final item in v.includedFeatures) {
-        final val = (item['value'] ?? '').trim().toLowerCase();
-        if (val == 'no' || val == 'not available') continue;
-        buf
-          ..write((item['name'] ?? '').toLowerCase())
-          ..write(' ')
-          ..write(val)
-          ..write(' ');
-      }
-      if (v.keyAdditions.isNotEmpty) {
-        buf
-          ..write(v.keyAdditions.join(' ').toLowerCase())
-          ..write(' ');
-      }
-      if (v.specifications.isNotEmpty) {
-        buf
-          ..write(jsonEncode(v.specifications).toLowerCase())
-          ..write(' ');
-      }
-      if (v.fullSpecifications.isNotEmpty) {
-        buf
-          ..write(jsonEncode(v.fullSpecifications).toLowerCase())
-          ..write(' ');
-      }
-    }
+    const fuelOrder = ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'];
 
     final results = <FilteredVehicleMatch>[];
     for (final m in models) {
-      final hay = haystackByModel[m.id]?.toString() ?? '';
-      final matched = <String>[];
-      bool allMatched = true;
-      for (final feat in criteria.features) {
-        final keywords = keywordMap[feat] ?? [feat.toLowerCase()];
-        final hit = keywords.any((kw) => hay.contains(kw));
-        if (!hit) {
-          allMatched = false;
-          break;
+      final allVariants = variantsByModel[m.id] ?? const <CatalogVariant>[];
+      if (allVariants.isEmpty) continue;
+
+      final fuelSet = allVariants
+          .map((v) => _normalizeFuelBucket(v.fuelType))
+          .toSet();
+      final distinctFuels = <String>[
+        ...fuelOrder.where(fuelSet.contains),
+        ...fuelSet.where((f) => !fuelOrder.contains(f)),
+      ];
+
+      final modelStdHay = m.standardFeatures.join(' ').toLowerCase();
+
+      final matchingVariants = allVariants.where((v) {
+        if (criteria.fuel != null &&
+            _normalizeFuelBucket(v.fuelType) != criteria.fuel) {
+          return false;
         }
-        matched.add(feat);
-      }
-      if (allMatched) {
-        results.add(
-          FilteredVehicleMatch(
-            model: m,
-            variantCount: variantCounts[m.id] ?? 0,
-            matchedFeatures: matched,
-          ),
-        );
-      }
+        if (criteria.transmission != null &&
+            !_matchesTransmissionBucket(
+              v.transmission,
+              criteria.transmission!,
+            )) {
+          return false;
+        }
+        if (criteria.minBudgetLakh != null &&
+            criteria.maxBudgetLakh != null) {
+          if (v.exShowroomPriceLakh <= 0 ||
+              v.exShowroomPriceLakh < criteria.minBudgetLakh! ||
+              v.exShowroomPriceLakh > criteria.maxBudgetLakh!) {
+            return false;
+          }
+        }
+        if (criteria.features.isNotEmpty) {
+          final buf = StringBuffer()
+            ..write(modelStdHay)
+            ..write(' ');
+          for (final item in v.includedFeatures) {
+            final val = (item['value'] ?? '').trim().toLowerCase();
+            if (val == 'no' || val == 'not available') continue;
+            buf
+              ..write((item['name'] ?? '').toLowerCase())
+              ..write(' ')
+              ..write(val)
+              ..write(' ');
+          }
+          if (v.keyAdditions.isNotEmpty) {
+            buf
+              ..write(v.keyAdditions.join(' ').toLowerCase())
+              ..write(' ');
+          }
+          if (v.specifications.isNotEmpty) {
+            buf
+              ..write(jsonEncode(v.specifications).toLowerCase())
+              ..write(' ');
+          }
+          if (v.fullSpecifications.isNotEmpty) {
+            buf
+              ..write(jsonEncode(v.fullSpecifications).toLowerCase())
+              ..write(' ');
+          }
+          final vHay = buf.toString();
+          for (final feat in criteria.features) {
+            final keywords = keywordMap[feat] ?? [feat.toLowerCase()];
+            if (!keywords.any((kw) => vHay.contains(kw))) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }).toList();
+
+      if (matchingVariants.isEmpty) continue;
+
+      matchingVariants.sort((a, b) {
+        final pa =
+            a.exShowroomPriceLakh > 0 ? a.exShowroomPriceLakh : 99999.0;
+        final pb =
+            b.exShowroomPriceLakh > 0 ? b.exShowroomPriceLakh : 99999.0;
+        return pa.compareTo(pb);
+      });
+
+      results.add(
+        FilteredVehicleMatch(
+          model: m,
+          totalVariantCount: allVariants.length,
+          matchingVariantCount: matchingVariants.length,
+          bestMatchingVariant: matchingVariants.first,
+          distinctVariantFuels: distinctFuels,
+          matchedFeatures: criteria.features.toList(),
+        ),
+      );
     }
+
     return results;
   }
 

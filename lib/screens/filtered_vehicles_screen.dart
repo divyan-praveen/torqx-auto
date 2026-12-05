@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../services/catalog_db_service.dart';
+import '../services/on_road_price_service.dart';
+import '../utils/price_formatter.dart';
 import 'model_detail_screen.dart';
 
 enum _VehicleSortOption {
@@ -30,6 +32,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
   _VehicleSortOption _sort = _VehicleSortOption.priceLowToHigh;
   List<FilteredVehicleMatch> _matches = const [];
   List<String> _availableBrands = const [];
+  String _stateCode = 'KA';
   bool _hasBikeCng = false;
   bool _loading = true;
 
@@ -46,9 +49,11 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
     final hasBikeCng = _criteria.category == 'bike'
         ? await CatalogDbService.instance.hasBikeFuel('CNG')
         : false;
+    final stateCode = await OnRoadPriceService.instance.detectUserStateOnce();
     if (!mounted) return;
     _availableBrands = brands;
     _hasBikeCng = hasBikeCng;
+    _stateCode = stateCode;
     await _loadMatches();
   }
 
@@ -70,6 +75,12 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
     return double.tryParse(match.group(0)!) ?? -1;
   }
 
+  double _effectiveExShowroom(FilteredVehicleMatch m) {
+    final v = m.bestMatchingVariant;
+    if (v != null && v.exShowroomPriceLakh > 0) return v.exShowroomPriceLakh;
+    return m.model.startingPriceLakh;
+  }
+
   List<FilteredVehicleMatch> _applySort(
     List<FilteredVehicleMatch> input,
     _VehicleSortOption sort,
@@ -78,18 +89,15 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
     switch (sort) {
       case _VehicleSortOption.priceLowToHigh:
         list.sort((a, b) {
-          final pa = a.model.startingPriceLakh > 0
-              ? a.model.startingPriceLakh
-              : 99999.0;
-          final pb = b.model.startingPriceLakh > 0
-              ? b.model.startingPriceLakh
-              : 99999.0;
+          final ea = _effectiveExShowroom(a);
+          final eb = _effectiveExShowroom(b);
+          final pa = ea > 0 ? ea : 99999.0;
+          final pb = eb > 0 ? eb : 99999.0;
           return pa.compareTo(pb);
         });
       case _VehicleSortOption.priceHighToLow:
         list.sort(
-          (a, b) => b.model.startingPriceLakh
-              .compareTo(a.model.startingPriceLakh),
+          (a, b) => _effectiveExShowroom(b).compareTo(_effectiveExShowroom(a)),
         );
       case _VehicleSortOption.bestMileage:
         list.sort((a, b) {
@@ -819,12 +827,16 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                           final match = _matches[index];
                           return _FilteredVehicleCard(
                             match: match,
+                            criteria: _criteria,
+                            stateCode: _stateCode,
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => ModelDetailScreen(
                                     slug: match.model.slug,
                                     initialModel: match.model,
+                                    initialVariantId:
+                                        match.bestMatchingVariant?.id,
                                   ),
                                 ),
                               );
@@ -841,16 +853,41 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
 
 class _FilteredVehicleCard extends StatelessWidget {
   final FilteredVehicleMatch match;
+  final VehicleFilterCriteria criteria;
+  final String stateCode;
   final VoidCallback onTap;
 
   const _FilteredVehicleCard({
     required this.match,
+    required this.criteria,
+    required this.stateCode,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final model = match.model;
+    final bestVariant = match.bestMatchingVariant;
+    final exShowroomLakh =
+        (bestVariant != null && bestVariant.exShowroomPriceLakh > 0)
+            ? bestVariant.exShowroomPriceLakh
+            : model.startingPriceLakh;
+    final activeFuel = bestVariant?.fuelType ??
+        (match.distinctVariantFuels.isNotEmpty
+            ? match.distinctVariantFuels.first
+            : 'Petrol');
+    final breakdown = OnRoadPriceService.instance.calculateBreakdown(
+      exShowroomLakh: exShowroomLakh,
+      stateCode: stateCode,
+      vehicleCategory: model.vehicleCategory,
+      fuelType: activeFuel,
+      engineCc: bestVariant?.engineCc,
+    );
+    final hasVariantLevelFilter = criteria.fuel != null ||
+        criteria.transmission != null ||
+        criteria.features.isNotEmpty ||
+        criteria.budgetLabel != null;
+
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
@@ -903,15 +940,39 @@ class _FilteredVehicleCard extends StatelessWidget {
                         color: Color(0xFF111827),
                       ),
                     ),
+                    if (hasVariantLevelFilter && bestVariant != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Trim: ${bestVariant.variantName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF4B5563),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 3),
                     Text(
-                      model.formattedPrice,
+                      '${PriceFormatter.formatLakh(exShowroomLakh)} Ex-Showroom',
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF0038A8),
                       ),
                     ),
+                    if (breakdown.totalOnRoadLakh > 0) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        'Est. On-Road (${breakdown.stateCode}): ${PriceFormatter.formatLakh(breakdown.totalOnRoadLakh)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF059669),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -937,26 +998,31 @@ class _FilteredVehicleCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        ...model.fuelTypes.take(2).map(
-                              (f) => Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF3F4F6),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  f,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF374151),
-                                  ),
-                                ),
+                        ...match.distinctVariantFuels.map((f) {
+                          final isSelectedFuel = criteria.fuel == f;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelectedFuel
+                                  ? const Color(0xFF18181B)
+                                  : const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              f,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isSelectedFuel
+                                    ? Colors.white
+                                    : const Color(0xFF374151),
                               ),
                             ),
+                          );
+                        }),
                         if (model.bestMileageDisplay != null &&
                             model.bestMileageDisplay!.isNotEmpty)
                           Container(
@@ -979,10 +1045,12 @@ class _FilteredVehicleCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    if (match.variantCount > 0) ...[
+                    if (match.totalVariantCount > 0) ...[
                       const SizedBox(height: 5),
                       Text(
-                        '${match.variantCount} variant${match.variantCount == 1 ? '' : 's'}',
+                        hasVariantLevelFilter
+                            ? '${match.matchingVariantCount} matching of ${match.totalVariantCount} variants'
+                            : '${match.totalVariantCount} variant${match.totalVariantCount == 1 ? '' : 's'}',
                         style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
