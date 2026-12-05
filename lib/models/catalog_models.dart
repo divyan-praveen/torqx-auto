@@ -2,6 +2,23 @@ import 'dart:convert';
 
 import '../utils/price_formatter.dart';
 
+String normalizeDisplayFuel(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return 'Petrol';
+  final lower = trimmed.toLowerCase();
+  if (lower.contains('kwh')) return 'Electric';
+  if (lower.endsWith('electric + pet') ||
+      lower.endsWith('electric + petr') ||
+      lower.endsWith('electric + petro')) {
+    return 'Plug-in Hybrid (Electric + Petrol)';
+  }
+  if (lower.endsWith('electric + die') ||
+      lower.endsWith('electric + dies')) {
+    return 'Plug-in Hybrid (Electric + Diesel)';
+  }
+  return trimmed;
+}
+
 class CatalogModel {
   final int id;
   final String vehicleCategory;
@@ -98,7 +115,7 @@ class CatalogModel {
       isPopular: map['is_popular'] == true || map['is_popular'] == 1,
       popularityRank: (map['popularity_rank'] as num?)?.toInt() ?? 999,
       fuelTypes: _decodeStringList(map['fuel_types'])
-          .map((f) => f.toLowerCase().contains('kwh') ? 'Electric' : f.trim())
+          .map(normalizeDisplayFuel)
           .where((f) => f.isNotEmpty)
           .toSet()
           .toList(),
@@ -197,10 +214,8 @@ class CatalogVariant {
   }
 
   factory CatalogVariant.fromMap(Map<String, dynamic> map) {
-    final rawFuel = (map['fuel_type'] ?? 'Petrol').toString().trim();
-    final normalizedFuel = rawFuel.toLowerCase().contains('kwh')
-        ? 'Electric'
-        : (rawFuel.isEmpty ? 'Petrol' : rawFuel);
+    final normalizedFuel =
+        normalizeDisplayFuel((map['fuel_type'] ?? 'Petrol').toString());
     final rawTrans = (map['transmission'] ?? '').toString().trim();
     final normalizedTrans = normalizedFuel == 'Electric'
         ? (rawTrans.isEmpty || rawTrans.toLowerCase() == 'manual'

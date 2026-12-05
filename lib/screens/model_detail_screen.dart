@@ -417,7 +417,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             ),
                           ),
                           subtitle: Text(
-                            '${v.fuelType} • ${v.transmission}'
+                            '${normalizeDisplayFuel(v.fuelType)} • ${v.transmission}'
                             '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}',
                             style: const TextStyle(
                               fontSize: 12.5,
@@ -1469,8 +1469,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       const SizedBox(height: 2),
                       Text(
                         selectedVariant != null
-                            ? '${selectedVariant.fuelType} • ${selectedVariant.transmission}'
-                            : model.fuelTypes.join(', '),
+                            ? '${normalizeDisplayFuel(selectedVariant.fuelType)} • ${selectedVariant.transmission}'
+                            : model.fuelTypes.map(normalizeDisplayFuel).join(', '),
                         softWrap: true,
                         style: const TextStyle(
                           fontSize: 13,
@@ -1795,8 +1795,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
     final fuelText = selectedVariant != null &&
             selectedVariant.fuelType.trim().isNotEmpty
-        ? selectedVariant.fuelType.trim()
-        : (model.fuelTypes.isNotEmpty ? model.fuelTypes.first : 'Petrol');
+        ? normalizeDisplayFuel(selectedVariant.fuelType)
+        : (model.fuelTypes.isNotEmpty
+            ? normalizeDisplayFuel(model.fuelTypes.first)
+            : 'Petrol');
 
     final statusBadge = model.isDiscontinued
         ? 'DISCONTINUED'
@@ -2096,7 +2098,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     ),
                   ),
                   subtitle: Text(
-                    '${v.fuelType} • ${v.transmission}'
+                    '${normalizeDisplayFuel(v.fuelType)} • ${v.transmission}'
                     '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}'
                     '\nEst. On-Road: ${PriceFormatter.formatLakh(v.estimatedOnRoadLakh)}',
                     style: const TextStyle(
