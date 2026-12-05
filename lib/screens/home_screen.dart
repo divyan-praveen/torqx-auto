@@ -22,8 +22,8 @@ class HomeScreen extends StatefulWidget {
 
 class HomeScreenState extends State<HomeScreen> {
   String _category = 'car';
-  int _launchTabIndex = 0; // 0: Popular, 1: Latest, 2: Upcoming
-  int _fuelTabIndex = 0; // 0: Best Mileage, 1: Electric, 2: CNG, 3: Hybrid
+  String _launchTabLabel = 'Popular';
+  String _fuelTabLabel = 'Best Mileage';
 
   HomeFeedData? _feed;
   List<CatalogBrand> _topBrands = const [];
@@ -310,42 +310,59 @@ class HomeScreenState extends State<HomeScreen> {
 
   Widget _buildNewVehiclesSection(ThemeData theme, bool isCars) {
     final feed = _feed;
-    final list = switch (_launchTabIndex) {
-      0 => feed?.popular ?? const <CatalogModel>[],
-      1 => feed?.latest ?? const <CatalogModel>[],
-      _ => feed?.upcoming ?? const <CatalogModel>[],
-    };
+    final tabs = <({String label, List<CatalogModel> items})>[
+      if (feed != null && feed.popular.isNotEmpty)
+        (label: 'Popular', items: feed.popular),
+      if (feed != null && feed.latest.isNotEmpty)
+        (label: 'Latest', items: feed.latest),
+      if (feed != null && feed.upcoming.isNotEmpty)
+        (label: 'Upcoming', items: feed.upcoming),
+    ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            isCars ? 'New Cars in India' : 'New Bikes in India',
-            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-        const SizedBox(height: 10),
-        _TabStrip(
-          labels: const ['Popular', 'Latest', 'Upcoming'],
-          selectedIndex: _launchTabIndex,
-          onSelect: (idx) => setState(() => _launchTabIndex = idx),
-        ),
-        const SizedBox(height: 12),
-        _buildHorizontalSnapCarousel(list, showMileage: false),
-      ],
+    return _buildTabbedVehicleSection(
+      theme: theme,
+      title: isCars ? 'New Cars in India' : 'New Bikes in India',
+      tabs: tabs,
+      selectedLabel: _launchTabLabel,
+      onSelectLabel: (label) => setState(() => _launchTabLabel = label),
+      showMileage: false,
     );
   }
 
   Widget _buildFuelTypeSection(ThemeData theme, bool isCars) {
     final feed = _feed;
-    final list = switch (_fuelTabIndex) {
-      0 => feed?.bestMileage ?? const <CatalogModel>[],
-      1 => feed?.electric ?? const <CatalogModel>[],
-      2 => feed?.cng ?? const <CatalogModel>[],
-      _ => feed?.hybrid ?? const <CatalogModel>[],
-    };
+    final tabs = <({String label, List<CatalogModel> items})>[
+      if (feed != null && feed.bestMileage.isNotEmpty)
+        (label: 'Best Mileage', items: feed.bestMileage),
+      if (feed != null && feed.electric.isNotEmpty)
+        (label: 'Electric', items: feed.electric),
+      if (feed != null && feed.cng.isNotEmpty)
+        (label: 'CNG', items: feed.cng),
+      if (feed != null && feed.hybrid.isNotEmpty)
+        (label: 'Hybrid', items: feed.hybrid),
+    ];
+
+    return _buildTabbedVehicleSection(
+      theme: theme,
+      title: isCars ? 'New Cars By Fuel Type' : 'New Bikes By Fuel Type',
+      tabs: tabs,
+      selectedLabel: _fuelTabLabel,
+      onSelectLabel: (label) => setState(() => _fuelTabLabel = label),
+      showMileage: true,
+    );
+  }
+
+  Widget _buildTabbedVehicleSection({
+    required ThemeData theme,
+    required String title,
+    required List<({String label, List<CatalogModel> items})> tabs,
+    required String selectedLabel,
+    required ValueChanged<String> onSelectLabel,
+    required bool showMileage,
+  }) {
+    if (tabs.isEmpty) return const SizedBox.shrink();
+    final matchedIdx = tabs.indexWhere((t) => t.label == selectedLabel);
+    final safeIndex = matchedIdx >= 0 ? matchedIdx : 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,18 +370,21 @@ class HomeScreenState extends State<HomeScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            isCars ? 'New Cars By Fuel Type' : 'New Bikes By Fuel Type',
+            title,
             style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
         const SizedBox(height: 10),
         _TabStrip(
-          labels: const ['Best Mileage', 'Electric', 'CNG', 'Hybrid'],
-          selectedIndex: _fuelTabIndex,
-          onSelect: (idx) => setState(() => _fuelTabIndex = idx),
+          labels: tabs.map((t) => t.label).toList(),
+          selectedIndex: safeIndex,
+          onSelect: (idx) => onSelectLabel(tabs[idx].label),
         ),
         const SizedBox(height: 12),
-        _buildHorizontalSnapCarousel(list, showMileage: true),
+        _buildHorizontalSnapCarousel(
+          tabs[safeIndex].items,
+          showMileage: showMileage,
+        ),
       ],
     );
   }
