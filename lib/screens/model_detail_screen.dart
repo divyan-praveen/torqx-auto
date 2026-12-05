@@ -38,6 +38,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   final PageController _heroPageController = PageController();
   int _heroPageIndex = 0;
   int _selectedVariantIndex = 0;
+  String? _selectedVariantFuelFilter;
   bool _isOnRoadExpanded = false;
   bool _showColourStrip = false;
   int? _selectedColorIndex;
@@ -45,7 +46,19 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedVariantFuelFilter = null;
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ModelDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.slug != widget.slug) {
+      _selectedVariantFuelFilter = null;
+      _selectedVariantIndex = 0;
+      _isOnRoadExpanded = false;
+      _load();
+    }
   }
 
   @override
@@ -236,7 +249,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   String _normalizeFuelCategory(String raw) {
     final lower = raw.toLowerCase();
     if (lower.contains('hybrid')) return 'Hybrid';
-    if (lower.contains('electric') || lower == 'ev') return 'Electric';
+    if (lower.contains('electric') || lower.contains('kwh') || lower == 'ev') {
+      return 'Electric';
+    }
     if (lower.contains('cng')) return 'CNG';
     if (lower.contains('diesel')) return 'Diesel';
     if (lower.contains('petrol')) return 'Petrol';
@@ -261,7 +276,21 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       ...presentSet.where((c) => !orderedCategories.contains(c)),
     ];
     final showFuelFilters = fuelCategories.length >= 2;
-    String selectedFuel = 'All';
+
+    String initialFuel = 'All';
+    if (_selectedVariantFuelFilter != null &&
+        (_selectedVariantFuelFilter == 'All' ||
+            fuelCategories.contains(_selectedVariantFuelFilter))) {
+      initialFuel = _selectedVariantFuelFilter!;
+    } else if (showFuelFilters) {
+      final activeVariant =
+          variants[_selectedVariantIndex.clamp(0, variants.length - 1)];
+      final activeCategory = _normalizeFuelCategory(activeVariant.fuelType);
+      if (fuelCategories.contains(activeCategory)) {
+        initialFuel = activeCategory;
+      }
+    }
+    String selectedFuel = initialFuel;
 
     showModalBottomSheet<int>(
       context: context,
@@ -323,8 +352,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               : fuelCategories[chipIdx - 1];
                           final isActive = selectedFuel == label;
                           return GestureDetector(
-                            onTap: () =>
-                                setModalState(() => selectedFuel = label),
+                            onTap: () {
+                              _selectedVariantFuelFilter = label;
+                              setModalState(() => selectedFuel = label);
+                            },
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,

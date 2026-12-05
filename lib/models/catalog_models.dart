@@ -97,7 +97,11 @@ class CatalogModel {
       launchStatus: (map['launch_status'] ?? 'popular').toString(),
       isPopular: map['is_popular'] == true || map['is_popular'] == 1,
       popularityRank: (map['popularity_rank'] as num?)?.toInt() ?? 999,
-      fuelTypes: _decodeStringList(map['fuel_types']),
+      fuelTypes: _decodeStringList(map['fuel_types'])
+          .map((f) => f.toLowerCase().contains('kwh') ? 'Electric' : f.trim())
+          .where((f) => f.isNotEmpty)
+          .toSet()
+          .toList(),
       bestMileageDisplay: _sanitizeText(map['best_mileage_display']),
       engineSummary: _sanitizeText(map['engine_summary']),
       powerTorque: _sanitizeText(map['power_torque']),
@@ -193,6 +197,17 @@ class CatalogVariant {
   }
 
   factory CatalogVariant.fromMap(Map<String, dynamic> map) {
+    final rawFuel = (map['fuel_type'] ?? 'Petrol').toString().trim();
+    final normalizedFuel = rawFuel.toLowerCase().contains('kwh')
+        ? 'Electric'
+        : (rawFuel.isEmpty ? 'Petrol' : rawFuel);
+    final rawTrans = (map['transmission'] ?? '').toString().trim();
+    final normalizedTrans = normalizedFuel == 'Electric'
+        ? (rawTrans.isEmpty || rawTrans.toLowerCase() == 'manual'
+            ? 'Automatic'
+            : rawTrans)
+        : (rawTrans.isEmpty ? 'Manual' : rawTrans);
+
     return CatalogVariant(
       id: (map['id'] as num).toInt(),
       modelId: (map['model_id'] as num).toInt(),
@@ -200,8 +215,8 @@ class CatalogVariant {
       trimGroup: map['trim_group']?.toString(),
       isBaseModel: map['is_base_model'] == true || map['is_base_model'] == 1,
       exShowroomPriceLakh: (map['ex_showroom_price_lakh'] as num?)?.toDouble() ?? 0.0,
-      fuelType: (map['fuel_type'] ?? 'Petrol').toString(),
-      transmission: (map['transmission'] ?? 'Manual').toString(),
+      fuelType: normalizedFuel,
+      transmission: normalizedTrans,
       engineCc: (map['engine_cc'] as num?)?.toInt(),
       mileageDisplay: map['mileage_display']?.toString(),
       keyAdditions: _decodeStringList(map['key_additions']),
