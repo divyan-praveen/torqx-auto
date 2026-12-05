@@ -439,14 +439,14 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     ];
     final showFuelFilters = fuelCategories.length >= 2;
 
+    final activeVariant =
+        variants[_selectedVariantIndex.clamp(0, variants.length - 1)];
     String initialFuel = 'All';
     if (_selectedVariantFuelFilter != null &&
         (_selectedVariantFuelFilter == 'All' ||
             fuelCategories.contains(_selectedVariantFuelFilter))) {
       initialFuel = _selectedVariantFuelFilter!;
     } else if (showFuelFilters) {
-      final activeVariant =
-          variants[_selectedVariantIndex.clamp(0, variants.length - 1)];
       final activeCategory = _normalizeFuelCategory(activeVariant.fuelType);
       if (fuelCategories.contains(activeCategory)) {
         initialFuel = activeCategory;
@@ -488,16 +488,32 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Select Variant (${filteredEntries.length})',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF111827),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Select Variant (${filteredEntries.length})',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Selected: ${activeVariant.variantName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0038A8),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (showFuelFilters) ...[
@@ -551,40 +567,118 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   Flexible(
                     child: ListView.separated(
                       shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                       itemCount: filteredEntries.length,
-                      separatorBuilder: (_, _) =>
-                          const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
                       itemBuilder: (_, idx) {
                         final entry = filteredEntries[idx];
                         final origIdx = entry.key;
                         final v = entry.value;
-                        final selected = origIdx == _selectedVariantIndex;
-                        return ListTile(
+                        final selected = origIdx == _selectedVariantIndex ||
+                            v.id == activeVariant.id ||
+                            v.variantName == activeVariant.variantName;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(14),
                           onTap: () => Navigator.of(ctx).pop(origIdx),
-                          title: Text(
-                            v.variantName,
-                            style: TextStyle(
-                              fontWeight:
-                                  selected ? FontWeight.w800 : FontWeight.w600,
-                              color: const Color(0xFF111827),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
                             ),
-                          ),
-                          subtitle: Text(
-                            '${normalizeDisplayFuel(v.fuelType)} • ${v.transmission}'
-                            '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: Color(0xFF6B7280),
-                            ),
-                          ),
-                          trailing: Text(
-                            PriceFormatter.formatLakh(
-                              v.exShowroomPriceLakh,
-                              shortLakh: true,
-                            ),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF111827),
+                            decoration: selected
+                                ? BoxDecoration(
+                                    color: const Color(0xFFEFF6FF),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: const Color(0xFF0038A8),
+                                      width: 1.5,
+                                    ),
+                                  )
+                                : null,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  selected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.radio_button_unchecked,
+                                  color: selected
+                                      ? const Color(0xFF0038A8)
+                                      : const Color(0xFFCBD5E1),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          Text(
+                                            v.variantName,
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: selected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w600,
+                                              color: selected
+                                                  ? const Color(0xFF0038A8)
+                                                  : const Color(0xFF111827),
+                                            ),
+                                          ),
+                                          if (selected)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 7,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF0038A8),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: const Text(
+                                                'Selected',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${normalizeDisplayFuel(v.fuelType)} • ${v.transmission}'
+                                        '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: Color(0xFF6B7280),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  PriceFormatter.formatLakh(
+                                    v.exShowroomPriceLakh,
+                                    shortLakh: true,
+                                  ),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: selected
+                                        ? const Color(0xFF0038A8)
+                                        : const Color(0xFF111827),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         );
