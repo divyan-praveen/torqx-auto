@@ -150,106 +150,232 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   }
 
   void _showOnRoadBreakup(CatalogModel model, CatalogVariant? variant) {
-    final ex = variant != null && variant.exShowroomPriceLakh > 0
-        ? variant.exShowroomPriceLakh
-        : model.startingPriceLakh;
-    final rto = ((ex * 0.10) * 100).round() / 100;
-    final insurance = ((ex * 0.04) * 100).round() / 100;
-    final total = ((ex + rto + insurance) * 100).round() / 100;
-
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, setModalState) {
+            final breakdown = _computeOnRoadBreakdown(model, variant);
+            final rtoNote = breakdown.rtoRoadTaxRupees == 0
+                ? 'EV Exempt'
+                : '${breakdown.effectiveRtoPct % 1 == 0 ? breakdown.effectiveRtoPct.toStringAsFixed(0) : breakdown.effectiveRtoPct.toStringAsFixed(2)}%';
+
+            return SafeArea(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(sheetContext).size.height * 0.88,
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  'On-Road Price Breakup',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF111827),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  variant != null
-                      ? '${model.displayTitle} • ${variant.variantName}'
-                      : model.displayTitle,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF6B7280),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _PriceBreakupRow(
-                  label: 'Ex-Showroom Price',
-                  value: PriceFormatter.formatLakh(ex),
-                ),
-                const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                _PriceBreakupRow(
-                  label: 'Est. RTO & Registration (10%)',
-                  value: PriceFormatter.formatLakh(rto),
-                ),
-                const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                _PriceBreakupRow(
-                  label: 'Est. Insurance (4%)',
-                  value: PriceFormatter.formatLakh(insurance),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF2F3F5),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Est. On-Road Price',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF111827),
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE5E7EB),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                      Text(
-                        PriceFormatter.formatLakh(total),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF111827),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'On-Road Price Breakup',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  variant != null
+                                      ? '${model.displayTitle} • ${variant.variantName}'
+                                      : model.displayTitle,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF6B7280),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: () => Navigator.of(sheetContext).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      GestureDetector(
+                        onTap: () async {
+                          final picked = await _pickStateCodeSheet();
+                          if (picked != null && mounted) {
+                            await OnRoadPriceService.instance
+                                .saveSelectedStateCode(
+                              picked,
+                              autoDetected: false,
+                            );
+                            if (!mounted) return;
+                            setState(() => _selectedStateCode = picked);
+                            if (sheetContext.mounted) {
+                              setModalState(() {});
+                            }
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3F4F6),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFFE5E7EB),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.location_on_outlined,
+                                size: 15,
+                                color: Color(0xFF374151),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  breakdown.stateName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF374151),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color: Color(0xFF4B5563),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _PriceBreakupRow(
+                        label: 'Ex-Showroom Price',
+                        value:
+                            '${_formatRupees(breakdown.exShowroomRupees)} (${PriceFormatter.formatLakh(breakdown.exShowroomLakh, shortLakh: true)})',
+                      ),
+                      const Divider(height: 18, color: Color(0xFFF1F5F9)),
+                      _PriceBreakupRow(
+                        label: 'RTO & Road Tax (${breakdown.stateCode} • $rtoNote)',
+                        value: _formatRupees(breakdown.rtoRoadTaxRupees),
+                      ),
+                      const Divider(height: 18, color: Color(0xFFF1F5F9)),
+                      _PriceBreakupRow(
+                        label: 'Comprehensive Insurance (TP + OD)',
+                        value: _formatRupees(breakdown.insuranceRupees),
+                      ),
+                      if (breakdown.tcsRupees > 0) ...[
+                        const Divider(height: 18, color: Color(0xFFF1F5F9)),
+                        _PriceBreakupRow(
+                          label: 'TCS (1% above Rs. 10 Lakh)',
+                          value: _formatRupees(breakdown.tcsRupees),
+                        ),
+                      ],
+                      const Divider(height: 18, color: Color(0xFFF1F5F9)),
+                      _PriceBreakupRow(
+                        label: 'Registration, Smart Card, HSRP & FASTag',
+                        value: _formatRupees(breakdown.regFastagRupees),
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Flexible(
+                              child: Text(
+                                'Total Est. On-Road Price',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF065F46),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  PriceFormatter.formatLakh(
+                                    breakdown.totalOnRoadLakh,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF059669),
+                                  ),
+                                ),
+                                Text(
+                                  _formatRupees(breakdown.totalOnRoadRupees),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF047857),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        '*Indicative state-wise on-road estimate; actual dealer insurance & accessories may vary.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF6B7280),
+                          height: 1.35,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -484,10 +610,20 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   }
 
   Future<void> _showStatePickerSheet() async {
+    final selectedCode = await _pickStateCodeSheet();
+    if (selectedCode != null && mounted) {
+      await OnRoadPriceService.instance
+          .saveSelectedStateCode(selectedCode, autoDetected: false);
+      if (!mounted) return;
+      setState(() => _selectedStateCode = selectedCode);
+    }
+  }
+
+  Future<String?> _pickStateCodeSheet() async {
     String searchQuery = '';
     bool detectingGps = false;
 
-    final selectedCode = await showModalBottomSheet<String>(
+    return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
@@ -712,22 +848,15 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                           },
                         ),
                       ),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-
-    if (selectedCode != null && mounted) {
-      await OnRoadPriceService.instance
-          .saveSelectedStateCode(selectedCode, autoDetected: false);
-      if (!mounted) return;
-      setState(() => _selectedStateCode = selectedCode);
-    }
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      );
   }
 
   void _showEmiCalculator(CatalogModel model, CatalogVariant? variant) {
@@ -2077,6 +2206,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   const Divider(height: 1, color: Color(0xFFF1F5F9)),
               itemBuilder: (context, idx) {
                 final v = variants[idx];
+                final variantBreakdown = _computeOnRoadBreakdown(model, v);
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   onTap: () {
@@ -2100,7 +2230,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   subtitle: Text(
                     '${normalizeDisplayFuel(v.fuelType)} • ${v.transmission}'
                     '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}'
-                    '\nEst. On-Road: ${PriceFormatter.formatLakh(v.estimatedOnRoadLakh)}',
+                    '\nEst. On-Road: ${PriceFormatter.formatLakh(variantBreakdown.totalOnRoadLakh)}',
                     style: const TextStyle(
                       fontSize: 12.5,
                       color: Color(0xFF6B7280),
@@ -2234,18 +2364,21 @@ class _PriceBreakupRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13.5,
-            color: Color(0xFF4B5563),
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: Color(0xFF4B5563),
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
+        const SizedBox(width: 8),
         Text(
           value,
           style: const TextStyle(
-            fontSize: 14,
+            fontSize: 13.5,
             color: Color(0xFF111827),
             fontWeight: FontWeight.w700,
           ),
