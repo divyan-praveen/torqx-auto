@@ -336,7 +336,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             : (model.startingPriceLakh > 0
                 ? model.startingPriceLakh * 1.14
                 : 0.0));
-    if (vehiclePriceLakh <= 0) return;
+    if (model.isDiscontinued || vehiclePriceLakh <= 0) return;
     final totalPrice = (vehiclePriceLakh * 100000).roundToDouble();
     double downPaymentPct = 20;
     double interestRate = 9.2;
@@ -1143,7 +1143,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           ),
           child: Column(
             children: [
-              if (hasValidPrice) ...[
+              if (!model.isDiscontinued && hasValidPrice) ...[
                 _NextMoveRow(
                   icon: Icons.calculate_outlined,
                   title: 'Calculate EMI',

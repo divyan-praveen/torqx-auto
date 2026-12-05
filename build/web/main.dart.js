@@ -99296,7 +99296,7 @@ if(p&&b.gl5()>0)s=b.gl5()
 else if(p&&b.f>0){p=b.f*1.14
 s=p}else{p=a.w
 p=p>0?p*1.14:0
-s=p}if(s<=0)return
+s=p}if(a.fx||s<=0)return
 r=B.d.ql(s*1e5)
 q.a=20
 q.b=9.2
@@ -99402,17 +99402,18 @@ if(a1.length>1)B.b.M(b,A.b([B.h4,B.Js],k))
 b=A.bP(b,B.v,B.n,B.q,0)
 m.push(A.hJ(!1,j,!0,A.bP(A.b([A.cq(A.bR(A.b([b,B.eJ,A.ae(s?a2.r+" \u2022 "+a2.w:B.b.b6(a0.as,", "),1,B.a2,d,d,B.Co,d,d)],k),B.R,B.n,B.q),1),B.dK,A.bR(A.b([B.a_H,B.eJ,A.ae(o,d,d,d,d,B.Wf,d,d)],k),B.e8,B.n,B.q)],k),B.v,B.n,B.q,0),d,!0,d,d,d,d,d,d,d,d,l,d,d,d,d,d,d,d))
 return A.bx(d,A.bR(m,B.R,B.n,B.q),B.l,d,d,new A.bf(B.j,d,d,n,d,d,B.E),d,d,d,d,B.c8,d,d,d)},
-acd(a,b){var s,r,q,p=null,o=b!=null
-if(o&&b.gl5()>0)s=b.gl5()
-else s=o&&b.f>0?b.f:a.w
-o=A.be(24)
-r=t.p
-q=A.b([],r)
-if(s>0)B.b.M(q,A.b([new A.xD(B.IY,"Calculate EMI","Customise down payment & tenure","Calculate",new A.awi(this,a,b),p),B.p8],r))
-q.push(new A.xD(B.Jc,"Compare Vehicle","Side-by-side with rivals","Compare",new A.awj(this,a),p))
-q.push(B.p8)
-q.push(new A.xD(B.J4,"On-Road Price Breakup","Ex-showroom, RTO & insurance","View",new A.awk(this,a,b),p))
-return A.bR(A.b([B.a_n,B.bB,A.bx(p,A.bR(q,B.v,B.n,B.q),B.l,p,p,new A.bf(B.j,p,p,o,p,p,B.E),p,p,p,p,p,p,p,p)],r),B.R,B.n,B.q)},
+acd(a,b){var s,r,q,p,o=null,n=b!=null
+if(n&&b.gl5()>0)s=b.gl5()
+else s=n&&b.f>0?b.f:a.w
+r=s>0
+n=A.be(24)
+q=t.p
+p=A.b([],q)
+if(!a.fx&&r)B.b.M(p,A.b([new A.xD(B.IY,"Calculate EMI","Customise down payment & tenure","Calculate",new A.awi(this,a,b),o),B.p8],q))
+p.push(new A.xD(B.Jc,"Compare Vehicle","Side-by-side with rivals","Compare",new A.awj(this,a),o))
+p.push(B.p8)
+p.push(new A.xD(B.J4,"On-Road Price Breakup","Ex-showroom, RTO & insurance","View",new A.awk(this,a,b),o))
+return A.bR(A.b([B.a_n,B.bB,A.bx(o,A.bR(p,B.v,B.n,B.q),B.l,o,o,new A.bf(B.j,o,o,n,o,o,B.E),o,o,o,o,o,o,o,o)],q),B.R,B.n,B.q)},
 acm(a,b){var s,r=null,q=A.be(24),p=A.b([A.ae("Variants ("+b.length+")",r,r,r,r,B.n_,r,r),B.dL],t.p)
 if(this.e)p.push(B.Qx)
 else{s=b.length
