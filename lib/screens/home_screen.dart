@@ -20,7 +20,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => HomeScreenState();
 }
 
-class HomeScreenState extends State<HomeScreen> {
+class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _category = 'car';
   String _launchTabLabel = 'Popular';
   String _fuelTabLabel = 'Best Mileage';
@@ -48,17 +48,30 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    CatalogDbService.instance.syncVersion.addListener(_onCatalogSynced);
     _loadFeed();
-    // Silent background sync from production backend without blocking UI
-    CatalogDbService.instance.syncFromServer().then((updated) {
-      if (updated && mounted) {
-        _loadFeed();
-      }
-    });
+    // Immediate background sync on cold launch without blocking UI
+    CatalogDbService.instance.syncFromServer(force: true);
+  }
+
+  void _onCatalogSynced() {
+    if (mounted) {
+      _loadFeed();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      CatalogDbService.instance.syncFromServer();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    CatalogDbService.instance.syncVersion.removeListener(_onCatalogSynced);
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();

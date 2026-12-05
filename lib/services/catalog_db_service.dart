@@ -16,10 +16,15 @@ class CatalogDbService {
 
   static const String _dbName = 'torqx_auto_catalog.db';
   static const String _seedAssetPath = 'assets/catalog/vehicles_seed.json.gz';
+  static const Duration _resumeThrottle = Duration(minutes: 15);
+
+  /// Incremented whenever [syncFromServer] updates the local SQLite catalog.
+  final ValueNotifier<int> syncVersion = ValueNotifier<int>(0);
 
   Database? _db;
   Future<Database>? _initFuture;
   bool _syncInFlight = false;
+  DateTime? _lastSyncCompletedAt;
 
   Future<Database> get database {
     if (_db != null) return Future.value(_db!);
@@ -207,8 +212,14 @@ class CatalogDbService {
   }
 
   /// Silent background sync from `/api/catalog/sync` without blocking UI.
-  Future<bool> syncFromServer() async {
+  /// Runs immediately on cold launch; throttled to 15 minutes on resume unless [force] is true.
+  Future<bool> syncFromServer({bool force = false}) async {
     if (_syncInFlight) return false;
+    if (!force &&
+        _lastSyncCompletedAt != null &&
+        DateTime.now().difference(_lastSyncCompletedAt!) < _resumeThrottle) {
+      return false;
+    }
     _syncInFlight = true;
     try {
       final db = await database;
@@ -234,6 +245,8 @@ class CatalogDbService {
 
       if (models.isEmpty) return false;
       await _replaceCatalogData(db, models, variants, brands);
+      _lastSyncCompletedAt = DateTime.now();
+      syncVersion.value++;
       return true;
     } catch (e) {
       debugPrint('[CatalogDbService] Background sync skipped: $e');
