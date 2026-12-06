@@ -1294,15 +1294,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             SizedBox(
                               height: 34,
                               width: 52,
-                              child: CachedNetworkImage(
-                                imageUrl: brand.logoUrl,
-                                fit: BoxFit.contain,
-                                errorWidget: (_, _, _) => Icon(
-                                  Icons.directions_car_outlined,
-                                  color: Colors.grey.shade400,
-                                  size: 24,
-                                ),
-                              ),
+                              child: brand.logoUrl.trim().isEmpty
+                                  ? _buildBrandMonogram(brand.brand)
+                                  : CachedNetworkImage(
+                                      imageUrl: brand.logoUrl,
+                                      fit: BoxFit.contain,
+                                      errorWidget: (_, _, _) =>
+                                          _buildBrandMonogram(brand.brand),
+                                    ),
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -1348,6 +1347,42 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBrandMonogram(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'[\s-]+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    final initials = parts.isEmpty
+        ? 'TX'
+        : parts.length >= 2
+            ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+            : (parts[0].length >= 2
+                ? parts[0].substring(0, 2).toUpperCase()
+                : parts[0][0].toUpperCase());
+
+    return Center(
+      child: Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEFF6FF),
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFBFDBFE)),
+        ),
+        child: Text(
+          initials,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF0038A8),
+          ),
+        ),
       ),
     );
   }

@@ -192,12 +192,12 @@ class CatalogDbService {
     var needsReseed = false;
     final db = await openDatabase(
       dbPath,
-      version: 12,
+      version: 13,
       onCreate: (db, version) async {
         await _createAllTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 12) {
+        if (oldVersion < 13) {
           await db.execute('DROP TABLE IF EXISTS variants');
           await db.execute('DROP TABLE IF EXISTS models');
           await db.execute('DROP TABLE IF EXISTS brands');
@@ -666,13 +666,25 @@ class CatalogDbService {
 
   Future<List<CatalogBrand>> getBrands({required String category}) async {
     final db = await database;
-    final where = category == 'all' ? null : 'vehicle_category = ?';
-    final args = category == 'all' ? null : [category == 'bike' ? 'bike' : 'car'];
-    final rows = await db.query(
-      'brands',
-      where: where,
-      whereArgs: args,
-      orderBy: 'model_count DESC, brand ASC',
+    final hasFilter = category != 'all';
+    final catArg = category == 'bike' ? 'bike' : 'car';
+    final rows = await db.rawQuery(
+      '''
+      SELECT b.brand, b.slug, b.vehicle_category, b.logo_url, b.model_count,
+             COALESCE(SUM(CASE WHEN m.is_discontinued = 0 THEN 1 ELSE 0 END), 0) AS active_count
+      FROM brands b
+      LEFT JOIN models m
+        ON LOWER(m.brand) = LOWER(b.brand)
+        AND m.vehicle_category = b.vehicle_category
+      ${hasFilter ? 'WHERE b.vehicle_category = ?' : ''}
+      GROUP BY b.brand, b.slug, b.vehicle_category, b.logo_url, b.model_count
+      ORDER BY
+        CASE WHEN COALESCE(SUM(CASE WHEN m.is_discontinued = 0 THEN 1 ELSE 0 END), 0) > 0 THEN 0 ELSE 1 END ASC,
+        active_count DESC,
+        b.model_count DESC,
+        b.brand ASC
+      ''',
+      hasFilter ? [catArg] : null,
     );
     return rows.map(CatalogBrand.fromMap).toList();
   }

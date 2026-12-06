@@ -160,22 +160,25 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                                       SizedBox(
                                         height: 34,
                                         width: 52,
-                                        child: CachedNetworkImage(
-                                          imageUrl: b.logoUrl,
-                                          fit: BoxFit.contain,
-                                          placeholder: (_, _) => const SizedBox(
-                                            width: 18,
-                                            height: 18,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          ),
-                                          errorWidget: (_, _, _) => Icon(
-                                            Icons.directions_car_outlined,
-                                            color: Colors.grey.shade400,
-                                            size: 24,
-                                          ),
-                                        ),
+                                        child: b.logoUrl.trim().isEmpty
+                                            ? _BrandMonogramBadge(name: b.brand)
+                                            : CachedNetworkImage(
+                                                imageUrl: b.logoUrl,
+                                                fit: BoxFit.contain,
+                                                placeholder: (_, _) =>
+                                                    const SizedBox(
+                                                  width: 18,
+                                                  height: 18,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                  ),
+                                                ),
+                                                errorWidget: (_, _, _) =>
+                                                    _BrandMonogramBadge(
+                                                  name: b.brand,
+                                                ),
+                                              ),
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
@@ -365,6 +368,51 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                     );
                   },
                 ),
+    );
+  }
+}
+
+class _BrandMonogramBadge extends StatelessWidget {
+  final String name;
+  const _BrandMonogramBadge({required this.name});
+
+  String _initials() {
+    final parts = name
+        .trim()
+        .split(RegExp(r'[\s-]+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'TX';
+    if (parts.length >= 2) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    final word = parts[0];
+    return word.length >= 2
+        ? word.substring(0, 2).toUpperCase()
+        : word[0].toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEFF6FF),
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFBFDBFE)),
+        ),
+        child: Text(
+          _initials(),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF0038A8),
+          ),
+        ),
+      ),
     );
   }
 }
