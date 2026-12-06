@@ -35,6 +35,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   CatalogModelDetail? _detail;
   bool _loading = true;
   String? _brandLogoUrl;
+  List<CatalogModel> _relatedVehicles = const [];
 
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _variantsSectionKey = GlobalKey();
@@ -77,6 +78,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       _variantsSearchResetKey++;
       _selectedVariantIndex = 0;
       _isOnRoadExpanded = false;
+      _relatedVehicles = const [];
       _load();
     }
   }
@@ -92,10 +94,12 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     final detail = await CatalogDbService.instance.getModelDetail(widget.slug);
     final m = detail?.model ?? widget.initialModel;
     String? logo;
+    List<CatalogModel> related = const [];
     if (m != null) {
       CatalogDbService.instance.recordRecentVehicle(m);
       logo = await CatalogDbService.instance
           .getBrandLogoUrl(m.brand, m.vehicleCategory);
+      related = await CatalogDbService.instance.getRelatedVehicles(m);
     }
     if (!mounted) return;
     int initialIdx = _selectedVariantIndex;
@@ -107,6 +111,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     setState(() {
       _detail = detail;
       _brandLogoUrl = logo;
+      _relatedVehicles = related;
       _selectedVariantIndex = initialIdx;
       _loading = false;
     });
@@ -122,6 +127,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           await CatalogDbService.instance.fetchAndCacheModelDetail(widget.slug);
       if (!mounted || fresh == null) return;
       CatalogDbService.instance.recordRecentVehicle(fresh.model);
+      final freshRelated = _relatedVehicles.isEmpty
+          ? await CatalogDbService.instance.getRelatedVehicles(fresh.model)
+          : _relatedVehicles;
+      if (!mounted) return;
       int freshIdx = _selectedVariantIndex;
       if (widget.initialVariantId != null) {
         final found = fresh.variants
@@ -130,6 +139,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       }
       setState(() {
         _detail = fresh;
+        _relatedVehicles = freshRelated;
         _selectedVariantIndex = freshIdx;
       });
     }
@@ -1415,6 +1425,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     ],
                     const SizedBox(height: 22),
                     _buildVariantsSection(model, variants, selectedVariant),
+                    _buildRelatedVehiclesSection(model),
                   ],
                 ),
     );
@@ -2701,6 +2712,148 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 return rowContent;
               },
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRelatedVehiclesSection(CatalogModel model) {
+    if (_relatedVehicles.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final rawBodyType = (model.bodyType ?? '').trim();
+    final showSegmentPill = rawBodyType.isNotEmpty &&
+        rawBodyType.toUpperCase() != 'N/A' &&
+        rawBodyType.toLowerCase() != 'null';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'You May Also Like',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ),
+              if (showSegmentPill)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    rawBodyType,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF4B5563),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 156,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: _relatedVehicles.length,
+              itemBuilder: (context, index) {
+                final item = _relatedVehicles[index];
+                return Container(
+                  width: 148,
+                  margin: EdgeInsets.only(
+                    right: index == _relatedVehicles.length - 1 ? 0 : 10,
+                  ),
+                  child: Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ModelDetailScreen(
+                              slug: item.slug,
+                              initialModel: item,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              height: 76,
+                              width: double.infinity,
+                              child: CachedNetworkImage(
+                                imageUrl: item.cardImageUrl,
+                                fit: BoxFit.contain,
+                                placeholder: (_, _) => const Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                ),
+                                errorWidget: (_, _, _) => Icon(
+                                  item.vehicleCategory == 'bike'
+                                      ? Icons.two_wheeler_rounded
+                                      : Icons.directions_car_rounded,
+                                  size: 36,
+                                  color: Colors.grey.shade400,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              item.displayTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              PriceFormatter.formatLakh(item.startingPriceLakh),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ],
       ),
     );

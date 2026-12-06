@@ -955,4 +955,106 @@ class CatalogDbService {
     );
     return rows.isNotEmpty;
   }
+
+  /// Returns segment-matched and price-proximate related vehicles for [currentModel].
+  Future<List<CatalogModel>> getRelatedVehicles(
+    CatalogModel currentModel, {
+    int limit = 8,
+  }) async {
+    if (limit <= 0) return const [];
+    final db = await database;
+    final category = currentModel.vehicleCategory;
+    final currentPrice = currentModel.startingPriceLakh;
+    final bodyType = (currentModel.bodyType ?? '').trim().toLowerCase();
+
+    final results = <CatalogModel>[];
+    final pickedSlugs = <String>{currentModel.slug};
+
+    // Tier 1: Same segment (body_type) + price proximity (±35% when price > 0)
+    if (bodyType.isNotEmpty &&
+        bodyType != 'n/a' &&
+        bodyType != 'null') {
+      final tier1Rows = currentPrice > 0
+          ? await db.rawQuery(
+              '''
+              SELECT * FROM models
+              WHERE vehicle_category = ?
+                AND slug != ?
+                AND is_discontinued = 0
+                AND LOWER(TRIM(body_type)) = ?
+                AND starting_price_lakh BETWEEN ? AND ?
+              ORDER BY ABS(starting_price_lakh - ?) ASC, popularity_rank ASC, id ASC
+              LIMIT ?
+              ''',
+              [
+                category,
+                currentModel.slug,
+                bodyType,
+                currentPrice * 0.65,
+                currentPrice * 1.35,
+                currentPrice,
+                limit,
+              ],
+            )
+          : await db.rawQuery(
+              '''
+              SELECT * FROM models
+              WHERE vehicle_category = ?
+                AND slug != ?
+                AND is_discontinued = 0
+                AND LOWER(TRIM(body_type)) = ?
+              ORDER BY popularity_rank ASC, id ASC
+              LIMIT ?
+              ''',
+              [
+                category,
+                currentModel.slug,
+                bodyType,
+                limit,
+              ],
+            );
+
+      for (final row in tier1Rows) {
+        final model = CatalogModel.fromMap(row);
+        if (pickedSlugs.add(model.slug)) {
+          results.add(model);
+        }
+      }
+    }
+
+    // Tier 2: Price-band fallback (±25%) if Tier 1 returned fewer than 4 vehicles
+    if (results.length < 4 && results.length < limit && currentPrice > 0) {
+      final remaining = limit - results.length;
+      final excludePlaceholders =
+          List.filled(pickedSlugs.length, '?').join(',');
+      final tier2Rows = await db.rawQuery(
+        '''
+        SELECT * FROM models
+        WHERE vehicle_category = ?
+          AND slug NOT IN ($excludePlaceholders)
+          AND is_discontinued = 0
+          AND starting_price_lakh BETWEEN ? AND ?
+        ORDER BY ABS(starting_price_lakh - ?) ASC, popularity_rank ASC, id ASC
+        LIMIT ?
+        ''',
+        [
+          category,
+          ...pickedSlugs,
+          currentPrice * 0.75,
+          currentPrice * 1.25,
+          currentPrice,
+          remaining,
+        ],
+      );
+
+      for (final row in tier2Rows) {
+        final model = CatalogModel.fromMap(row);
+        if (pickedSlugs.add(model.slug)) {
+          results.add(model);
+        }
+      }
+    }
+
+    return results;
+  }
 }
