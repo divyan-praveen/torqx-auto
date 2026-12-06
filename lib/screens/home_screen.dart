@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import '../utils/price_formatter.dart';
 import 'brand_explorer_screen.dart';
+import 'filtered_vehicles_screen.dart';
 import 'model_detail_screen.dart';
 import 'vehicle_filter_screen.dart';
 
@@ -31,9 +33,11 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<CatalogModel> _recentVehicles = const [];
   bool _loading = true;
 
-  int _finderTabIndex = 0;
-  VehicleFilterCriteria _finderCriteria =
-      const VehicleFilterCriteria(category: 'car');
+  int _popularFilterTabIndex = 0;
+  String _popularFilterPill = 'SUV';
+  List<CatalogModel> _popularPreviewModels = const [];
+  bool _loadingPopularPreview = false;
+  int _popularPreviewReqSeq = 0;
   bool _hasBikeCng = false;
 
   final TextEditingController _searchController = TextEditingController();
@@ -108,6 +112,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _hasBikeCng = results[3] as bool;
       _loading = false;
     });
+    _loadPopularPreview();
   }
 
   Future<void> _onSearchChanged(String value) async {
@@ -132,8 +137,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _loading = true;
       _searchController.clear();
       _searchResults = null;
-      _finderTabIndex = 0;
-      _finderCriteria = VehicleFilterCriteria(category: cat);
+      _popularFilterTabIndex = 0;
+      _popularFilterPill = cat == 'bike' ? 'Scooter' : 'SUV';
+      _popularPreviewModels = const [];
     });
     widget.onCategoryChanged?.call(cat);
     _loadFeed();
@@ -181,9 +187,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               const SizedBox(height: 22),
                               _buildFuelTypeSection(theme, isCars),
                               const SizedBox(height: 22),
-                              _buildQuickFinderSection(isCars),
-                              const SizedBox(height: 22),
                               _buildBrowseByBrandSection(theme),
+                              const SizedBox(height: 22),
+                              _buildExplorePopularFiltersSection(isCars),
                             ],
                           ),
                         ),
@@ -479,116 +485,118 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildQuickFinderSection(bool isCars) {
-    const tabLabels = <String>['Budget', 'Body Style', 'Fuel'];
+  static const List<({String label, double min, double max})>
+      _carPopularBudgets = [
+    (label: 'Under 7 Lakh', min: 0.0, max: 7.0),
+    (label: '7 to 10 Lakh', min: 7.0, max: 10.0),
+    (label: '10 to 15 Lakh', min: 10.0, max: 15.0),
+    (label: '15 to 20 Lakh', min: 15.0, max: 20.0),
+    (label: 'Above 20 Lakh', min: 20.0, max: 9999.0),
+  ];
 
-    const carBudgets = <({String label, double min, double max})>[
-      (label: 'Under ₹6L', min: 0.0, max: 6.0),
-      (label: '₹6L – ₹10L', min: 6.0, max: 10.0),
-      (label: '₹10L – ₹15L', min: 10.0, max: 15.0),
-      (label: '₹15L – ₹25L', min: 15.0, max: 25.0),
-      (label: 'Above ₹25L', min: 25.0, max: 9999.0),
-    ];
-    const bikeBudgets = <({String label, double min, double max})>[
-      (label: 'Under ₹80K', min: 0.0, max: 0.8),
-      (label: '₹80K – ₹1.2L', min: 0.8, max: 1.2),
-      (label: '₹1.2L – ₹2L', min: 1.2, max: 2.0),
-      (label: '₹2L – ₹4L', min: 2.0, max: 4.0),
-      (label: 'Above ₹4L', min: 4.0, max: 9999.0),
-    ];
+  static const List<({String label, double min, double max})>
+      _bikePopularBudgets = [
+    (label: 'Under 80K', min: 0.0, max: 0.8),
+    (label: '80K to 1.2 Lakh', min: 0.8, max: 1.2),
+    (label: '1.2 to 2 Lakh', min: 1.2, max: 2.0),
+    (label: '2 to 4 Lakh', min: 2.0, max: 4.0),
+    (label: 'Above 4 Lakh', min: 4.0, max: 9999.0),
+  ];
 
-    final budgets = isCars ? carBudgets : bikeBudgets;
-    final bodyStyles = isCars
-        ? const ['SUV', 'Hatchback', 'Sedan', 'MUV']
-        : const ['Scooter', 'Commuter', 'Sports', 'Cruiser', 'Adventure'];
-    final fuels = isCars
-        ? const ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid']
-        : <String>['Petrol', 'Electric', if (_hasBikeCng) 'CNG'];
-
-    bool hasSelectionForTab(int idx) => switch (idx) {
-          0 => _finderCriteria.budgetLabel != null,
-          1 => _finderCriteria.bodyStyle != null,
-          _ => _finderCriteria.fuel != null,
-        };
-
-    Widget buildOptionPill({
-      required String label,
-      required bool active,
-      required VoidCallback onTap,
-    }) {
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: active ? const Color(0xFF18181B) : const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: active ? Colors.white : const Color(0xFF374151),
-            ),
-          ),
-        ),
-      );
+  List<String> _popularPillsForTab(int tabIndex, bool isCars) {
+    switch (tabIndex) {
+      case 0:
+        return isCars
+            ? const ['SUV', 'Sedan', 'Hatchback', 'MUV/MPV', 'Coupe']
+            : const ['Scooter', 'Commuter', 'Sports', 'Cruiser', 'Adventure'];
+      case 1:
+        return (isCars ? _carPopularBudgets : _bikePopularBudgets)
+            .map((e) => e.label)
+            .toList();
+      default:
+        return isCars
+            ? const ['Petrol', 'Diesel', 'Electric', 'CNG', 'Hybrid']
+            : <String>['Petrol', 'Electric', if (_hasBikeCng) 'CNG'];
     }
+  }
 
-    List<Widget> buildActiveOptions() {
-      switch (_finderTabIndex) {
-        case 0:
-          return budgets.map((b) {
-            final active = _finderCriteria.budgetLabel == b.label;
-            return buildOptionPill(
-              label: b.label,
-              active: active,
-              onTap: () {
-                setState(() {
-                  _finderCriteria = active
-                      ? _finderCriteria.copyWith(clearBudget: true)
-                      : _finderCriteria.copyWith(
-                          budgetLabel: b.label,
-                          minBudgetLakh: b.min,
-                          maxBudgetLakh: b.max,
-                        );
-                });
-              },
-            );
-          }).toList();
-        case 1:
-          return bodyStyles.map((bs) {
-            final active = _finderCriteria.bodyStyle == bs;
-            return buildOptionPill(
-              label: bs,
-              active: active,
-              onTap: () {
-                setState(() {
-                  _finderCriteria = active
-                      ? _finderCriteria.copyWith(clearBodyStyle: true)
-                      : _finderCriteria.copyWith(bodyStyle: bs);
-                });
-              },
-            );
-          }).toList();
-        default:
-          return fuels.map((f) {
-            final active = _finderCriteria.fuel == f;
-            return buildOptionPill(
-              label: f,
-              active: active,
-              onTap: () {
-                setState(() {
-                  _finderCriteria = active
-                      ? _finderCriteria.copyWith(clearFuel: true)
-                      : _finderCriteria.copyWith(fuel: f);
-                });
-              },
-            );
-          }).toList();
-      }
+  VehicleFilterCriteria _buildCriteriaForPopularFilter(
+    String category,
+    int tabIndex,
+    String pill,
+  ) {
+    final isCars = category != 'bike';
+    switch (tabIndex) {
+      case 0:
+        return VehicleFilterCriteria(category: category, bodyStyle: pill);
+      case 1:
+        final budgets = isCars ? _carPopularBudgets : _bikePopularBudgets;
+        final matched = budgets.firstWhere(
+          (b) => b.label == pill,
+          orElse: () => budgets.first,
+        );
+        return VehicleFilterCriteria(
+          category: category,
+          budgetLabel: matched.label,
+          minBudgetLakh: matched.min,
+          maxBudgetLakh: matched.max,
+        );
+      default:
+        return VehicleFilterCriteria(category: category, fuel: pill);
     }
+  }
+
+  Future<void> _loadPopularPreview() async {
+    final seq = ++_popularPreviewReqSeq;
+    setState(() => _loadingPopularPreview = true);
+    final criteria = _buildCriteriaForPopularFilter(
+      _category,
+      _popularFilterTabIndex,
+      _popularFilterPill,
+    );
+    final matches =
+        await CatalogDbService.instance.filterVehiclesWithFeatures(criteria);
+    if (!mounted || seq != _popularPreviewReqSeq) return;
+    setState(() {
+      _popularPreviewModels = matches.take(3).map((e) => e.model).toList();
+      _loadingPopularPreview = false;
+    });
+  }
+
+  String _ctaLabelForPopularFilter(bool isCars, int tabIndex, String pill) {
+    final noun = isCars ? 'Cars' : 'Bikes';
+    switch (tabIndex) {
+      case 0:
+        return 'View All $pill $noun';
+      case 1:
+        if (pill.startsWith('Under ')) {
+          return 'View All $noun under ${pill.substring(6)}';
+        }
+        if (pill.startsWith('Above ')) {
+          return 'View All $noun above ${pill.substring(6)}';
+        }
+        return 'View All $noun $pill';
+      default:
+        return 'View All $pill $noun';
+    }
+  }
+
+  Widget _buildExplorePopularFiltersSection(bool isCars) {
+    const accentColor = Color(0xFF0038A8);
+    final tabs = <({String label, IconData icon})>[
+      (
+        label: 'Body Type',
+        icon: isCars
+            ? Icons.directions_car_outlined
+            : Icons.two_wheeler_outlined,
+      ),
+      (label: 'Budget', icon: Icons.currency_rupee_rounded),
+      (label: 'Fuel Type', icon: Icons.local_gas_station_outlined),
+    ];
+
+    final pills = _popularPillsForTab(_popularFilterTabIndex, isCars);
+    final activePill =
+        pills.contains(_popularFilterPill) ? _popularFilterPill : pills.first;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -596,142 +604,321 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                isCars ? 'Find Your Desired Car' : 'Find Your Desired Bike',
-                style: const TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF111827),
-                ),
-              ),
-              if (_finderCriteria.hasAnyFilter)
-                GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _finderCriteria = VehicleFilterCriteria(
-                        category: _category,
-                      );
-                    });
-                  },
-                  child: const Text(
-                    'Clear',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF6B7280),
-                    ),
+              const Expanded(
+                child: Text(
+                  'Explore By Popular Filters',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
                   ),
                 ),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => VehicleFilterScreen(
+                        initialCriteria: VehicleFilterCriteria(
+                          category: _category,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.tune_rounded,
+                        size: 14,
+                        color: Color(0xFF111827),
+                      ),
+                      SizedBox(width: 5),
+                      Text(
+                        'All Filters',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          Row(
+            children: List.generate(tabs.length, (idx) {
+              final tab = tabs[idx];
+              final active = _popularFilterTabIndex == idx;
+              return Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (_popularFilterTabIndex == idx) return;
+                    final nextPills = _popularPillsForTab(idx, isCars);
+                    setState(() {
+                      _popularFilterTabIndex = idx;
+                      _popularFilterPill = nextPills.first;
+                    });
+                    _loadPopularPreview();
+                  },
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              tab.icon,
+                              size: 16,
+                              color: active
+                                  ? accentColor
+                                  : const Color(0xFF6B7280),
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                tab.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: active
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: active
+                                      ? accentColor
+                                      : const Color(0xFF6B7280),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        height: 2.5,
+                        color: active ? accentColor : const Color(0xFFE5E7EB),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: pills.map((pill) {
+                final selected = activePill == pill;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: () {
+                      if (_popularFilterPill == pill) return;
+                      setState(() => _popularFilterPill = pill);
+                      _loadPopularPreview();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? accentColor.withValues(alpha: 0.08)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: selected
+                              ? accentColor
+                              : const Color(0xFFE5E7EB),
+                        ),
+                      ),
+                      child: Text(
+                        pill,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected
+                              ? accentColor
+                              : const Color(0xFF374151),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: List.generate(tabLabels.length, (idx) {
-                      final activeTab = _finderTabIndex == idx;
-                      final hasVal = hasSelectionForTab(idx);
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          right: idx == tabLabels.length - 1 ? 0 : 8,
-                        ),
-                        child: GestureDetector(
-                          onTap: () => setState(() => _finderTabIndex = idx),
-                          child: Container(
+                if (_loadingPopularPreview && _popularPreviewModels.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  )
+                else if (_popularPreviewModels.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                    child: Text(
+                      'No matching vehicles found for this filter.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  )
+                else
+                  ...List.generate(_popularPreviewModels.length, (idx) {
+                    final item = _popularPreviewModels[idx];
+                    return Column(
+                      children: [
+                        if (idx > 0)
+                          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                        InkWell(
+                          borderRadius: BorderRadius.vertical(
+                            top: idx == 0
+                                ? const Radius.circular(18)
+                                : Radius.zero,
+                          ),
+                          onTap: () => _openDetail(item),
+                          child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: activeTab
-                                  ? const Color(0xFFF3F4F6)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: activeTab
-                                    ? const Color(0xFFD1D5DB)
-                                    : const Color(0xFFE5E7EB),
-                              ),
+                              horizontal: 14,
+                              vertical: 12,
                             ),
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  tabLabels[idx],
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: activeTab
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    color: activeTab
-                                        ? const Color(0xFF111827)
-                                        : const Color(0xFF4B5563),
-                                  ),
-                                ),
-                                if (hasVal) ...[
-                                  const SizedBox(width: 5),
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF059669),
-                                      shape: BoxShape.circle,
+                                SizedBox(
+                                  width: 96,
+                                  height: 58,
+                                  child: CachedNetworkImage(
+                                    imageUrl: item.cardImageUrl,
+                                    fit: BoxFit.contain,
+                                    placeholder: (_, _) => const Center(
+                                      child: SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    ),
+                                    errorWidget: (_, _, _) => Icon(
+                                      item.vehicleCategory == 'bike'
+                                          ? Icons.two_wheeler_rounded
+                                          : Icons.directions_car_rounded,
+                                      size: 30,
+                                      color: Colors.grey.shade400,
                                     ),
                                   ),
-                                ],
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.displayTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF111827),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        PriceFormatter.formatLakhRange(
+                                          item.startingPriceLakh,
+                                          item.maxPriceLakh,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF374151),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         ),
-                      );
-                    }),
+                      ],
+                    );
+                  }),
+                const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                InkWell(
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(18),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: buildActiveOptions(),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => VehicleFilterScreen(
-                            initialCriteria: _finderCriteria,
-                          ),
+                  onTap: () {
+                    final criteria = _buildCriteriaForPopularFilter(
+                      _category,
+                      _popularFilterTabIndex,
+                      activePill,
+                    );
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => FilteredVehiclesScreen(
+                          initialCriteria: criteria,
                         ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF18181B),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
                       ),
-                    ),
+                    );
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    alignment: Alignment.center,
                     child: Text(
-                      isCars ? 'View Matching Cars' : 'View Matching Bikes',
+                      _ctaLabelForPopularFilter(
+                        isCars,
+                        _popularFilterTabIndex,
+                        activePill,
+                      ),
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
+                        color: accentColor,
                       ),
                     ),
                   ),
