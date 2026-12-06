@@ -404,9 +404,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                     ],
                                   ),
                                 ),
-                                if (g.distanceKm != null &&
-                                    g.distanceKm! >= 0.1 &&
-                                    g.hasRealStreetAddress) ...[
+                                if (g.distanceKm != null) ...[
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(

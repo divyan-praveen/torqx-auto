@@ -50,7 +50,8 @@ class NearbyGarage {
         rawLng != null &&
         rawLat.isFinite &&
         rawLng.isFinite &&
-        (rawLat != 0 || rawLng != 0);
+        rawLat != 0 &&
+        rawLng != 0;
     final dist = _parseDouble(map['distance_km'] ?? map['distance']);
     final ownerId = (map['owner_id'] as num?)?.toInt() ??
         int.tryParse((map['owner_id'] ?? '').toString()) ??
@@ -189,10 +190,10 @@ class GarageFinderService {
     Position pos,
   ) {
     final updated = garages.map((g) {
-      if (g.hasRealStreetAddress &&
-          g.latitude != null &&
+      if (g.latitude != null &&
           g.longitude != null &&
-          (g.latitude != 0 || g.longitude != 0)) {
+          g.latitude != 0 &&
+          g.longitude != 0) {
         final meters = Geolocator.distanceBetween(
           pos.latitude,
           pos.longitude,
@@ -217,8 +218,8 @@ class GarageFinderService {
         name: g.name,
         address: g.address,
         phone: g.phone,
-        latitude: g.hasRealStreetAddress ? g.latitude : null,
-        longitude: g.hasRealStreetAddress ? g.longitude : null,
+        latitude: g.latitude,
+        longitude: g.longitude,
         distanceKm: null,
         vehicleCategories: g.vehicleCategories,
         serviceSpecializations: g.serviceSpecializations,
@@ -350,24 +351,11 @@ class GarageFinderService {
         .whereType<Map>()
         .map((m) {
           final g = NearbyGarage.fromMap(Map<String, dynamic>.from(m));
-          if (!g.hasRealStreetAddress) {
-            return NearbyGarage(
-              id: g.id,
-              name: g.name,
-              address: g.address,
-              phone: g.phone,
-              latitude: null,
-              longitude: null,
-              distanceKm: null,
-              vehicleCategories: g.vehicleCategories,
-              serviceSpecializations: g.serviceSpecializations,
-              isVerified: g.isVerified,
-            );
-          }
           if (pos != null &&
               g.latitude != null &&
               g.longitude != null &&
-              (g.latitude != 0 || g.longitude != 0)) {
+              g.latitude != 0 &&
+              g.longitude != 0) {
             final meters = Geolocator.distanceBetween(
               pos.latitude,
               pos.longitude,
@@ -408,12 +396,15 @@ class GarageFinderService {
 
   Future<bool> navigateToGarage(NearbyGarage garage) async {
     final Uri uri;
-    if (garage.latitude != null && garage.longitude != null) {
+    if (garage.latitude != null &&
+        garage.longitude != null &&
+        garage.latitude != 0 &&
+        garage.longitude != 0) {
       uri = Uri.parse(
         'https://www.google.com/maps/dir/?api=1&destination=${garage.latitude},${garage.longitude}',
       );
     } else {
-      final query = Uri.encodeComponent('${garage.name} ${garage.address}');
+      final query = Uri.encodeComponent('${garage.name}, ${garage.address}');
       uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
     }
     return launchUrl(uri, mode: LaunchMode.externalApplication);
