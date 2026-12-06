@@ -123,6 +123,21 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       final fresh =
           await CatalogDbService.instance.fetchAndCacheModelDetail(widget.slug);
       if (!mounted || fresh == null) return;
+      final urlsToEvict = <String>{
+        if (m != null && m.cardImageUrl.trim().isNotEmpty)
+          m.cardImageUrl.trim(),
+        if (fresh.model.cardImageUrl.trim().isNotEmpty)
+          fresh.model.cardImageUrl.trim(),
+        ...fresh.model.galleryImages
+            .map((g) => (g['url'] ?? '').toString().trim())
+            .where((u) => u.isNotEmpty),
+        ...fresh.model.colorOptions
+            .map((c) => (c['image_url'] ?? c['imageUrl'] ?? '').toString().trim())
+            .where((u) => u.isNotEmpty),
+      };
+      for (final u in urlsToEvict) {
+        CachedNetworkImage.evictFromCache(u);
+      }
       CatalogDbService.instance.recordRecentVehicle(fresh.model);
       final freshRelated = _relatedVehicles.isEmpty
           ? await CatalogDbService.instance.getRelatedVehicles(fresh.model)
