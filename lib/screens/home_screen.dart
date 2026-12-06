@@ -1576,7 +1576,7 @@ class _CategoryPill extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF18181B) : Colors.transparent,
+          color: selected ? const Color(0xFF0038A8) : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -1620,11 +1620,11 @@ class _TabStrip extends StatelessWidget {
               duration: const Duration(milliseconds: 160),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: active ? const Color(0xFF18181B) : Colors.white,
+                color: active ? const Color(0xFF0038A8) : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: active
-                      ? const Color(0xFF18181B)
+                      ? const Color(0xFF0038A8)
                       : const Color(0xFFE5E7EB),
                 ),
               ),

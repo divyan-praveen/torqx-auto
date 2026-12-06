@@ -37,6 +37,20 @@ class TorqXAutoApp extends StatelessWidget {
           elevation: 0,
           scrolledUnderElevation: 0,
         ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 3,
+          indicatorColor: const Color(0xFFEFF6FF),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? primary : const Color(0xFF4B5563),
+            );
+          }),
+        ),
       ),
       home: const MainShell(),
     );
@@ -120,33 +134,62 @@ class _MainShellState extends State<MainShell> {
           index: _currentIndex,
           children: pages,
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (idx) {
-            setState(() => _currentIndex = idx);
-            if (idx == 2) {
-              _sosKey.currentState?.refreshIfEmpty();
-            }
-          },
-          backgroundColor: Colors.white,
-          indicatorColor: const Color(0xFF0038A8).withValues(alpha: 0.12),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.explore_outlined),
-              selectedIcon: Icon(Icons.explore, color: Color(0xFF0038A8)),
-              label: 'Explore',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.compare_arrows_outlined),
-              selectedIcon: Icon(Icons.compare_arrows, color: Color(0xFF0038A8)),
-              label: 'Compare',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.sos_outlined),
-              selectedIcon: Icon(Icons.sos, color: Color(0xFFE11D48)),
-              label: 'SOS Garages',
-            ),
-          ],
+        bottomNavigationBar: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            elevation: 3,
+            indicatorColor: _currentIndex == 2
+                ? const Color(0xFFFFF1F2)
+                : const Color(0xFFEFF6FF),
+            labelTextStyle: WidgetStateProperty.resolveWith((states) {
+              final selected = states.contains(WidgetState.selected);
+              final activeColor = _currentIndex == 2
+                  ? const Color(0xFFE11D48)
+                  : const Color(0xFF0038A8);
+              return TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? activeColor : const Color(0xFF4B5563),
+              );
+            }),
+          ),
+          child: NavigationBar(
+            selectedIndex: _currentIndex,
+            onDestinationSelected: (idx) {
+              setState(() => _currentIndex = idx);
+              if (idx == 2) {
+                _sosKey.currentState?.refreshIfEmpty();
+              }
+            },
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            elevation: 3,
+            indicatorColor: _currentIndex == 2
+                ? const Color(0xFFFFF1F2)
+                : const Color(0xFFEFF6FF),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.explore_outlined, color: Color(0xFF4B5563)),
+                selectedIcon: Icon(Icons.explore, color: Color(0xFF0038A8)),
+                label: 'Explore',
+              ),
+              NavigationDestination(
+                icon: Icon(
+                  Icons.compare_arrows_outlined,
+                  color: Color(0xFF4B5563),
+                ),
+                selectedIcon:
+                    Icon(Icons.compare_arrows, color: Color(0xFF0038A8)),
+                label: 'Compare',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.sos_outlined, color: Color(0xFF4B5563)),
+                selectedIcon: Icon(Icons.sos, color: Color(0xFFE11D48)),
+                label: 'SOS Garages',
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -548,7 +548,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: isActive
-                                    ? const Color(0xFF18181B)
+                                    ? const Color(0xFF0038A8)
                                     : const Color(0xFFF3F4F6),
                                 borderRadius: BorderRadius.circular(20),
                               ),
@@ -1246,7 +1246,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         min: 10,
                         max: 60,
                         divisions: 10,
-                        activeColor: const Color(0xFF18181B),
+                        activeColor: const Color(0xFF0038A8),
                         onChanged: (v) =>
                             setModalState(() => downPaymentPct = v),
                       ),
@@ -1263,7 +1263,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         min: 7.0,
                         max: 15.0,
                         divisions: 16,
-                        activeColor: const Color(0xFF18181B),
+                        activeColor: const Color(0xFF0038A8),
                         onChanged: (v) => setModalState(() => interestRate = v),
                       ),
                       Text(
@@ -1279,7 +1279,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         min: 12,
                         max: 84,
                         divisions: 6,
-                        activeColor: const Color(0xFF18181B),
+                        activeColor: const Color(0xFF0038A8),
                         onChanged: (v) =>
                             setModalState(() => tenureMonths = v.round()),
                       ),
@@ -2411,7 +2411,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: active
-                            ? const Color(0xFF18181B)
+                            ? const Color(0xFF0038A8)
                             : const Color(0xFFF3F4F6),
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -2843,7 +2843,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF18181B),
+                    color: Color(0xFF0038A8),
                   ),
                 ),
               ),
@@ -2872,7 +2872,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: isSelected
-                            ? const Color(0xFF18181B)
+                            ? const Color(0xFF0038A8)
                             : Colors.grey.shade300,
                         width: isSelected ? 2.2 : 1,
                       ),
@@ -2987,8 +2987,8 @@ class _NextMoveRow extends StatelessWidget {
           OutlinedButton(
             onPressed: onPressed,
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF111827),
-              side: const BorderSide(color: Color(0xFF18181B), width: 1.2),
+              foregroundColor: const Color(0xFF0038A8),
+              side: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),

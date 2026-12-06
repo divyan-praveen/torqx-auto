@@ -259,7 +259,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                           const Icon(
                             Icons.check_rounded,
                             size: 16,
-                            color: Color(0xFF18181B),
+                            color: Color(0xFF0038A8),
                           )
                         else
                           const SizedBox(width: 16),
@@ -319,7 +319,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: filterCount > 0
-                            ? const Color(0xFF18181B)
+                            ? const Color(0xFF0038A8)
                             : const Color(0xFFF3F4F6),
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -407,7 +407,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF18181B),
+                                color: const Color(0xFF0038A8),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Row(
@@ -664,7 +664,7 @@ class _FilteredVehicleCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: isSelectedFuel
-                                  ? const Color(0xFF18181B)
+                                  ? const Color(0xFF0038A8)
                                   : const Color(0xFFF3F4F6),
                               borderRadius: BorderRadius.circular(8),
                             ),

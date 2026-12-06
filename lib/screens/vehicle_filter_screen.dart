@@ -413,7 +413,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
                 child: ElevatedButton(
                   onPressed: _applyAndProceed,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF18181B),
+                    backgroundColor: const Color(0xFF0038A8),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 14),

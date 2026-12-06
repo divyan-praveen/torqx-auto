@@ -31,6 +31,12 @@ class NearbyGarage {
     this.isVerified = false,
   });
 
+  bool get hasRealStreetAddress {
+    final trimmed = address.trim();
+    return trimmed.length >= 10 &&
+        !trimmed.toLowerCase().contains('address available on call');
+  }
+
   static double? _parseDouble(dynamic val) {
     if (val == null) return null;
     if (val is num) return val.toDouble();
@@ -183,7 +189,8 @@ class GarageFinderService {
     Position pos,
   ) {
     final updated = garages.map((g) {
-      if (g.latitude != null &&
+      if (g.hasRealStreetAddress &&
+          g.latitude != null &&
           g.longitude != null &&
           (g.latitude != 0 || g.longitude != 0)) {
         final meters = Geolocator.distanceBetween(
@@ -205,7 +212,18 @@ class GarageFinderService {
           isVerified: g.isVerified,
         );
       }
-      return g;
+      return NearbyGarage(
+        id: g.id,
+        name: g.name,
+        address: g.address,
+        phone: g.phone,
+        latitude: g.hasRealStreetAddress ? g.latitude : null,
+        longitude: g.hasRealStreetAddress ? g.longitude : null,
+        distanceKm: null,
+        vehicleCategories: g.vehicleCategories,
+        serviceSpecializations: g.serviceSpecializations,
+        isVerified: g.isVerified,
+      );
     }).toList();
 
     updated.sort((a, b) {
@@ -332,6 +350,20 @@ class GarageFinderService {
         .whereType<Map>()
         .map((m) {
           final g = NearbyGarage.fromMap(Map<String, dynamic>.from(m));
+          if (!g.hasRealStreetAddress) {
+            return NearbyGarage(
+              id: g.id,
+              name: g.name,
+              address: g.address,
+              phone: g.phone,
+              latitude: null,
+              longitude: null,
+              distanceKm: null,
+              vehicleCategories: g.vehicleCategories,
+              serviceSpecializations: g.serviceSpecializations,
+              isVerified: g.isVerified,
+            );
+          }
           if (pos != null &&
               g.latitude != null &&
               g.longitude != null &&
