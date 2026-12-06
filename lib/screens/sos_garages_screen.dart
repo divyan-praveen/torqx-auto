@@ -35,11 +35,204 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
     });
   }
 
+  List<({IconData icon, String label})> _parseVehicleCategoryBadges(String raw) {
+    final lower = raw.toLowerCase();
+    final badges = <({IconData icon, String label})>[];
+    if (lower.contains('2-wheeler') ||
+        lower.contains('2 wheeler') ||
+        lower.contains('2w') ||
+        lower.contains('bike') ||
+        lower.contains('scooter')) {
+      badges.add((icon: Icons.two_wheeler_rounded, label: '2-Wheeler'));
+    }
+    if (lower.contains('3-wheeler') ||
+        lower.contains('3 wheeler') ||
+        lower.contains('3w') ||
+        lower.contains('auto') ||
+        lower.contains('rickshaw')) {
+      badges.add((icon: Icons.electric_rickshaw_rounded, label: '3-Wheeler'));
+    }
+    if (lower.contains('4-wheeler') ||
+        lower.contains('4 wheeler') ||
+        lower.contains('4w') ||
+        lower.contains('car') ||
+        lower.contains('suv')) {
+      badges.add((icon: Icons.directions_car_rounded, label: '4-Wheeler'));
+    }
+    if (lower.contains('6-wheeler') ||
+        lower.contains('6 wheeler') ||
+        lower.contains('6w') ||
+        lower.contains('commercial') ||
+        lower.contains('truck') ||
+        lower.contains('heavy')) {
+      badges.add((icon: Icons.local_shipping_rounded, label: '6-Wheeler'));
+    }
+    if (badges.isEmpty && raw.trim().isNotEmpty) {
+      badges.add((icon: Icons.build_circle_outlined, label: raw.trim()));
+    }
+    return badges;
+  }
+
+  Widget _buildLocationBanner({
+    required bool usedGps,
+    required bool hasError,
+    required bool isEmpty,
+  }) {
+    if (hasError) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE11D48).withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: const Color(0xFFE11D48).withValues(alpha: 0.25),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.wifi_off_rounded,
+              color: Color(0xFFE11D48),
+              size: 24,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _result?.locationNote ??
+                    'Could not reach server. Check your internet connection and retry.',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: Color(0xFF111827),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: _loadGarages,
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFE11D48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                backgroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: BorderSide(
+                    color: const Color(0xFFE11D48).withValues(alpha: 0.35),
+                  ),
+                ),
+              ),
+              child: const Text(
+                'Retry',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (!usedGps) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFDE68A)),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.location_off_outlined,
+              color: Color(0xFFB45309),
+              size: 21,
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Location off — turn on GPS to sort by nearest garage',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                  color: Color(0xFF78350F),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: _loadGarages,
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFB45309),
+                backgroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFFFCD34D)),
+                ),
+              ),
+              child: const Text(
+                'Turn On',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.my_location_rounded,
+            color: Color(0xFF0038A8),
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _result?.locationNote ?? 'Sorted by nearest garage',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+                color: Color(0xFF1E3A8A),
+              ),
+            ),
+          ),
+          if (isEmpty)
+            TextButton(
+              onPressed: _loadGarages,
+              child: const Text('Retry'),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final garages = _result?.garages ?? const <NearbyGarage>[];
     final hasError = _result?.hasError ?? false;
+    final usedGps = _result?.usedGps ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -59,63 +252,10 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE11D48).withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xFFE11D48).withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.sos_rounded,
-                          color: Color(0xFFE11D48),
-                          size: 28,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            _result?.locationNote ??
-                                'Verified TorqX Garages ready for breakdown assistance.',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                        if (hasError || garages.isEmpty) ...[
-                          const SizedBox(width: 8),
-                          TextButton(
-                            onPressed: _loadGarages,
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFFE11D48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              backgroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                side: BorderSide(
-                                  color: const Color(0xFFE11D48)
-                                      .withValues(alpha: 0.35),
-                                ),
-                              ),
-                            ),
-                            child: const Text(
-                              'Retry',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                  _buildLocationBanner(
+                    usedGps: usedGps,
+                    hasError: hasError,
+                    isEmpty: garages.isEmpty,
                   ),
                   const SizedBox(height: 16),
                   if (garages.isEmpty)
@@ -125,7 +265,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                         children: [
                           Text(
                             hasError
-                                ? 'Could not load verified garages right now.'
+                                ? 'Could not load garages right now.'
                                 : 'No nearby garages found right now. Pull to refresh.',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.grey.shade700),
@@ -140,8 +280,10 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                       ),
                     )
                   else
-                    ...garages.map(
-                      (g) => Container(
+                    ...garages.map((g) {
+                      final badges =
+                          _parseVehicleCategoryBadges(g.vehicleCategories);
+                      return Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
@@ -156,50 +298,51 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Expanded(
-                                  child: Row(
+                                  child: Wrap(
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 6,
+                                    runSpacing: 4,
                                     children: [
-                                      Flexible(
-                                        child: Text(
-                                          g.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.titleMedium
-                                              ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                          ),
+                                      Text(
+                                        g.name,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF111827),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFECFDF5),
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.verified_rounded,
-                                              size: 12,
-                                              color: Color(0xFF059669),
-                                            ),
-                                            SizedBox(width: 3),
-                                            Text(
-                                              'Verified',
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
+                                      if (g.isVerified)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFECFDF5),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.check_circle_rounded,
+                                                size: 12,
                                                 color: Color(0xFF059669),
                                               ),
-                                            ),
-                                          ],
+                                              SizedBox(width: 3),
+                                              Text(
+                                                'Verified',
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF059669),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
                                     ],
                                   ),
                                 ),
@@ -211,17 +354,27 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.1),
+                                      color: const Color(0xFFEFF6FF),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
-                                    child: Text(
-                                      '${g.distanceKm!.toStringAsFixed(1)} km',
-                                      style: TextStyle(
-                                        color: theme.colorScheme.primary,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12,
-                                      ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.near_me_rounded,
+                                          size: 13,
+                                          color: Color(0xFF0038A8),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          '${g.distanceKm!.toStringAsFixed(1)} km',
+                                          style: const TextStyle(
+                                            color: Color(0xFF0038A8),
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -230,19 +383,52 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                             const SizedBox(height: 6),
                             Text(
                               g.address,
-                              style: TextStyle(
-                                color: Colors.grey.shade700,
+                              style: const TextStyle(
+                                color: Color(0xFF4B5563),
                                 fontSize: 13,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              g.vehicleCategories,
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 12,
+                            if (badges.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: badges
+                                    .map(
+                                      (b) => Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF3F4F6),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              b.icon,
+                                              size: 14,
+                                              color: const Color(0xFF374151),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              b.label,
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF374151),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
                               ),
-                            ),
+                            ],
                             const SizedBox(height: 12),
                             Row(
                               children: [
@@ -252,7 +438,10 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                                         ? null
                                         : () => GarageFinderService.instance
                                             .callGarage(g.phone),
-                                    icon: const Icon(Icons.call, size: 18),
+                                    icon: const Icon(
+                                      Icons.call_rounded,
+                                      size: 18,
+                                    ),
                                     label: const Text('Call'),
                                   ),
                                 ),
@@ -262,8 +451,11 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                                     onPressed: () => GarageFinderService
                                         .instance
                                         .navigateToGarage(g),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0038A8),
+                                    ),
                                     icon: const Icon(
-                                      Icons.directions,
+                                      Icons.directions_rounded,
                                       size: 18,
                                     ),
                                     label: const Text('Directions'),
@@ -273,8 +465,8 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                             ),
                           ],
                         ),
-                      ),
-                    ),
+                      );
+                    }),
                 ],
               ),
             ),

@@ -16,6 +16,7 @@ class NearbyGarage {
   final double? distanceKm;
   final String vehicleCategories;
   final String serviceSpecializations;
+  final bool isVerified;
 
   const NearbyGarage({
     required this.id,
@@ -27,6 +28,7 @@ class NearbyGarage {
     this.distanceKm,
     required this.vehicleCategories,
     required this.serviceSpecializations,
+    this.isVerified = false,
   });
 
   static double? _parseDouble(dynamic val) {
@@ -36,9 +38,20 @@ class NearbyGarage {
   }
 
   factory NearbyGarage.fromMap(Map<String, dynamic> map) {
-    final lat = _parseDouble(map['latitude'] ?? map['lat']);
-    final lng = _parseDouble(map['longitude'] ?? map['lng']);
+    final rawLat = _parseDouble(map['latitude'] ?? map['lat']);
+    final rawLng = _parseDouble(map['longitude'] ?? map['lng']);
+    final validCoords = rawLat != null &&
+        rawLng != null &&
+        rawLat.isFinite &&
+        rawLng.isFinite &&
+        (rawLat != 0 || rawLng != 0);
     final dist = _parseDouble(map['distance_km'] ?? map['distance']);
+    final ownerId = (map['owner_id'] as num?)?.toInt() ??
+        int.tryParse((map['owner_id'] ?? '').toString()) ??
+        0;
+    final isVerified = map['is_verified'] == true ||
+        map['is_verified'] == 1 ||
+        ownerId > 0;
     final localityParts = [
       map['address']?.toString(),
       map['locality']?.toString(),
@@ -49,14 +62,18 @@ class NearbyGarage {
 
     return NearbyGarage(
       id: (map['id'] as num?)?.toInt() ?? 0,
-      name: (map['garage_name'] ?? map['name'] ?? 'TorqX Verified Garage').toString(),
-      address: localityParts.isNotEmpty ? localityParts.join(', ') : 'Address available on call',
+      name: (map['garage_name'] ?? map['name'] ?? 'TorqX Garage').toString(),
+      address: localityParts.isNotEmpty
+          ? localityParts.join(', ')
+          : 'Address available on call',
       phone: (map['phone'] ?? map['mobile'] ?? '').toString(),
-      latitude: lat,
-      longitude: lng,
+      latitude: validCoords ? rawLat : null,
+      longitude: validCoords ? rawLng : null,
       distanceKm: dist,
-      vehicleCategories: (map['vehicle_categories'] ?? '2-Wheeler, 4-Wheeler').toString(),
+      vehicleCategories:
+          (map['vehicle_categories'] ?? '2-Wheeler, 4-Wheeler').toString(),
       serviceSpecializations: (map['service_specializations'] ?? '').toString(),
+      isVerified: isVerified,
     );
   }
 }
@@ -183,7 +200,10 @@ class GarageFinderService {
         .whereType<Map>()
         .map((m) {
           final g = NearbyGarage.fromMap(Map<String, dynamic>.from(m));
-          if (g.distanceKm == null && pos != null && g.latitude != null && g.longitude != null) {
+          if (pos != null &&
+              g.latitude != null &&
+              g.longitude != null &&
+              (g.latitude != 0 || g.longitude != 0)) {
             final meters = Geolocator.distanceBetween(
               pos.latitude,
               pos.longitude,
@@ -200,6 +220,7 @@ class GarageFinderService {
               distanceKm: ((meters / 1000.0) * 10).round() / 10,
               vehicleCategories: g.vehicleCategories,
               serviceSpecializations: g.serviceSpecializations,
+              isVerified: g.isVerified,
             );
           }
           return g;
