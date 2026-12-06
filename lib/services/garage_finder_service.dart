@@ -29,14 +29,20 @@ class NearbyGarage {
     required this.serviceSpecializations,
   });
 
+  static double? _parseDouble(dynamic val) {
+    if (val == null) return null;
+    if (val is num) return val.toDouble();
+    return double.tryParse(val.toString().trim());
+  }
+
   factory NearbyGarage.fromMap(Map<String, dynamic> map) {
-    final lat = (map['latitude'] as num?)?.toDouble();
-    final lng = (map['longitude'] as num?)?.toDouble();
-    final dist = (map['distance_km'] as num?)?.toDouble() ??
-        (map['distance'] as num?)?.toDouble();
+    final lat = _parseDouble(map['latitude'] ?? map['lat']);
+    final lng = _parseDouble(map['longitude'] ?? map['lng']);
+    final dist = _parseDouble(map['distance_km'] ?? map['distance']);
     final localityParts = [
       map['address']?.toString(),
       map['locality']?.toString(),
+      map['city']?.toString(),
       map['district']?.toString(),
       map['state']?.toString(),
     ].where((s) => s != null && s.trim().isNotEmpty).cast<String>().toList();
@@ -45,7 +51,7 @@ class NearbyGarage {
       id: (map['id'] as num?)?.toInt() ?? 0,
       name: (map['garage_name'] ?? map['name'] ?? 'TorqX Verified Garage').toString(),
       address: localityParts.isNotEmpty ? localityParts.join(', ') : 'Address available on call',
-      phone: (map['phone'] ?? '').toString(),
+      phone: (map['phone'] ?? map['mobile'] ?? '').toString(),
       latitude: lat,
       longitude: lng,
       distanceKm: dist,
@@ -58,11 +64,13 @@ class NearbyGarage {
 class GarageSearchResult {
   final List<NearbyGarage> garages;
   final bool usedGps;
+  final bool hasError;
   final String? locationNote;
 
   const GarageSearchResult({
     required this.garages,
     required this.usedGps,
+    this.hasError = false,
     this.locationNote,
   });
 }
@@ -73,24 +81,36 @@ class GarageFinderService {
 
   Future<Position?> _tryGetPosition() async {
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled()
+          .timeout(const Duration(seconds: 6));
       if (!serviceEnabled) return null;
 
-      var permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission()
+          .timeout(const Duration(seconds: 6));
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
+        permission = await Geolocator.requestPermission()
+            .timeout(const Duration(seconds: 6));
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         return null;
       }
 
-      return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 8),
-        ),
-      );
+      try {
+        return await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 6),
+          ),
+        ).timeout(const Duration(seconds: 6));
+      } catch (_) {
+        try {
+          return await Geolocator.getLastKnownPosition()
+              .timeout(const Duration(seconds: 3));
+        } catch (_) {
+          return null;
+        }
+      }
     } catch (_) {
       return null;
     }
@@ -104,14 +124,16 @@ class GarageFinderService {
         '${ApiConfig.baseUrl}/garages/nearby?lat=${position.latitude}&lng=${position.longitude}&radius=$radiusKm',
       );
       try {
-        final resp = await http.get(nearbyUri).timeout(const Duration(seconds: 10));
+        final resp =
+            await http.get(nearbyUri).timeout(const Duration(seconds: 20));
         if (resp.statusCode == 200) {
           final parsed = _parseGaragesPayload(resp.body, position);
           if (parsed.isNotEmpty) {
             return GarageSearchResult(
               garages: parsed,
               usedGps: true,
-              locationNote: 'Showing garages within ${radiusKm.toInt()} km of your GPS location',
+              locationNote:
+                  'Showing garages within ${radiusKm.toInt()} km of your GPS location',
             );
           }
         }
@@ -121,7 +143,8 @@ class GarageFinderService {
     // Fallback to general garages directory endpoint
     try {
       final fallbackUri = Uri.parse('${ApiConfig.baseUrl}/garages');
-      final resp = await http.get(fallbackUri).timeout(const Duration(seconds: 10));
+      final resp =
+          await http.get(fallbackUri).timeout(const Duration(seconds: 20));
       if (resp.statusCode == 200) {
         final parsed = _parseGaragesPayload(resp.body, position);
         return GarageSearchResult(
@@ -137,7 +160,9 @@ class GarageFinderService {
     return GarageSearchResult(
       garages: const [],
       usedGps: position != null,
-      locationNote: 'Could not reach server. Check your internet connection and retry.',
+      hasError: true,
+      locationNote:
+          'Could not reach server. Check your internet connection and retry.',
     );
   }
 
@@ -147,7 +172,11 @@ class GarageFinderService {
     if (decoded is List) {
       rawList = decoded;
     } else if (decoded is Map<String, dynamic>) {
-      rawList = (decoded['garages'] ?? decoded['data'] ?? const []) as List<dynamic>;
+      final candidate =
+          decoded['garages'] ?? decoded['data'] ?? decoded['results'];
+      if (candidate is List) {
+        rawList = candidate;
+      }
     }
 
     final list = rawList

@@ -52,12 +52,15 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   final GlobalKey<HomeScreenState> _homeKey = GlobalKey<HomeScreenState>();
+  final GlobalKey<SosGaragesScreenState> _sosKey =
+      GlobalKey<SosGaragesScreenState>();
   int _currentIndex = 0;
   String _activeCategory = 'car';
   DateTime? _lastBackPressTime;
 
   void _openSosTab() {
     setState(() => _currentIndex = 2);
+    _sosKey.currentState?.refreshIfEmpty();
   }
 
   @override
@@ -73,7 +76,7 @@ class _MainShellState extends State<MainShell> {
         },
       ),
       CompareScreen(category: _activeCategory),
-      const SosGaragesScreen(),
+      SosGaragesScreen(key: _sosKey),
     ];
 
     return PopScope(
@@ -119,7 +122,12 @@ class _MainShellState extends State<MainShell> {
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _currentIndex,
-          onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
+          onDestinationSelected: (idx) {
+            setState(() => _currentIndex = idx);
+            if (idx == 2) {
+              _sosKey.currentState?.refreshIfEmpty();
+            }
+          },
           backgroundColor: Colors.white,
           indicatorColor: const Color(0xFF0038A8).withValues(alpha: 0.12),
           destinations: const [
