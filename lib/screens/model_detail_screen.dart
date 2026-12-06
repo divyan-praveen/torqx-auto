@@ -39,14 +39,12 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _variantsSectionKey = GlobalKey();
-  final GlobalKey _selectedVariantRowKey = GlobalKey();
   final PageController _heroPageController = PageController();
   int _heroPageIndex = 0;
   int _selectedVariantIndex = 0;
   String? _selectedVariantFuelFilter;
   String _variantsSectionFuelFilter = 'All';
-  String _variantsSectionSearch = '';
-  int _variantsSearchResetKey = 0;
+  bool _showAllVariants = false;
   String _selectedStateCode = 'KA';
   bool _isOnRoadExpanded = false;
   bool _showColourStrip = false;
@@ -57,7 +55,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     super.initState();
     _selectedVariantFuelFilter = null;
     _variantsSectionFuelFilter = 'All';
-    _variantsSectionSearch = '';
+    _showAllVariants = false;
     _initStateAndRules();
     _load();
   }
@@ -74,8 +72,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     if (oldWidget.slug != widget.slug) {
       _selectedVariantFuelFilter = null;
       _variantsSectionFuelFilter = 'All';
-      _variantsSectionSearch = '';
-      _variantsSearchResetKey++;
+      _showAllVariants = false;
       _selectedVariantIndex = 0;
       _isOnRoadExpanded = false;
       _relatedVehicles = const [];
@@ -2350,21 +2347,28 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       ...presentSet.where((c) => !orderedCategories.contains(c)),
     ];
 
-    final q = _variantsSectionSearch.trim().toLowerCase();
     final filteredEntries = variants.asMap().entries.where((e) {
       final v = e.value;
-      final fuelOk = _variantsSectionFuelFilter == 'All' ||
+      return _variantsSectionFuelFilter == 'All' ||
           _normalizeFuelCategory(v.fuelType) == _variantsSectionFuelFilter;
-      if (!fuelOk) return false;
-      if (q.isEmpty) return true;
-      final hay =
-          '${v.variantName} ${normalizeDisplayFuel(v.fuelType)} ${v.transmission}'
-              .toLowerCase();
-      return hay.contains(q);
     }).toList();
 
-    final isFiltered = _variantsSectionFuelFilter != 'All' || q.isNotEmpty;
-    final showFilters = variants.length > 6;
+    // Pin the currently selected variant to index 0 if present in the filtered list
+    if (selectedVariant != null && filteredEntries.length > 1) {
+      final selPos = filteredEntries.indexWhere(
+        (e) => e.value.id == selectedVariant.id || e.key == _selectedVariantIndex,
+      );
+      if (selPos > 0) {
+        final selectedEntry = filteredEntries.removeAt(selPos);
+        filteredEntries.insert(0, selectedEntry);
+      }
+    }
+
+    final hasMoreThanFive = filteredEntries.length > 5;
+    final visibleEntries =
+        (!_showAllVariants && hasMoreThanFive)
+            ? filteredEntries.take(5).toList()
+            : filteredEntries;
 
     return Container(
       key: _variantsSectionKey,
@@ -2376,143 +2380,58 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  isFiltered
-                      ? 'Variants (${filteredEntries.length} of ${variants.length})'
-                      : 'Variants (${variants.length})',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
-                  ),
-                ),
-              ),
-              if (showFilters && selectedVariant != null)
-                GestureDetector(
-                  onTap: () {
-                    if (isFiltered) {
-                      setState(() {
-                        _variantsSectionFuelFilter = 'All';
-                        _variantsSectionSearch = '';
-                        _variantsSearchResetKey++;
-                      });
-                    }
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      final ctx = _selectedVariantRowKey.currentContext;
-                      if (ctx != null) {
-                        Scrollable.ensureVisible(
-                          ctx,
-                          duration: const Duration(milliseconds: 350),
-                          curve: Curves.easeOut,
-                          alignment: 0.3,
-                        );
-                      }
-                    });
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Text(
-                      'Jump to Selected',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0038A8),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (showFilters) ...[
-            const SizedBox(height: 12),
-            TextFormField(
-              key: ValueKey('variants_search_${model.slug}_$_variantsSearchResetKey'),
-              initialValue: _variantsSectionSearch,
-              onChanged: (val) => setState(() => _variantsSectionSearch = val),
-              decoration: InputDecoration(
-                hintText: 'Search variant (e.g. Creative, AMT, Diesel)...',
-                hintStyle: const TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF9CA3AF),
-                ),
-                prefixIcon: const Icon(
-                  Icons.search,
-                  size: 19,
-                  color: Color(0xFF6B7280),
-                ),
-                suffixIcon: _variantsSectionSearch.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () => setState(() {
-                          _variantsSectionSearch = '';
-                          _variantsSearchResetKey++;
-                        }),
-                      )
-                    : null,
-                filled: true,
-                fillColor: const Color(0xFFF3F4F6),
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+          const Text(
+            'Variants',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
             ),
-            if (fuelCategories.length >= 2) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 32,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: fuelCategories.length + 1,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, idx) {
-                    final label =
-                        idx == 0 ? 'All' : fuelCategories[idx - 1];
-                    final active = _variantsSectionFuelFilter == label;
-                    return GestureDetector(
-                      onTap: () =>
-                          setState(() => _variantsSectionFuelFilter = label),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active
-                              ? const Color(0xFF18181B)
-                              : const Color(0xFFF3F4F6),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Center(
-                          child: Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: active
-                                  ? Colors.white
-                                  : const Color(0xFF374151),
-                            ),
+          ),
+          if (fuelCategories.length >= 2) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 32,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: fuelCategories.length + 1,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, idx) {
+                  final label = idx == 0 ? 'All' : fuelCategories[idx - 1];
+                  final active = _variantsSectionFuelFilter == label;
+                  return GestureDetector(
+                    onTap: () => setState(() {
+                      _variantsSectionFuelFilter = label;
+                      _showAllVariants = false;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? const Color(0xFF18181B)
+                            : const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Center(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: active
+                                ? Colors.white
+                                : const Color(0xFF374151),
                           ),
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
-            ],
+            ),
           ],
           const SizedBox(height: 12),
           if (_loading)
@@ -2535,15 +2454,15 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 ),
               ),
             )
-          else
+          else ...[
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: filteredEntries.length,
+              itemCount: visibleEntries.length,
               separatorBuilder: (_, _) =>
                   const Divider(height: 12, color: Color(0xFFF1F5F9)),
               itemBuilder: (context, idx) {
-                final entry = filteredEntries[idx];
+                final entry = visibleEntries[idx];
                 final origIdx = entry.key;
                 final v = entry.value;
                 final isSelected = selectedVariant != null &&
@@ -2696,7 +2615,6 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
                 if (isSelected) {
                   return Container(
-                    key: _selectedVariantRowKey,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: const Color(0xFFEFF6FF),
@@ -2712,6 +2630,37 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 return rowContent;
               },
             ),
+            if (hasMoreThanFive) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      setState(() => _showAllVariants = !_showAllVariants),
+                  icon: Icon(
+                    _showAllVariants
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                  ),
+                  label: Text(_showAllVariants ? 'Show Less' : 'View More'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF111827),
+                    backgroundColor: const Color(0xFFF9FAFB),
+                    side: const BorderSide(color: Color(0xFFE5E7EB)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
