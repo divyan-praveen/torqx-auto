@@ -258,6 +258,28 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       appBar: AppBar(
         title: const Text('EV Charging Stations'),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton.icon(
+              onPressed: _showAddChargerSheet,
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF0038A8),
+                backgroundColor: const Color(0xFFEFF6FF),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text(
+                'Add Charger',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
           IconButton(
             onPressed: _loading ? null : _loadStations,
             icon: const Icon(Icons.my_location),
@@ -345,12 +367,278 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     );
   }
 
+  Future<void> _showAddChargerSheet() async {
+    final nameCtrl = TextEditingController();
+    final linkCtrl = TextEditingController();
+    String selectedType = 'Fast DC';
+    double? gpsLat;
+    double? gpsLng;
+    bool usingGps = false;
+    bool fetchingGps = false;
+    bool submitting = false;
+    String? errorMsg;
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setModalState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                14,
+                20,
+                MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD1D5DB),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Add Missing EV Charger',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Paste a Google Maps link or use your current GPS.',
+                      style: TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: nameCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Station Name',
+                        hintText: 'e.g. BESCOM Sub-Station / Tata Power',
+                        filled: true,
+                        fillColor: const Color(0xFFF9FAFB),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: linkCtrl,
+                      enabled: !usingGps,
+                      decoration: InputDecoration(
+                        labelText: 'Google Maps Link',
+                        hintText: 'https://maps.app.goo.gl/...',
+                        filled: true,
+                        fillColor: const Color(0xFFF9FAFB),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: fetchingGps
+                              ? null
+                              : () async {
+                                  setModalState(() {
+                                    fetchingGps = true;
+                                    errorMsg = null;
+                                  });
+                                  final pos = await EvChargingService.instance
+                                      .getCurrentGpsPosition();
+                                  if (!sheetCtx.mounted) return;
+                                  if (pos != null) {
+                                    setModalState(() {
+                                      gpsLat = pos.latitude;
+                                      gpsLng = pos.longitude;
+                                      usingGps = true;
+                                      fetchingGps = false;
+                                    });
+                                  } else {
+                                    setModalState(() {
+                                      fetchingGps = false;
+                                      errorMsg =
+                                          'Could not get GPS lock. Please paste a Google Maps link.';
+                                    });
+                                  }
+                                },
+                          icon: Icon(
+                            usingGps
+                                ? Icons.check_circle_rounded
+                                : Icons.my_location_rounded,
+                            size: 16,
+                            color: usingGps
+                                ? const Color(0xFF059669)
+                                : const Color(0xFF0038A8),
+                          ),
+                          label: Text(
+                            fetchingGps
+                                ? 'Getting GPS...'
+                                : (usingGps
+                                    ? 'Using Current GPS'
+                                    : 'Use Current GPS'),
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ),
+                        if (usingGps) ...[
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () => setModalState(() {
+                              usingGps = false;
+                              gpsLat = null;
+                              gpsLng = null;
+                            }),
+                            child: const Text('Clear GPS'),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Charger Type',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: ['Fast DC', 'AC Type 2', '2-Wheeler'].map((t) {
+                        final active = selectedType == t;
+                        return ChoiceChip(
+                          label: Text(t),
+                          selected: active,
+                          onSelected: (_) =>
+                              setModalState(() => selectedType = t),
+                          selectedColor: const Color(0xFF0038A8),
+                          backgroundColor: const Color(0xFFF3F4F6),
+                          side: BorderSide.none,
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: active
+                                ? Colors.white
+                                : const Color(0xFF374151),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    if (errorMsg != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        errorMsg!,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFFE11D48),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: submitting
+                            ? null
+                            : () async {
+                                final name = nameCtrl.text.trim();
+                                final link = linkCtrl.text.trim();
+                                if (name.isEmpty) {
+                                  setModalState(
+                                    () => errorMsg = 'Enter a station name.',
+                                  );
+                                  return;
+                                }
+                                if (!usingGps && link.isEmpty) {
+                                  setModalState(
+                                    () => errorMsg =
+                                        'Paste a Google Maps link or tap Use Current GPS.',
+                                  );
+                                  return;
+                                }
+                                setModalState(() {
+                                  submitting = true;
+                                  errorMsg = null;
+                                });
+                                final res = await EvChargingService.instance
+                                    .submitStation(
+                                  name: name,
+                                  mapsUrl: usingGps ? null : link,
+                                  latitude: gpsLat,
+                                  longitude: gpsLng,
+                                  chargerType: selectedType,
+                                );
+                                if (!sheetCtx.mounted) return;
+                                if (res.success) {
+                                  Navigator.of(sheetCtx).pop(true);
+                                } else {
+                                  setModalState(() {
+                                    submitting = false;
+                                    errorMsg = res.error;
+                                  });
+                                }
+                              },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF0038A8),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          submitting ? 'Saving...' : 'Save Charger',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('EV charger added to TorqX map!'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      _loadStations();
+    }
+  }
+
   Widget _buildStationCard(EvChargingStation station) {
-    final connectorLabel = station.powerKw != null
-        ? '${station.connectorTypes.isNotEmpty ? station.connectorTypes.first : 'EV'} • ${station.powerKw! % 1 == 0 ? station.powerKw!.toInt() : station.powerKw!.toStringAsFixed(1)} kW'
-        : (station.connectorTypes.isNotEmpty
-            ? station.connectorTypes.join(' • ')
-            : 'Type 2 AC');
+    final connectorLabel = station.connectorTypes.isNotEmpty
+        ? '${station.connectorTypes.join(' • ')}${station.powerKw != null ? ' (${station.powerKw! % 1 == 0 ? station.powerKw!.toInt() : station.powerKw!.toStringAsFixed(1)} kW)' : ''}'
+        : 'Type 2 AC';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -370,13 +658,50 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      station.name,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF111827),
-                      ),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          station.name,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                        if (station.isGovt)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFCCFBF1),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.verified_rounded,
+                                  size: 12,
+                                  color: Color(0xFF0D9488),
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'BESCOM Govt',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0D9488),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                     if (station.operatorName.isNotEmpty) ...[
                       const SizedBox(height: 3),

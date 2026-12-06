@@ -17,8 +17,12 @@ class EvChargingStation {
   final double? distanceKm;
   final List<String> connectorTypes;
   final double? powerKw;
+  final String? powerKwDisplay;
   final List<String> vehicleTypes;
   final bool is24x7;
+  final bool isGovt;
+  final String chargerCodes;
+  final String source;
 
   const EvChargingStation({
     required this.id,
@@ -30,14 +34,19 @@ class EvChargingStation {
     this.distanceKm,
     required this.connectorTypes,
     this.powerKw,
+    this.powerKwDisplay,
     required this.vehicleTypes,
     this.is24x7 = false,
+    this.isGovt = false,
+    this.chargerCodes = '',
+    this.source = 'overpass',
   });
 
   static double? _parseDouble(dynamic val) {
     if (val == null) return null;
     if (val is num) return val.toDouble();
-    return double.tryParse(val.toString().trim());
+    final match = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(val.toString().trim());
+    return match != null ? double.tryParse(match.group(0)!) : null;
   }
 
   static List<String> _parseStringList(dynamic val) {
@@ -63,8 +72,12 @@ class EvChargingStation {
       distanceKm: _parseDouble(map['distance_km']),
       connectorTypes: _parseStringList(map['connector_types']),
       powerKw: _parseDouble(map['power_kw']),
+      powerKwDisplay: map['power_kw_display']?.toString(),
       vehicleTypes: _parseStringList(map['vehicle_types']),
       is24x7: map['is_24x7'] == true || map['is_24x7'] == 1,
+      isGovt: map['is_govt'] == true || map['is_govt'] == 1,
+      chargerCodes: (map['charger_codes'] ?? '').toString().trim(),
+      source: (map['source'] ?? 'overpass').toString(),
     );
   }
 
@@ -202,8 +215,12 @@ class EvChargingService {
         distanceKm: ((meters / 1000.0) * 10).round() / 10,
         connectorTypes: s.connectorTypes,
         powerKw: s.powerKw,
+        powerKwDisplay: s.powerKwDisplay,
         vehicleTypes: s.vehicleTypes,
         is24x7: s.is24x7,
+        isGovt: s.isGovt,
+        chargerCodes: s.chargerCodes,
+        source: s.source,
       );
     }).toList();
 
@@ -470,6 +487,78 @@ class EvChargingService {
       locationStatus: GarageLocationStatus.ready,
       locationNote: res.error ?? 'Could not load nearby EV charging stations.',
     );
+  }
+
+  Future<Position?> getCurrentGpsPosition() async {
+    final loc = await _resolveLocation();
+    return loc.fresh ?? loc.lastKnown;
+  }
+
+  Future<({bool success, EvChargingStation? station, String? error})>
+      submitStation({
+    required String name,
+    String? mapsUrl,
+    double? latitude,
+    double? longitude,
+    required String chargerType,
+  }) async {
+    String connectorTypes = 'Type 2 AC';
+    String powerKw = '10 kW';
+    String vehicleTypes = '2-Wheeler, 4-Wheeler';
+    if (chargerType == 'Fast DC') {
+      connectorTypes = 'CCS2, CHAdeMO, Fast DC';
+      powerKw = '50 kW';
+      vehicleTypes = '4-Wheeler';
+    } else if (chargerType == '2-Wheeler') {
+      connectorTypes = '3.3 kW AC / Smart Plug';
+      powerKw = '3.3 kW';
+      vehicleTypes = '2-Wheeler, 3-Wheeler';
+    }
+
+    try {
+      final resp = await http
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/ev-stations'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'name': name.trim(),
+              if (mapsUrl != null && mapsUrl.trim().isNotEmpty)
+                'maps_url': mapsUrl.trim(),
+              if (latitude != null && longitude != null) ...{
+                'latitude': latitude,
+                'longitude': longitude,
+              },
+              'operator': 'Community',
+              'connector_types': connectorTypes,
+              'power_kw': powerKw,
+              'vehicle_types': vehicleTypes,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      final decoded = jsonDecode(resp.body);
+      if (resp.statusCode == 201 &&
+          decoded is Map<String, dynamic> &&
+          decoded['success'] == true) {
+        final rawStation = decoded['station'];
+        final station = rawStation is Map
+            ? EvChargingStation.fromMap(Map<String, dynamic>.from(rawStation))
+            : null;
+        return (success: true, station: station, error: null);
+      }
+      final msg = decoded is Map ? decoded['message']?.toString() : null;
+      return (
+        success: false,
+        station: null,
+        error: msg ?? 'Failed to save charger (HTTP ${resp.statusCode})',
+      );
+    } catch (e) {
+      return (
+        success: false,
+        station: null,
+        error: 'Could not save charger: $e',
+      );
+    }
   }
 
   Future<bool> openDirections(EvChargingStation station) async {
