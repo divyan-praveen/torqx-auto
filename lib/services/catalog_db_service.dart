@@ -415,7 +415,7 @@ class CatalogDbService {
 
     final allCatRows = await db.query(
       'models',
-      where: 'vehicle_category = ? AND is_discontinued = 0',
+      where: 'vehicle_category = ? AND is_discontinued = 0 AND starting_price_lakh > 0',
       whereArgs: [normalizedCat],
       orderBy: 'popularity_rank ASC, id ASC',
     );
@@ -500,7 +500,7 @@ class CatalogDbService {
     int limit = 40,
   }) async {
     final db = await database;
-    final whereParts = <String>[];
+    final whereParts = <String>['starting_price_lakh > 0'];
     final whereArgs = <Object?>[];
 
     final normalizedQ = normalizeSearchQuery(query);
@@ -572,9 +572,13 @@ class CatalogDbService {
       orderBy: 'ex_showroom_price_lakh ASC, id ASC',
     );
 
+    final allVariants = variantRows.map(CatalogVariant.fromMap).toList();
+    final pricedVariants =
+        allVariants.where((v) => v.exShowroomPriceLakh > 0).toList();
+
     return CatalogModelDetail(
       model: model,
-      variants: variantRows.map(CatalogVariant.fromMap).toList(),
+      variants: pricedVariants.isNotEmpty ? pricedVariants : allVariants,
     );
   }
 
@@ -647,7 +651,10 @@ class CatalogDbService {
       whereArgs: [modelId],
       orderBy: 'ex_showroom_price_lakh ASC, id ASC',
     );
-    return rows.map(CatalogVariant.fromMap).toList();
+    final allVariants = rows.map(CatalogVariant.fromMap).toList();
+    final pricedVariants =
+        allVariants.where((v) => v.exShowroomPriceLakh > 0).toList();
+    return pricedVariants.isNotEmpty ? pricedVariants : allVariants;
   }
 
   Future<String?> getBrandLogoUrl(String brand, String category) async {
@@ -671,15 +678,16 @@ class CatalogDbService {
     final rows = await db.rawQuery(
       '''
       SELECT b.brand, b.slug, b.vehicle_category, b.logo_url, b.model_count,
-             COALESCE(SUM(CASE WHEN m.is_discontinued = 0 THEN 1 ELSE 0 END), 0) AS active_count
+             COALESCE(SUM(CASE WHEN m.is_discontinued = 0 AND m.starting_price_lakh > 0 THEN 1 ELSE 0 END), 0) AS active_count
       FROM brands b
       LEFT JOIN models m
         ON LOWER(m.brand) = LOWER(b.brand)
         AND m.vehicle_category = b.vehicle_category
       ${hasFilter ? 'WHERE b.vehicle_category = ?' : ''}
       GROUP BY b.brand, b.slug, b.vehicle_category, b.logo_url, b.model_count
+      HAVING COALESCE(SUM(CASE WHEN m.starting_price_lakh > 0 THEN 1 ELSE 0 END), 0) > 0
       ORDER BY
-        CASE WHEN COALESCE(SUM(CASE WHEN m.is_discontinued = 0 THEN 1 ELSE 0 END), 0) > 0 THEN 0 ELSE 1 END ASC,
+        CASE WHEN COALESCE(SUM(CASE WHEN m.is_discontinued = 0 AND m.starting_price_lakh > 0 THEN 1 ELSE 0 END), 0) > 0 THEN 0 ELSE 1 END ASC,
         active_count DESC,
         b.model_count DESC,
         b.brand ASC
@@ -694,7 +702,10 @@ class CatalogDbService {
     String? category,
   }) async {
     final db = await database;
-    final whereParts = <String>['LOWER(brand) = ?'];
+    final whereParts = <String>[
+      'LOWER(brand) = ?',
+      'starting_price_lakh > 0',
+    ];
     final whereArgs = <Object?>[brand.trim().toLowerCase()];
     if (category == 'car' || category == 'bike') {
       whereParts.add('vehicle_category = ?');
@@ -752,14 +763,22 @@ class CatalogDbService {
     final placeholders = List.filled(slugs.length, '?').join(',');
     final rows = await db.query(
       'models',
-      where: 'slug IN ($placeholders)',
+      where: 'slug IN ($placeholders) AND starting_price_lakh > 0',
       whereArgs: slugs,
     );
     final bySlug = {
       for (final r in rows)
         (r['slug'] ?? '').toString(): CatalogModel.fromMap(r),
     };
-    return slugs.map((s) => bySlug[s]).whereType<CatalogModel>().toList();
+    final validModels =
+        slugs.map((s) => bySlug[s]).whereType<CatalogModel>().toList();
+    if (validModels.length != slugs.length) {
+      await prefs.setStringList(
+        key,
+        validModels.map((m) => m.slug).toList(),
+      );
+    }
+    return validModels;
   }
 
   Future<void> clearRecentVehicles({required String category}) async {
@@ -857,7 +876,11 @@ class CatalogDbService {
     VehicleFilterCriteria criteria,
   ) {
     final normalizedCat = criteria.category == 'bike' ? 'bike' : 'car';
-    final parts = <String>['is_discontinued = 0', 'vehicle_category = ?'];
+    final parts = <String>[
+      'is_discontinued = 0',
+      'starting_price_lakh > 0',
+      'vehicle_category = ?',
+    ];
     final args = <Object?>[normalizedCat];
 
     if (criteria.brands.isNotEmpty) {
@@ -1047,7 +1070,7 @@ class CatalogDbService {
     final db = await database;
     final normalizedCat = category == 'bike' ? 'bike' : 'car';
     final rows = await db.rawQuery(
-      'SELECT DISTINCT brand FROM models WHERE is_discontinued = 0 AND vehicle_category = ? ORDER BY brand ASC',
+      'SELECT DISTINCT brand FROM models WHERE is_discontinued = 0 AND starting_price_lakh > 0 AND vehicle_category = ? ORDER BY brand ASC',
       [normalizedCat],
     );
     return rows
@@ -1209,7 +1232,7 @@ class CatalogDbService {
   Future<bool> hasBikeFuel(String fuel) async {
     final db = await database;
     final rows = await db.rawQuery(
-      "SELECT 1 FROM models WHERE is_discontinued = 0 AND vehicle_category = 'bike' AND LOWER(fuel_types) LIKE ? LIMIT 1",
+      "SELECT 1 FROM models WHERE is_discontinued = 0 AND starting_price_lakh > 0 AND vehicle_category = 'bike' AND LOWER(fuel_types) LIKE ? LIMIT 1",
       ['%${fuel.trim().toLowerCase()}%'],
     );
     return rows.isNotEmpty;
@@ -1240,6 +1263,7 @@ class CatalogDbService {
               WHERE vehicle_category = ?
                 AND slug != ?
                 AND is_discontinued = 0
+                AND starting_price_lakh > 0
                 AND LOWER(TRIM(body_type)) = ?
                 AND starting_price_lakh BETWEEN ? AND ?
               ORDER BY ABS(starting_price_lakh - ?) ASC, popularity_rank ASC, id ASC
@@ -1261,6 +1285,7 @@ class CatalogDbService {
               WHERE vehicle_category = ?
                 AND slug != ?
                 AND is_discontinued = 0
+                AND starting_price_lakh > 0
                 AND LOWER(TRIM(body_type)) = ?
               ORDER BY popularity_rank ASC, id ASC
               LIMIT ?
