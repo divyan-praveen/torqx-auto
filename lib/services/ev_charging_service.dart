@@ -225,8 +225,181 @@ class EvChargingService {
     return _recalculateDistances(list, pos);
   }
 
+  List<EvChargingStation> _parseOverpassPayload(String body, Position pos) {
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) return const [];
+    final elements = decoded['elements'];
+    if (elements is! List) return const [];
+
+    final list = <EvChargingStation>[];
+    for (final rawEl in elements) {
+      if (rawEl is! Map) continue;
+      final el = Map<String, dynamic>.from(rawEl);
+      final lat = EvChargingStation._parseDouble(el['lat']);
+      final lng = EvChargingStation._parseDouble(el['lon']);
+      if (lat == null || lng == null || !lat.isFinite || !lng.isFinite) {
+        continue;
+      }
+
+      final rawTags = el['tags'];
+      final tags = rawTags is Map
+          ? Map<String, dynamic>.from(rawTags)
+          : const <String, dynamic>{};
+
+      final operatorName =
+          (tags['operator'] ?? tags['brand'] ?? tags['network'] ?? '')
+              .toString()
+              .trim();
+      final rawName = (tags['name'] ?? '').toString().trim();
+      final name = rawName.isNotEmpty
+          ? rawName
+          : '${operatorName.isNotEmpty ? operatorName : 'Public'} EV Charging Station';
+
+      final addrParts = [
+        tags['addr:housenumber'],
+        tags['addr:street'],
+        tags['addr:suburb'] ?? tags['addr:neighbourhood'],
+        tags['addr:city'] ?? tags['addr:town'] ?? tags['addr:district'],
+        tags['addr:state'],
+      ]
+          .map((s) => (s ?? '').toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+      final address = addrParts.isNotEmpty
+          ? addrParts.join(', ')
+          : ((tags['addr:full'] ?? '').toString().trim().isNotEmpty
+              ? tags['addr:full'].toString().trim()
+              : 'OpenStreetMap Charging Location');
+
+      final connectors = <String>{};
+      double? maxKw;
+      for (final entry in tags.entries) {
+        final lk = entry.key.toLowerCase();
+        final lv = entry.value.toString().toLowerCase();
+        if (lk.startsWith('socket:')) {
+          final parts = lk.split(':');
+          final socketKey = parts.length > 1 ? parts[1] : '';
+          if (parts.length == 2 && lv != 'no') {
+            if (socketKey.contains('ccs') || socketKey == 'type2_combo') {
+              connectors.add('CCS2');
+            } else if (socketKey == 'type2') {
+              connectors.add('Type 2 AC');
+            } else if (socketKey == 'chademo') {
+              connectors.add('CHAdeMO');
+            } else if (socketKey.contains('bharat_dc')) {
+              connectors.add('Bharat DC-001');
+            } else if (socketKey.contains('bharat_ac') ||
+                socketKey == 'schuko' ||
+                socketKey.contains('type1')) {
+              connectors.add('AC Socket');
+            }
+          }
+          if (parts.length > 2 && parts[2] == 'output') {
+            final m = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(lv);
+            if (m != null) {
+              final kw = double.tryParse(m.group(1)!);
+              if (kw != null && (maxKw == null || kw > maxKw)) maxKw = kw;
+            }
+          }
+        }
+      }
+      if (connectors.isEmpty) {
+        connectors.add(maxKw != null && maxKw >= 20 ? 'CCS2' : 'Type 2 AC');
+      }
+
+      final vehicleTypes = <String>[];
+      if (tags['motorcycle'] == 'yes' ||
+          tags['scooter'] == 'yes' ||
+          tags['moped'] == 'yes' ||
+          tags['bicycle'] == 'yes') {
+        vehicleTypes.add('2-Wheeler');
+      }
+      if (tags['motorcar'] == 'yes' || tags['car'] == 'yes') {
+        vehicleTypes.add('4-Wheeler');
+      }
+      if (vehicleTypes.isEmpty) {
+        vehicleTypes.addAll(const ['4-Wheeler', '2-Wheeler']);
+      }
+
+      list.add(
+        EvChargingStation(
+          id: '${el['type'] ?? 'node'}-${el['id'] ?? ''}',
+          name: name,
+          operatorName: operatorName,
+          address: address,
+          latitude: lat,
+          longitude: lng,
+          connectorTypes: connectors.toList(),
+          powerKw: maxKw,
+          vehicleTypes: vehicleTypes,
+          is24x7: (tags['opening_hours'] ?? '').toString().trim() == '24/7',
+        ),
+      );
+    }
+
+    return _recalculateDistances(list, pos);
+  }
+
+  Future<({List<EvChargingStation>? stations, String? error})>
+      _fetchFromBackendOrOverpass(Position pos, double radiusKm) async {
+    String? lastError;
+
+    // 1. Primary: TorqX Backend (with 20s timeout for Render cold starts)
+    try {
+      final uri = Uri.parse(
+        '${ApiConfig.baseUrl}/ev-stations/nearby?lat=${pos.latitude}&lng=${pos.longitude}&radius=$radiusKm',
+      );
+      final resp = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (resp.statusCode == 200) {
+        final decoded = jsonDecode(resp.body);
+        final source = decoded is Map ? decoded['source'] : null;
+        final parsed = _parsePayload(resp.body, pos);
+        if (parsed.isNotEmpty || source != 'fallback') {
+          return (stations: parsed, error: null);
+        }
+        lastError = 'Backend Overpass mirrors busy';
+      } else {
+        lastError = 'Backend returned HTTP ${resp.statusCode}';
+      }
+    } catch (e) {
+      lastError = 'Backend error: $e';
+    }
+
+    // 2. Direct Client Fallback: Overpass mirrors
+    final radiusMeters = (radiusKm * 1000).round();
+    final query =
+        '[out:json][timeout:8];node["amenity"="charging_station"](around:$radiusMeters,${pos.latitude},${pos.longitude});out body;';
+    const mirrors = [
+      'https://overpass.kumi.systems/api/interpreter',
+      'https://overpass-api.de/api/interpreter',
+    ];
+
+    for (final mirror in mirrors) {
+      try {
+        final resp = await http
+            .post(
+              Uri.parse(mirror),
+              headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+              },
+              body: 'data=${Uri.encodeQueryComponent(query)}',
+            )
+            .timeout(const Duration(seconds: 10));
+        if (resp.statusCode == 200) {
+          final parsed = _parseOverpassPayload(resp.body, pos);
+          return (stations: parsed, error: null);
+        }
+        lastError = 'Overpass ($mirror) returned HTTP ${resp.statusCode}';
+      } catch (e) {
+        lastError = 'Overpass fallback error: $e';
+      }
+    }
+
+    return (stations: null, error: lastError);
+  }
+
   Future<EvChargingResult> findNearbyStations({
-    double radiusKm = 15,
+    double radiusKm = 12,
     void Function(EvChargingResult preliminary)? onPreliminaryResult,
   }) async {
     EvChargingResult? prelimResult;
@@ -236,24 +409,17 @@ class EvChargingService {
       onInstantLastKnown: (pos) {
         if (onPreliminaryResult == null) return;
         prelimFetch = () async {
-          try {
-            final uri = Uri.parse(
-              '${ApiConfig.baseUrl}/ev-stations/nearby?lat=${pos.latitude}&lng=${pos.longitude}&radius=$radiusKm',
+          final res = await _fetchFromBackendOrOverpass(pos, radiusKm);
+          if (res.stations != null) {
+            prelimResult = EvChargingResult(
+              stations: res.stations!,
+              usedGps: true,
+              locationStatus: GarageLocationStatus.ready,
+              locationNote:
+                  'Showing EV chargers within ${radiusKm.toInt()} km of your location',
             );
-            final resp =
-                await http.get(uri).timeout(const Duration(seconds: 20));
-            if (resp.statusCode == 200) {
-              final parsed = _parsePayload(resp.body, pos);
-              prelimResult = EvChargingResult(
-                stations: parsed,
-                usedGps: true,
-                locationStatus: GarageLocationStatus.ready,
-                locationNote:
-                    'Showing EV chargers within ${radiusKm.toInt()} km of your location',
-              );
-              onPreliminaryResult(prelimResult!);
-            }
-          } catch (_) {}
+            onPreliminaryResult(prelimResult!);
+          }
         }();
       },
     );
@@ -281,30 +447,23 @@ class EvChargingService {
       );
     }
 
-    try {
-      final uri = Uri.parse(
-        '${ApiConfig.baseUrl}/ev-stations/nearby?lat=${position.latitude}&lng=${position.longitude}&radius=$radiusKm',
+    final res = await _fetchFromBackendOrOverpass(position, radiusKm);
+    if (res.stations != null) {
+      return EvChargingResult(
+        stations: res.stations!,
+        usedGps: true,
+        locationStatus: GarageLocationStatus.ready,
+        locationNote:
+            'Showing EV chargers within ${radiusKm.toInt()} km of your location',
       );
-      final resp = await http.get(uri).timeout(const Duration(seconds: 20));
-      if (resp.statusCode == 200) {
-        final parsed = _parsePayload(resp.body, position);
-        return EvChargingResult(
-          stations: parsed,
-          usedGps: true,
-          locationStatus: GarageLocationStatus.ready,
-          locationNote:
-              'Showing EV chargers within ${radiusKm.toInt()} km of your location',
-        );
-      }
-    } catch (_) {}
+    }
 
-    return const EvChargingResult(
-      stations: [],
+    return EvChargingResult(
+      stations: const [],
       usedGps: true,
       hasError: true,
       locationStatus: GarageLocationStatus.ready,
-      locationNote:
-          'Could not reach EV charging server. Check your internet connection and retry.',
+      locationNote: res.error ?? 'Could not load nearby EV charging stations.',
     );
   }
 
