@@ -44,7 +44,15 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
 
   Future<void> _loadGarages() async {
     setState(() => _loading = true);
-    final res = await GarageFinderService.instance.findNearbyGarages();
+    final res = await GarageFinderService.instance.findNearbyGarages(
+      onPreliminaryResult: (prelim) {
+        if (!mounted) return;
+        setState(() {
+          _result = prelim;
+          _loading = false;
+        });
+      },
+    );
     if (!mounted) return;
     setState(() {
       _result = res;

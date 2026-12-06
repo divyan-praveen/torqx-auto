@@ -220,14 +220,50 @@ class GarageFinderService {
     double radiusKm = 15,
     void Function(GarageSearchResult preliminary)? onPreliminaryResult,
   }) async {
-    Position? instantPos;
-    final locFuture = _resolveLocation(
-      onInstantLastKnown: (pos) => instantPos = pos,
+    GarageSearchResult? prelimResult;
+    Future<void>? prelimFetch;
+
+    final loc = await _resolveLocation(
+      onInstantLastKnown: (pos) {
+        if (onPreliminaryResult == null) return;
+        prelimFetch = () async {
+          try {
+            final uri = Uri.parse(
+              '${ApiConfig.baseUrl}/garages/nearby?lat=${pos.latitude}&lng=${pos.longitude}&radius=$radiusKm',
+            );
+            final resp =
+                await http.get(uri).timeout(const Duration(seconds: 20));
+            if (resp.statusCode == 200) {
+              final parsed = _parseGaragesPayload(resp.body, pos);
+              if (parsed.isNotEmpty) {
+                prelimResult = GarageSearchResult(
+                  garages: parsed,
+                  usedGps: true,
+                  locationStatus: GarageLocationStatus.ready,
+                  locationNote:
+                      'Showing garages sorted by nearest GPS location',
+                );
+                onPreliminaryResult(prelimResult!);
+              }
+            }
+          } catch (_) {}
+        }();
+      },
     );
 
-    // Fetch directory right away if we need a fast fallback or wait for loc
-    final loc = await locFuture;
-    final position = loc.fresh ?? instantPos;
+    if (prelimFetch != null) {
+      await prelimFetch;
+    }
+
+    final position = loc.fresh ?? loc.lastKnown;
+    if (prelimResult != null && position != null) {
+      return GarageSearchResult(
+        garages: recalculateDistances(prelimResult!.garages, position),
+        usedGps: true,
+        locationStatus: GarageLocationStatus.ready,
+        locationNote: 'Showing garages sorted by nearest GPS location',
+      );
+    }
 
     if (position != null) {
       final nearbyUri = Uri.parse(
