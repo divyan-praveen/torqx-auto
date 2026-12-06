@@ -18,6 +18,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     'Fast DC',
     'AC Type 2',
     '2-Wheeler',
+    'Fuel Station',
   ];
 
   EvChargingResult? _result;
@@ -63,6 +64,18 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     });
   }
 
+  bool _isFuelStationOperator(EvChargingStation s) {
+    final combined = '${s.operatorName} ${s.name}'.toLowerCase();
+    return combined.contains('shell') ||
+        combined.contains('indianoil') ||
+        combined.contains('indian oil') ||
+        combined.contains('bpcl') ||
+        combined.contains('edrive') ||
+        combined.contains('jio-bp') ||
+        combined.contains('reliance bp') ||
+        combined.contains('hpcl');
+  }
+
   List<EvChargingStation> _filteredStations() {
     final all = _result?.stations ?? const <EvChargingStation>[];
     switch (_selectedFilter) {
@@ -72,6 +85,8 @@ class _EvChargingScreenState extends State<EvChargingScreen>
         return all.where((s) => s.isAcType2).toList();
       case '2-Wheeler':
         return all.where((s) => s.supportsTwoWheeler).toList();
+      case 'Fuel Station':
+        return all.where(_isFuelStationOperator).toList();
       default:
         return all;
     }
@@ -705,14 +720,48 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                       ],
                     ),
                     if (station.operatorName.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        station.operatorName,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF059669),
-                        ),
+                      const SizedBox(height: 5),
+                      Builder(
+                        builder: (context) {
+                          final isFuel = _isFuelStationOperator(station);
+                          final badgeBg = isFuel
+                              ? const Color(0xFFFEF3C7)
+                              : const Color(0xFFECFDF5);
+                          final badgeFg = isFuel
+                              ? const Color(0xFFB45309)
+                              : const Color(0xFF047857);
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isFuel
+                                      ? Icons.local_gas_station_rounded
+                                      : Icons.ev_station_rounded,
+                                  size: 13,
+                                  color: badgeFg,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  station.operatorName,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: badgeFg,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ],
