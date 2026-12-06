@@ -24,6 +24,37 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   EvChargingResult? _result;
   bool _loading = true;
   String _selectedFilter = 'All';
+  _IndiaEvCity? _selectedCity;
+
+  static const List<_IndiaEvCity> _panIndiaCities = [
+    _IndiaEvCity('Bengaluru', 'Karnataka', 12.9716, 77.5946),
+    _IndiaEvCity('Mumbai', 'Maharashtra', 19.0760, 72.8777),
+    _IndiaEvCity('Delhi NCR', 'Delhi', 28.6139, 77.2090),
+    _IndiaEvCity('Chennai', 'Tamil Nadu', 13.0827, 80.2707),
+    _IndiaEvCity('Hyderabad', 'Telangana', 17.3850, 78.4867),
+    _IndiaEvCity('Pune', 'Maharashtra', 18.5204, 73.8567),
+    _IndiaEvCity('Kochi', 'Kerala', 9.9312, 76.2673),
+    _IndiaEvCity('Ahmedabad', 'Gujarat', 23.0225, 72.5714),
+    _IndiaEvCity('Jaipur', 'Rajasthan', 26.9124, 75.7873),
+    _IndiaEvCity('Kolkata', 'West Bengal', 22.5726, 88.3639),
+    _IndiaEvCity('Gurugram', 'Haryana', 28.4595, 77.0266),
+    _IndiaEvCity('Noida', 'Uttar Pradesh', 28.5355, 77.3910),
+    _IndiaEvCity('Chandigarh', 'Chandigarh', 30.7333, 76.7794),
+    _IndiaEvCity('Surat', 'Gujarat', 21.1702, 72.8311),
+    _IndiaEvCity('Vadodara', 'Gujarat', 22.3072, 73.1812),
+    _IndiaEvCity('Indore', 'Madhya Pradesh', 22.7196, 75.8577),
+    _IndiaEvCity('Bhopal', 'Madhya Pradesh', 23.2599, 77.4126),
+    _IndiaEvCity('Lucknow', 'Uttar Pradesh', 26.8467, 80.9462),
+    _IndiaEvCity('Coimbatore', 'Tamil Nadu', 11.0168, 76.9558),
+    _IndiaEvCity('Visakhapatnam', 'Andhra Pradesh', 17.6868, 83.2185),
+    _IndiaEvCity('Nagpur', 'Maharashtra', 21.1458, 79.0882),
+    _IndiaEvCity('Mysuru', 'Karnataka', 12.2958, 76.6394),
+    _IndiaEvCity('Mangaluru', 'Karnataka', 12.9141, 74.8560),
+    _IndiaEvCity('Panaji', 'Goa', 15.4909, 73.8278),
+    _IndiaEvCity('Bhubaneswar', 'Odisha', 20.2961, 85.8245),
+    _IndiaEvCity('Thiruvananthapuram', 'Kerala', 8.5241, 76.9366),
+    _IndiaEvCity('Guwahati', 'Assam', 26.1445, 91.7362),
+  ];
 
   @override
   void initState() {
@@ -48,20 +79,207 @@ class _EvChargingScreenState extends State<EvChargingScreen>
 
   Future<void> _loadStations() async {
     setState(() => _loading = true);
+    final city = _selectedCity;
     final res = await EvChargingService.instance.findNearbyStations(
-      onPreliminaryResult: (prelim) {
-        if (!mounted) return;
-        setState(() {
-          _result = prelim;
-          _loading = false;
-        });
-      },
+      customLat: city?.lat,
+      customLng: city?.lng,
+      customLabel: city?.name,
+      onPreliminaryResult: city != null
+          ? null
+          : (prelim) {
+              if (!mounted) return;
+              setState(() {
+                _result = prelim;
+                _loading = false;
+              });
+            },
     );
     if (!mounted) return;
     setState(() {
       _result = res;
       _loading = false;
     });
+  }
+
+  Future<void> _showCityPickerSheet() async {
+    final searchCtrl = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setModalState) {
+            final query = searchCtrl.text.trim().toLowerCase();
+            final filteredCities = query.isEmpty
+                ? _panIndiaCities
+                : _panIndiaCities
+                    .where(
+                      (c) =>
+                          c.name.toLowerCase().contains(query) ||
+                          c.state.toLowerCase().contains(query),
+                    )
+                    .toList();
+
+            return DraggableScrollableSheet(
+              initialChildSize: 0.72,
+              minChildSize: 0.45,
+              maxChildSize: 0.9,
+              expand: false,
+              builder: (_, scrollController) {
+                return Padding(
+                  padding: EdgeInsets.only(
+                    left: 20,
+                    right: 20,
+                    top: 16,
+                    bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 16,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Check EV Chargers Across India',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: searchCtrl,
+                        onChanged: (_) => setModalState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Search Indian city or highway hub...',
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                          filled: true,
+                          fillColor: const Color(0xFFF3F4F6),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 2,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        tileColor: _selectedCity == null
+                            ? const Color(0xFFECFDF5)
+                            : null,
+                        leading: const Icon(
+                          Icons.my_location_rounded,
+                          color: Color(0xFF059669),
+                        ),
+                        title: const Text(
+                          'My GPS Location',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Use live device GPS coordinates',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        trailing: _selectedCity == null
+                            ? const Icon(
+                                Icons.check_circle_rounded,
+                                color: Color(0xFF059669),
+                              )
+                            : null,
+                        onTap: () {
+                          Navigator.pop(sheetCtx);
+                          if (_selectedCity != null) {
+                            setState(() => _selectedCity = null);
+                            _loadStations();
+                          }
+                        },
+                      ),
+                      const Divider(height: 14),
+                      Expanded(
+                        child: ListView.builder(
+                          controller: scrollController,
+                          itemCount: filteredCities.length,
+                          itemBuilder: (_, i) {
+                            final city = filteredCities[i];
+                            final isSelected =
+                                _selectedCity?.name == city.name;
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              tileColor: isSelected
+                                  ? const Color(0xFFECFDF5)
+                                  : null,
+                              leading: const Icon(
+                                Icons.location_city_rounded,
+                                size: 20,
+                                color: Color(0xFF4B5563),
+                              ),
+                              title: Text(
+                                city.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              subtitle: Text(
+                                city.state,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              trailing: isSelected
+                                  ? const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: Color(0xFF059669),
+                                    )
+                                  : null,
+                              onTap: () {
+                                Navigator.pop(sheetCtx);
+                                setState(() => _selectedCity = city);
+                                _loadStations();
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+    searchCtrl.dispose();
   }
 
   bool _isFuelStationOperator(EvChargingStation s) {
@@ -235,32 +453,63 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: const Color(0xFFECFDF5),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFA7F3D0)),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.ev_station_rounded,
-            color: Color(0xFF059669),
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _result?.locationNote ?? 'Sorted by nearest EV charging station',
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 12.5,
-                color: Color(0xFF065F46),
+    return InkWell(
+      onTap: _showCityPickerSheet,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: const Color(0xFFECFDF5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFA7F3D0)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              _selectedCity != null
+                  ? Icons.location_city_rounded
+                  : Icons.ev_station_rounded,
+              color: const Color(0xFF059669),
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _result?.locationNote ??
+                    'Showing EV chargers within 12 km of ${_selectedCity?.name ?? 'My Location'}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                  color: Color(0xFF065F46),
+                ),
               ),
             ),
-          ),
-        ],
+            if (_selectedCity != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: GestureDetector(
+                  onTap: () {
+                    setState(() => _selectedCity = null);
+                    _loadStations();
+                  },
+                  child: const Text(
+                    'GPS',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF047857),
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: Color(0xFF059669),
+              size: 20,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -875,4 +1124,13 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       ),
     );
   }
+}
+
+class _IndiaEvCity {
+  final String name;
+  final String state;
+  final double lat;
+  final double lng;
+
+  const _IndiaEvCity(this.name, this.state, this.lat, this.lng);
 }

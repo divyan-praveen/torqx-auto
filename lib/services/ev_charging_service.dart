@@ -598,8 +598,47 @@ class EvChargingService {
 
   Future<EvChargingResult> findNearbyStations({
     double radiusKm = 12,
+    double? customLat,
+    double? customLng,
+    String? customLabel,
     void Function(EvChargingResult preliminary)? onPreliminaryResult,
   }) async {
+    if (customLat != null && customLng != null) {
+      final customPos = Position(
+        latitude: customLat,
+        longitude: customLng,
+        timestamp: DateTime.now(),
+        accuracy: 10,
+        altitude: 0,
+        altitudeAccuracy: 0,
+        heading: 0,
+        headingAccuracy: 0,
+        speed: 0,
+        speedAccuracy: 0,
+      );
+      final res = await _fetchFromBackendOrOverpass(customPos, radiusKm);
+      if (res.stations != null) {
+        final label = (customLabel ?? '').trim().isNotEmpty
+            ? customLabel!.trim()
+            : 'Selected City';
+        return EvChargingResult(
+          stations: res.stations!,
+          usedGps: true,
+          locationStatus: GarageLocationStatus.ready,
+          locationNote:
+              'Showing EV chargers within ${radiusKm.toInt()} km of $label',
+        );
+      }
+      return EvChargingResult(
+        stations: const [],
+        usedGps: true,
+        hasError: true,
+        locationStatus: GarageLocationStatus.ready,
+        locationNote:
+            res.error ?? 'Could not load nearby EV charging stations.',
+      );
+    }
+
     EvChargingResult? prelimResult;
     Future<void>? prelimFetch;
 
@@ -614,7 +653,7 @@ class EvChargingService {
               usedGps: true,
               locationStatus: GarageLocationStatus.ready,
               locationNote:
-                  'Showing EV chargers within ${radiusKm.toInt()} km of your location',
+                  'Showing EV chargers within ${radiusKm.toInt()} km of My Location',
             );
             onPreliminaryResult(prelimResult!);
           }
@@ -641,7 +680,7 @@ class EvChargingService {
         usedGps: true,
         locationStatus: GarageLocationStatus.ready,
         locationNote:
-            'Showing EV chargers within ${radiusKm.toInt()} km of your location',
+            'Showing EV chargers within ${radiusKm.toInt()} km of My Location',
       );
     }
 
@@ -652,7 +691,7 @@ class EvChargingService {
         usedGps: true,
         locationStatus: GarageLocationStatus.ready,
         locationNote:
-            'Showing EV chargers within ${radiusKm.toInt()} km of your location',
+            'Showing EV chargers within ${radiusKm.toInt()} km of My Location',
       );
     }
 
