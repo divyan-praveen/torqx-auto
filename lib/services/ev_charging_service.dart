@@ -372,6 +372,7 @@ class EvChargingService {
     const mirrors = [
       'https://overpass.kumi.systems/api/interpreter',
       'https://overpass-api.de/api/interpreter',
+      'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
     ];
 
     for (final mirror in mirrors) {
@@ -381,10 +382,14 @@ class EvChargingService {
               Uri.parse(mirror),
               headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
+                'User-Agent':
+                    'TorqXAuto-EVFinder/1.0 (https://torqx-backend.onrender.com; support@torqxauto.com)',
+                'Accept': 'application/json, text/plain, */*',
+                'Referer': 'https://torqx-backend.onrender.com/',
               },
               body: 'data=${Uri.encodeQueryComponent(query)}',
             )
-            .timeout(const Duration(seconds: 10));
+            .timeout(const Duration(seconds: 8));
         if (resp.statusCode == 200) {
           final parsed = _parseOverpassPayload(resp.body, pos);
           return (stations: parsed, error: null);
