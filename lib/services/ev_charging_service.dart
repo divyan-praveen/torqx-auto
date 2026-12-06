@@ -357,6 +357,135 @@ class EvChargingService {
     return _recalculateDistances(list, pos);
   }
 
+  String _normalizeDirectoryStandard(String raw) {
+    final s = raw.trim().toUpperCase();
+    if (s.contains('CCS')) return 'CCS2';
+    if (s.contains('CHADEMO')) return 'CHAdeMO';
+    if (s.contains('LEV_DC')) return 'LEV DC';
+    if (s.contains('LEV_AC')) return 'LEV AC';
+    if (s.contains('BHARAT_DC')) return 'Bharat DC-001';
+    if (s.contains('BHARAT_AC')) return 'Bharat AC-001';
+    if (s.contains('TYPE_2') || s.contains('TYPE2') || s == 'AC_TYPE_2') {
+      return 'Type 2 AC';
+    }
+    return raw.trim();
+  }
+
+  List<EvChargingStation> _parseBeeDirectoryPayload(
+    String body,
+    Position pos,
+  ) {
+    final decoded = jsonDecode(body);
+    List<dynamic>? rawList;
+    if (decoded is List) {
+      rawList = decoded;
+    } else if (decoded is Map<String, dynamic>) {
+      if (decoded['data'] is List) {
+        rawList = decoded['data'] as List;
+      } else if (decoded['stations'] is List) {
+        rawList = decoded['stations'] as List;
+      }
+    }
+    if (rawList == null) return const [];
+
+    final list = <EvChargingStation>[];
+    for (final item in rawList) {
+      if (item is! Map) continue;
+      final s = Map<String, dynamic>.from(item);
+      final lat = EvChargingStation._parseDouble(s['lat'] ?? s['latitude']);
+      final lng = EvChargingStation._parseDouble(s['lng'] ?? s['longitude']);
+      if (lat == null ||
+          lng == null ||
+          !lat.isFinite ||
+          !lng.isFinite ||
+          lat == 0 ||
+          lng == 0) {
+        continue;
+      }
+
+      final opRaw = (s['operator'] ?? s['cpo_name'] ?? '').toString().trim();
+      final operatorName = opRaw.isNotEmpty ? opRaw : 'Public Network';
+      final rawName = (s['name'] ?? s['station_name'] ?? '').toString().trim();
+      final name = rawName.isNotEmpty
+          ? rawName
+          : '$operatorName EV Charging Station';
+
+      final addrParts = [s['address'], s['locality'], s['city']]
+          .map((e) => (e ?? '').toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final fallbackParts = [s['district'], s['state']]
+          .map((e) => (e ?? '').toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final address = addrParts.isNotEmpty
+          ? addrParts.join(', ')
+          : (fallbackParts.isNotEmpty
+              ? fallbackParts.join(', ')
+              : 'India EV Charging Location');
+
+      final rawStds = s['standards'] is List
+          ? (s['standards'] as List)
+          : (s['connector_types'] is List
+              ? (s['connector_types'] as List)
+              : const []);
+      final connectors = <String>{};
+      for (final st in rawStds) {
+        final norm = _normalizeDirectoryStandard(st.toString());
+        if (norm.isNotEmpty) connectors.add(norm);
+      }
+
+      final powerKw =
+          EvChargingStation._parseDouble(s['max_power_kw'] ?? s['power_kw']);
+      if (connectors.isEmpty) {
+        connectors.add(powerKw != null && powerKw >= 20 ? 'CCS2' : 'Type 2 AC');
+      }
+
+      final classes = s['vehicle_classes'] is List
+          ? (s['vehicle_classes'] as List)
+              .map((e) => e.toString().toLowerCase())
+              .toList()
+          : const <String>[];
+      final stdUpper =
+          rawStds.map((e) => e.toString().toUpperCase()).toList();
+
+      final vehicleSet = <String>{};
+      if (classes.any((c) =>
+              c.contains('two') ||
+              c.contains('2w') ||
+              c.contains('scooter') ||
+              c.contains('bike')) ||
+          stdUpper.any((st) => st.contains('LEV_AC') || st.contains('LEV_DC'))) {
+        vehicleSet.add('2-Wheeler');
+      }
+      if (classes.any((c) =>
+              c.contains('car') || c.contains('four') || c.contains('4w')) ||
+          stdUpper.any((st) => st.contains('CCS') || st.contains('CHADEMO'))) {
+        vehicleSet.add('4-Wheeler');
+      }
+      if (vehicleSet.isEmpty) {
+        vehicleSet.addAll(const ['2-Wheeler', '4-Wheeler']);
+      }
+
+      list.add(
+        EvChargingStation(
+          id: 'bee-${s['id'] ?? '${lat.toStringAsFixed(5)}-${lng.toStringAsFixed(5)}'}',
+          name: name,
+          operatorName: operatorName,
+          address: address,
+          latitude: lat,
+          longitude: lng,
+          connectorTypes: connectors.toList(),
+          powerKw: powerKw,
+          vehicleTypes: vehicleSet.toList(),
+          source: 'bee_directory',
+        ),
+      );
+    }
+
+    return _recalculateDistances(list, pos);
+  }
+
   Future<({List<EvChargingStation>? stations, String? error})>
       _fetchFromBackendOrOverpass(Position pos, double radiusKm) async {
     String? lastError;
@@ -374,7 +503,7 @@ class EvChargingService {
         if (parsed.isNotEmpty || source != 'fallback') {
           return (stations: parsed, error: null);
         }
-        lastError = 'Backend Overpass mirrors busy';
+        lastError = 'Backend EV directory mirrors busy';
       } else {
         lastError = 'Backend returned HTTP ${resp.statusCode}';
       }
@@ -382,39 +511,86 @@ class EvChargingService {
       lastError = 'Backend error: $e';
     }
 
-    // 2. Direct Client Fallback: Overpass mirrors
-    final radiusMeters = (radiusKm * 1000).round();
-    final query =
-        '[out:json][timeout:8];node["amenity"="charging_station"](around:$radiusMeters,${pos.latitude},${pos.longitude});out body;';
-    const mirrors = [
-      'https://overpass.kumi.systems/api/interpreter',
-      'https://overpass-api.de/api/interpreter',
-      'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-    ];
-
-    for (final mirror in mirrors) {
+    // 2. Direct Client Fallback: India EV Public Directory API + Overpass mirrors in parallel
+    Future<List<EvChargingStation>?> fetchDirectoryFallback() async {
       try {
-        final resp = await http
-            .post(
-              Uri.parse(mirror),
-              headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'User-Agent':
-                    'TorqXAuto-EVFinder/1.0 (https://torqx-backend.onrender.com; support@torqxauto.com)',
-                'Accept': 'application/json, text/plain, */*',
-                'Referer': 'https://torqx-backend.onrender.com/',
-              },
-              body: 'data=${Uri.encodeQueryComponent(query)}',
-            )
-            .timeout(const Duration(seconds: 8));
+        final dirUri = Uri.parse(
+          'https://ev-charging-stations-api.vercel.app/v1/stations/near?lat=${pos.latitude}&lng=${pos.longitude}&radius=12&limit=50',
+        );
+        final resp = await http.get(
+          dirUri,
+          headers: const {'Accept': 'application/json'},
+        ).timeout(const Duration(seconds: 10));
         if (resp.statusCode == 200) {
-          final parsed = _parseOverpassPayload(resp.body, pos);
-          return (stations: parsed, error: null);
+          return _parseBeeDirectoryPayload(resp.body, pos);
         }
-        lastError = 'Overpass ($mirror) returned HTTP ${resp.statusCode}';
+        lastError = 'EV Directory returned HTTP ${resp.statusCode}';
       } catch (e) {
-        lastError = 'Overpass fallback error: $e';
+        lastError = 'EV Directory fallback error: $e';
       }
+      return null;
+    }
+
+    Future<List<EvChargingStation>?> fetchOverpassFallback() async {
+      final radiusMeters = (radiusKm * 1000).round();
+      final query =
+          '[out:json][timeout:6];node["amenity"="charging_station"](around:$radiusMeters,${pos.latitude},${pos.longitude});out body;';
+      const mirrors = [
+        'https://overpass.kumi.systems/api/interpreter',
+        'https://overpass-api.de/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+      ];
+
+      for (final mirror in mirrors) {
+        try {
+          final resp = await http
+              .post(
+                Uri.parse(mirror),
+                headers: {
+                  'Content-Type': 'application/x-www-form-urlencoded',
+                  'User-Agent':
+                      'TorqXAuto-EVFinder/1.0 (https://torqx-backend.onrender.com; support@torqxauto.com)',
+                  'Accept': 'application/json, text/plain, */*',
+                  'Referer': 'https://torqx-backend.onrender.com/',
+                },
+                body: 'data=${Uri.encodeQueryComponent(query)}',
+              )
+              .timeout(const Duration(seconds: 6));
+          if (resp.statusCode == 200) {
+            return _parseOverpassPayload(resp.body, pos);
+          }
+          lastError = 'Overpass ($mirror) returned HTTP ${resp.statusCode}';
+        } catch (e) {
+          lastError = 'Overpass fallback error: $e';
+        }
+      }
+      return null;
+    }
+
+    final results = await Future.wait([
+      fetchDirectoryFallback(),
+      fetchOverpassFallback(),
+    ]);
+    final dirStations = results[0];
+    final osmStations = results[1];
+
+    if (dirStations != null || osmStations != null) {
+      final merged = <EvChargingStation>[...?dirStations];
+      for (final osm in osmStations ?? const <EvChargingStation>[]) {
+        final isDuplicate = merged.any((existing) {
+          final meters = Geolocator.distanceBetween(
+            existing.latitude,
+            existing.longitude,
+            osm.latitude,
+            osm.longitude,
+          );
+          return meters <= 60;
+        });
+        if (!isDuplicate) {
+          merged.add(osm);
+        }
+      }
+      return (stations: _recalculateDistances(merged, pos), error: null);
     }
 
     return (stations: null, error: lastError);
