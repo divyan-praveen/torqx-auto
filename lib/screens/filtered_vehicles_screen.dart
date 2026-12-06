@@ -5,6 +5,7 @@ import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 import 'model_detail_screen.dart';
+import 'vehicle_filter_screen.dart';
 
 enum _VehicleSortOption {
   priceLowToHigh('Price: Low to High'),
@@ -31,9 +32,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
   late VehicleFilterCriteria _criteria;
   _VehicleSortOption _sort = _VehicleSortOption.priceLowToHigh;
   List<FilteredVehicleMatch> _matches = const [];
-  List<String> _availableBrands = const [];
   String _stateCode = 'KA';
-  bool _hasBikeCng = false;
   bool _loading = true;
 
   @override
@@ -44,15 +43,8 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
   }
 
   Future<void> _initAndLoad() async {
-    final brands = await CatalogDbService.instance
-        .getAvailableBrands(category: _criteria.category);
-    final hasBikeCng = _criteria.category == 'bike'
-        ? await CatalogDbService.instance.hasBikeFuel('CNG')
-        : false;
     final stateCode = await OnRoadPriceService.instance.detectUserStateOnce();
     if (!mounted) return;
-    _availableBrands = brands;
-    _hasBikeCng = hasBikeCng;
     _stateCode = stateCode;
     await _loadMatches();
   }
@@ -110,378 +102,13 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
   }
 
   Future<void> _openFilterSheet() async {
-    final isCars = _criteria.category != 'bike';
-    var draft = _criteria;
-    int liveCount = _matches.length;
-    bool counting = false;
-
-    const carBudgets = <({String label, double min, double max})>[
-      (label: 'Under ₹6L', min: 0.0, max: 6.0),
-      (label: '₹6L – ₹10L', min: 6.0, max: 10.0),
-      (label: '₹10L – ₹15L', min: 10.0, max: 15.0),
-      (label: '₹15L – ₹25L', min: 15.0, max: 25.0),
-      (label: 'Above ₹25L', min: 25.0, max: 9999.0),
-    ];
-    const bikeBudgets = <({String label, double min, double max})>[
-      (label: 'Under ₹80K', min: 0.0, max: 0.8),
-      (label: '₹80K – ₹1.2L', min: 0.8, max: 1.2),
-      (label: '₹1.2L – ₹2L', min: 1.2, max: 2.0),
-      (label: '₹2L – ₹4L', min: 2.0, max: 4.0),
-      (label: 'Above ₹4L', min: 4.0, max: 9999.0),
-    ];
-
-    final budgets = isCars ? carBudgets : bikeBudgets;
-    final bodyStyles = isCars
-        ? const ['SUV', 'Hatchback', 'Sedan', 'MUV']
-        : const ['Scooter', 'Commuter', 'Sports', 'Cruiser', 'Adventure'];
-    final fuels = isCars
-        ? const ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid']
-        : <String>['Petrol', 'Electric', if (_hasBikeCng) 'CNG'];
-    final featureOptions = isCars
-        ? CatalogDbService.carFeatureKeywords.keys.toList()
-        : CatalogDbService.bikeFeatureKeywords.keys.toList();
-    const transmissions = ['Manual', 'Automatic'];
-
-    final applied = await showModalBottomSheet<VehicleFilterCriteria>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    final applied = await Navigator.of(context).push<VehicleFilterCriteria>(
+      MaterialPageRoute(
+        builder: (_) => VehicleFilterScreen(
+          initialCriteria: _criteria,
+          returnResultOnApply: true,
+        ),
       ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setModalState) {
-            Future<void> updateDraft(VehicleFilterCriteria next) async {
-              setModalState(() {
-                draft = next;
-                counting = true;
-              });
-              final c =
-                  await CatalogDbService.instance.countFilteredVehicles(next);
-              if (!sheetContext.mounted) return;
-              setModalState(() {
-                liveCount = c;
-                counting = false;
-              });
-            }
-
-            Widget pill({
-              required String label,
-              required bool active,
-              required VoidCallback onTap,
-            }) {
-              return GestureDetector(
-                onTap: onTap,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? const Color(0xFF18181B)
-                        : const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : const Color(0xFF374151),
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            Widget sectionHeader(String title, {String? trailing}) {
-              return Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                    if (trailing != null)
-                      Text(
-                        trailing,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            }
-
-            return DraggableScrollableSheet(
-              initialChildSize: 0.84,
-              minChildSize: 0.5,
-              maxChildSize: 0.94,
-              expand: false,
-              builder: (_, scrollCtrl) {
-                return SafeArea(
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 10),
-                      Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE5E7EB),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Filter Vehicles',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF111827),
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.close, size: 20),
-                              onPressed: () {
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                Navigator.of(sheetContext).pop();
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 1, color: Color(0xFFE5E7EB)),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          controller: scrollCtrl,
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (_availableBrands.isNotEmpty) ...[
-                                sectionHeader(
-                                  'By Brand',
-                                  trailing: draft.brands.isNotEmpty
-                                      ? '${draft.brands.length} selected'
-                                      : 'Multi-select',
-                                ),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: _availableBrands.map((brand) {
-                                    final active = draft.brands.contains(brand);
-                                    return pill(
-                                      label: brand,
-                                      active: active,
-                                      onTap: () {
-                                        final next =
-                                            Set<String>.from(draft.brands);
-                                        if (active) {
-                                          next.remove(brand);
-                                        } else {
-                                          next.add(brand);
-                                        }
-                                        updateDraft(
-                                          draft.copyWith(brands: next),
-                                        );
-                                      },
-                                    );
-                                  }).toList(),
-                                ),
-                              ],
-                              sectionHeader(
-                                'Features',
-                                trailing: draft.features.isNotEmpty
-                                    ? '${draft.features.length} selected'
-                                    : 'Multi-select',
-                              ),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: featureOptions.map((feat) {
-                                  final active = draft.features.contains(feat);
-                                  return pill(
-                                    label: feat,
-                                    active: active,
-                                    onTap: () {
-                                      final next =
-                                          Set<String>.from(draft.features);
-                                      if (active) {
-                                        next.remove(feat);
-                                      } else {
-                                        next.add(feat);
-                                      }
-                                      updateDraft(
-                                        draft.copyWith(features: next),
-                                      );
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                              sectionHeader('Budget'),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: budgets.map((b) {
-                                  final active = draft.budgetLabel == b.label;
-                                  return pill(
-                                    label: b.label,
-                                    active: active,
-                                    onTap: () {
-                                      updateDraft(
-                                        active
-                                            ? draft.copyWith(clearBudget: true)
-                                            : draft.copyWith(
-                                                budgetLabel: b.label,
-                                                minBudgetLakh: b.min,
-                                                maxBudgetLakh: b.max,
-                                              ),
-                                      );
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                              sectionHeader('Body Style'),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: bodyStyles.map((bs) {
-                                  final active = draft.bodyStyle == bs;
-                                  return pill(
-                                    label: bs,
-                                    active: active,
-                                    onTap: () {
-                                      updateDraft(
-                                        active
-                                            ? draft.copyWith(
-                                                clearBodyStyle: true,
-                                              )
-                                            : draft.copyWith(bodyStyle: bs),
-                                      );
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                              sectionHeader('Fuel Type'),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: fuels.map((f) {
-                                  final active = draft.fuel == f;
-                                  return pill(
-                                    label: f,
-                                    active: active,
-                                    onTap: () {
-                                      updateDraft(
-                                        active
-                                            ? draft.copyWith(clearFuel: true)
-                                            : draft.copyWith(fuel: f),
-                                      );
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                              sectionHeader('Transmission'),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: transmissions.map((tx) {
-                                  final active = draft.transmission == tx;
-                                  return pill(
-                                    label: tx,
-                                    active: active,
-                                    onTap: () {
-                                      updateDraft(
-                                        active
-                                            ? draft.copyWith(
-                                                clearTransmission: true,
-                                              )
-                                            : draft.copyWith(transmission: tx),
-                                      );
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const Divider(height: 1, color: Color(0xFFE5E7EB)),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                        child: Row(
-                          children: [
-                            TextButton(
-                              onPressed: () {
-                                updateDraft(
-                                  VehicleFilterCriteria(
-                                    category: draft.category,
-                                  ),
-                                );
-                              },
-                              child: const Text(
-                                'Reset All',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF4B5563),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  FocusManager.instance.primaryFocus?.unfocus();
-                                  Navigator.of(sheetContext).pop(draft);
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF18181B),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 13),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                child: Text(
-                                  counting
-                                      ? 'Counting...'
-                                      : 'Show $liveCount ${isCars ? 'Cars' : 'Bikes'}',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        );
-      },
     );
 
     if (applied != null && mounted) {
@@ -521,29 +148,56 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
         },
       ));
     }
-    if (_criteria.bodyStyle != null) {
+    for (final bt in _criteria.effectiveBodyTypes) {
       chips.add((
-        label: _criteria.bodyStyle!,
+        label: bt,
         onRemove: () {
-          _criteria = _criteria.copyWith(clearBodyStyle: true);
+          final next = Set<String>.from(_criteria.effectiveBodyTypes)..remove(bt);
+          _criteria = _criteria.copyWith(bodyStyle: null, bodyTypes: next);
           _loadMatches();
         },
       ));
     }
-    if (_criteria.fuel != null) {
+    for (final f in _criteria.effectiveFuels) {
       chips.add((
-        label: _criteria.fuel!,
+        label: f,
         onRemove: () {
-          _criteria = _criteria.copyWith(clearFuel: true);
+          final next = Set<String>.from(_criteria.effectiveFuels)..remove(f);
+          _criteria = _criteria.copyWith(fuel: null, fuels: next);
           _loadMatches();
         },
       ));
     }
-    if (_criteria.transmission != null) {
+    for (final t in _criteria.effectiveTransmissions) {
       chips.add((
-        label: _criteria.transmission!,
+        label: t,
         onRemove: () {
-          _criteria = _criteria.copyWith(clearTransmission: true);
+          final next = Set<String>.from(_criteria.effectiveTransmissions)
+            ..remove(t);
+          _criteria = _criteria.copyWith(
+            transmission: null,
+            transmissions: next,
+          );
+          _loadMatches();
+        },
+      ));
+    }
+    for (final eng in _criteria.engineBrackets) {
+      chips.add((
+        label: eng,
+        onRemove: () {
+          final next = Set<String>.from(_criteria.engineBrackets)..remove(eng);
+          _criteria = _criteria.copyWith(engineBrackets: next);
+          _loadMatches();
+        },
+      ));
+    }
+    for (final ev in _criteria.evRanges) {
+      chips.add((
+        label: 'EV $ev',
+        onRemove: () {
+          final next = Set<String>.from(_criteria.evRanges)..remove(ev);
+          _criteria = _criteria.copyWith(evRanges: next);
           _loadMatches();
         },
       ));
@@ -560,10 +214,13 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
     final quickChips = <({String label, bool active})>[
       (label: 'Brand', active: _criteria.brands.isNotEmpty),
       (label: 'Features', active: _criteria.features.isNotEmpty),
-      (label: 'Budget', active: _criteria.budgetLabel != null),
-      (label: 'Body Style', active: _criteria.bodyStyle != null),
-      (label: 'Fuel', active: _criteria.fuel != null),
-      (label: 'Transmission', active: _criteria.transmission != null),
+      (label: 'Budget', active: _criteria.hasBudgetFilter),
+      (label: 'Body Style', active: _criteria.effectiveBodyTypes.isNotEmpty),
+      (label: 'Fuel', active: _criteria.effectiveFuels.isNotEmpty),
+      (
+        label: 'Transmission',
+        active: _criteria.effectiveTransmissions.isNotEmpty,
+      ),
     ];
 
     return Scaffold(

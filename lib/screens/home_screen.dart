@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import 'brand_explorer_screen.dart';
-import 'filtered_vehicles_screen.dart';
 import 'model_detail_screen.dart';
+import 'vehicle_filter_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onOpenSosTab;
@@ -712,7 +712,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => FilteredVehiclesScreen(
+                          builder: (_) => VehicleFilterScreen(
                             initialCriteria: _finderCriteria,
                           ),
                         ),

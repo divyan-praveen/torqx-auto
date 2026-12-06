@@ -17,10 +17,15 @@ class VehicleFilterCriteria {
   final double? minBudgetLakh;
   final double? maxBudgetLakh;
   final String? bodyStyle;
+  final Set<String> bodyTypes;
   final String? fuel;
+  final Set<String> fuels;
   final String? transmission;
+  final Set<String> transmissions;
   final Set<String> brands;
   final Set<String> features;
+  final Set<String> engineBrackets;
+  final Set<String> evRanges;
 
   const VehicleFilterCriteria({
     required this.category,
@@ -28,27 +33,58 @@ class VehicleFilterCriteria {
     this.minBudgetLakh,
     this.maxBudgetLakh,
     this.bodyStyle,
+    this.bodyTypes = const {},
     this.fuel,
+    this.fuels = const {},
     this.transmission,
+    this.transmissions = const {},
     this.brands = const {},
     this.features = const {},
+    this.engineBrackets = const {},
+    this.evRanges = const {},
   });
 
-  bool get hasAnyFilter =>
+  Set<String> get effectiveBodyTypes => bodyTypes.isNotEmpty
+      ? bodyTypes
+      : (bodyStyle != null && bodyStyle!.trim().isNotEmpty
+          ? {bodyStyle!.trim()}
+          : const {});
+
+  Set<String> get effectiveFuels => fuels.isNotEmpty
+      ? fuels
+      : (fuel != null && fuel!.trim().isNotEmpty
+          ? {fuel!.trim()}
+          : const {});
+
+  Set<String> get effectiveTransmissions => transmissions.isNotEmpty
+      ? transmissions
+      : (transmission != null && transmission!.trim().isNotEmpty
+          ? {transmission!.trim()}
+          : const {});
+
+  bool get hasBudgetFilter =>
       budgetLabel != null ||
-      bodyStyle != null ||
-      fuel != null ||
-      transmission != null ||
+      (minBudgetLakh != null && maxBudgetLakh != null);
+
+  bool get hasAnyFilter =>
+      hasBudgetFilter ||
+      effectiveBodyTypes.isNotEmpty ||
+      effectiveFuels.isNotEmpty ||
+      effectiveTransmissions.isNotEmpty ||
       brands.isNotEmpty ||
-      features.isNotEmpty;
+      features.isNotEmpty ||
+      engineBrackets.isNotEmpty ||
+      evRanges.isNotEmpty;
 
   int get activeFilterCount =>
-      (budgetLabel != null ? 1 : 0) +
-      (bodyStyle != null ? 1 : 0) +
-      (fuel != null ? 1 : 0) +
-      (transmission != null ? 1 : 0) +
+      (hasBudgetFilter ? 1 : 0) +
+      effectiveBodyTypes.length +
+      effectiveFuels.length +
+      effectiveTransmissions.length +
       brands.length +
-      features.length;
+      features.length +
+      engineBrackets.length +
+      evRanges.length;
 
   VehicleFilterCriteria copyWith({
     String? category,
@@ -56,10 +92,15 @@ class VehicleFilterCriteria {
     double? minBudgetLakh,
     double? maxBudgetLakh,
     String? bodyStyle,
+    Set<String>? bodyTypes,
     String? fuel,
+    Set<String>? fuels,
     String? transmission,
+    Set<String>? transmissions,
     Set<String>? brands,
     Set<String>? features,
+    Set<String>? engineBrackets,
+    Set<String>? evRanges,
     bool clearBudget = false,
     bool clearBodyStyle = false,
     bool clearFuel = false,
@@ -73,11 +114,18 @@ class VehicleFilterCriteria {
       maxBudgetLakh:
           clearBudget ? null : (maxBudgetLakh ?? this.maxBudgetLakh),
       bodyStyle: clearBodyStyle ? null : (bodyStyle ?? this.bodyStyle),
+      bodyTypes: clearBodyStyle ? const {} : (bodyTypes ?? this.bodyTypes),
       fuel: clearFuel ? null : (fuel ?? this.fuel),
+      fuels: clearFuel ? const {} : (fuels ?? this.fuels),
       transmission:
           clearTransmission ? null : (transmission ?? this.transmission),
+      transmissions: clearTransmission
+          ? const {}
+          : (transmissions ?? this.transmissions),
       brands: brands ?? this.brands,
       features: features ?? this.features,
+      engineBrackets: engineBrackets ?? this.engineBrackets,
+      evRanges: evRanges ?? this.evRanges,
     );
   }
 }
@@ -700,6 +748,7 @@ class CatalogDbService {
 
   static const Map<String, List<String>> carFeatureKeywords = {
     'Sunroof': ['sunroof', 'moonroof', 'panoramic'],
+    'Sunroof / Moonroof': ['sunroof', 'moonroof', 'panoramic'],
     '360° Camera': ['360', 'surround view'],
     'ADAS': [
       'adas',
@@ -711,20 +760,74 @@ class CatalogDbService {
     'Ventilated Seats': ['ventilated'],
     'Cruise Control': ['cruise control'],
     'Touchscreen & CarPlay': ['touchscreen', 'carplay', 'android auto'],
+    'Touchscreen Infotainment': ['touchscreen', 'infotainment'],
+    'Apple CarPlay / Android Auto': ['carplay', 'android auto'],
     '6 Airbags': ['6 airbags', '7 airbags', '8 airbags', 'curtain airbags'],
     'Auto Climate Control': ['automatic climate', 'auto ac', 'dual zone'],
+    'Automatic Climate Control': [
+      'automatic climate',
+      'auto ac',
+      'dual zone',
+      'climate control',
+    ],
     'Wireless Charger': ['wireless charg'],
     'Rear AC Vents': ['rear ac'],
     'Alloy Wheels': ['alloy'],
-    'LED Headlamps': ['led headlamp', 'led projector'],
+    'LED Headlamps': ['led headlamp', 'led projector', 'led headlight'],
+    'ABS with EBD': ['abs', 'ebd', 'anti-lock'],
+    'Electronic Stability Control (ESC)': [
+      'esc',
+      'esp',
+      'electronic stability',
+      'stability control',
+    ],
+    'Hill Hold Assist': ['hill hold', 'hill start', 'hill assist'],
+    'Tyre Pressure Monitoring (TPMS)': [
+      'tpms',
+      'tyre pressure',
+      'tire pressure',
+    ],
+    'Reverse Camera': [
+      'reverse camera',
+      'rear camera',
+      'rear view camera',
+      'parking camera',
+    ],
+    'Push Button Start': [
+      'push button',
+      'keyless start',
+      'engine start/stop',
+      'start stop button',
+    ],
+    'Digital Instrument Cluster': [
+      'digital instrument',
+      'digital cluster',
+      'tft',
+      'digital driver',
+    ],
+    'Steering-Mounted Controls': [
+      'steering mounted',
+      'steering-mounted',
+      'audio controls on steering',
+    ],
   };
 
   static const Map<String, List<String>> bikeFeatureKeywords = {
     'ABS': ['abs', 'anti-lock'],
-    'Digital Cluster': ['digital', 'tft', 'lcd'],
-    'Bluetooth / Navigation': ['bluetooth', 'navigation', 'turn-by-turn'],
-    'LED Headlight': ['led'],
+    'Dual-Channel ABS': ['dual-channel abs', 'dual channel abs', 'switchable abs'],
+    'Single-Channel ABS': ['single-channel abs', 'single channel abs', 'abs'],
+    'Traction Control': ['traction'],
     'Disc Brakes': ['disc'],
+    'Digital Cluster': ['digital', 'tft', 'lcd'],
+    'TFT / Digital Cluster': ['digital', 'tft', 'lcd'],
+    'Bluetooth / Navigation': ['bluetooth', 'navigation', 'turn-by-turn'],
+    'Bluetooth & Navigation': ['bluetooth', 'navigation', 'turn-by-turn'],
+    'LED Headlight': ['led'],
+    'LED Headlamps': ['led'],
+    'Alloy Wheels': ['alloy'],
+    'Cruise Control': ['cruise control'],
+    'USB Charging': ['usb'],
+    'Quickshifter': ['quickshifter'],
     'Quickshifter / Traction Control': ['quickshifter', 'traction'],
   };
 
@@ -741,23 +844,55 @@ class CatalogDbService {
       args.addAll(criteria.brands.map((b) => b.trim().toLowerCase()));
     }
 
-    if (criteria.bodyStyle != null && criteria.bodyStyle!.trim().isNotEmpty) {
-      final bs = criteria.bodyStyle!.trim().toLowerCase();
-      if (bs == 'muv') {
-        parts.add(
-          "(LOWER(COALESCE(body_type, '')) LIKE '%muv%' OR LOWER(COALESCE(body_type, '')) LIKE '%mpv%')",
-        );
-      } else if (bs == 'sports') {
-        parts.add(
-          "(LOWER(COALESCE(body_type, '')) LIKE '%sport%' OR LOWER(COALESCE(body_type, '')) LIKE '%super%' OR LOWER(COALESCE(body_type, '')) LIKE '%naked%')",
-        );
-      } else if (bs == 'commuter') {
-        parts.add(
-          "(LOWER(COALESCE(body_type, '')) LIKE '%commuter%' OR LOWER(COALESCE(body_type, '')) LIKE '%street%')",
-        );
-      } else {
-        parts.add("LOWER(COALESCE(body_type, '')) LIKE ?");
-        args.add('%$bs%');
+    final bodyTypes = criteria.effectiveBodyTypes;
+    if (bodyTypes.isNotEmpty) {
+      final orParts = <String>[];
+      for (final rawBs in bodyTypes) {
+        final bs = rawBs.trim().toLowerCase();
+        if (bs.isEmpty) continue;
+        if (bs == 'muv' || bs == 'muv/mpv') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%muv%' OR LOWER(COALESCE(body_type, '')) LIKE '%mpv%')",
+          );
+        } else if (bs == 'sub-compact suv') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%sub-compact%' OR LOWER(COALESCE(body_type, '')) LIKE '%subcompact%' OR LOWER(COALESCE(body_type, '')) LIKE '%micro%')",
+          );
+        } else if (bs == 'compact suv') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%compact suv%' OR LOWER(COALESCE(body_type, '')) LIKE '%mid%suv%')",
+          );
+        } else if (bs == 'full-size suv') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%full-size%' OR LOWER(COALESCE(body_type, '')) LIKE '%full size%' OR LOWER(COALESCE(body_type, '')) LIKE '%large suv%')",
+          );
+        } else if (bs == 'suv coupe') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%coupe suv%' OR LOWER(COALESCE(body_type, '')) LIKE '%suv coupe%')",
+          );
+        } else if (bs == 'coupe & convertible') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%coupe%' OR LOWER(COALESCE(body_type, '')) LIKE '%convertible%')",
+          );
+        } else if (bs == 'sports') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%sport%' OR LOWER(COALESCE(body_type, '')) LIKE '%super%' OR LOWER(COALESCE(body_type, '')) LIKE '%naked%')",
+          );
+        } else if (bs == 'commuter') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%commuter%' OR LOWER(COALESCE(body_type, '')) LIKE '%street%')",
+          );
+        } else if (bs == 'adventure') {
+          orParts.add(
+            "(LOWER(COALESCE(body_type, '')) LIKE '%adventure%' OR LOWER(COALESCE(body_type, '')) LIKE '%adv%')",
+          );
+        } else {
+          orParts.add("LOWER(COALESCE(body_type, '')) LIKE ?");
+          args.add('%$bs%');
+        }
+      }
+      if (orParts.isNotEmpty) {
+        parts.add('(${orParts.join(' OR ')})');
       }
     }
 
@@ -777,20 +912,113 @@ class CatalogDbService {
     return trimmed.isEmpty ? 'Petrol' : trimmed;
   }
 
-  bool _matchesTransmissionBucket(String raw, String target) {
+  bool _matchesAnyFuel(String raw, Set<String> targets) {
+    if (targets.isEmpty) return true;
+    final bucket = _normalizeFuelBucket(raw);
     final lower = raw.toLowerCase();
-    if (target == 'Manual') {
-      return lower.contains('manual');
+    for (final target in targets) {
+      if (target == 'Full/Strong Hybrid') {
+        if (lower.contains('hybrid') && !lower.contains('plug')) return true;
+      } else if (target == 'Plug-In Hybrid') {
+        if (lower.contains('plug')) return true;
+      } else if (bucket == target) {
+        return true;
+      }
     }
-    if (target == 'Automatic') {
-      return lower.contains('auto') ||
-          lower.contains('cvt') ||
-          lower.contains('dct') ||
-          lower.contains('amt') ||
-          lower.contains('imt') ||
-          lower.contains('dsg');
+    return false;
+  }
+
+  bool _matchesAnyTransmission(String raw, Set<String> targets) {
+    if (targets.isEmpty) return true;
+    final lower = raw.toLowerCase();
+    for (final target in targets) {
+      if (target == 'Manual' || target == 'Geared (Manual)') {
+        if (lower.contains('manual')) return true;
+      } else if (target == 'Automatic' || target == 'Gearless (Automatic)') {
+        if (lower.contains('auto') ||
+            lower.contains('cvt') ||
+            lower.contains('dct') ||
+            lower.contains('amt') ||
+            lower.contains('imt') ||
+            lower.contains('dsg')) {
+          return true;
+        }
+      } else if (target == 'Semi-Automatic') {
+        if (lower.contains('imt') ||
+            lower.contains('semi') ||
+            lower.contains('amt')) {
+          return true;
+        }
+      } else if (target == 'DCT') {
+        if (lower.contains('dct') || lower.contains('dsg')) return true;
+      } else if (target == 'CVT') {
+        if (lower.contains('cvt')) return true;
+      } else if (target == 'AMT') {
+        if (lower.contains('amt') || lower.contains('ags')) return true;
+      } else if (target == 'TC') {
+        if (lower.contains('tc') ||
+            lower.contains('torque converter') ||
+            (lower.contains('automatic') &&
+                !lower.contains('dct') &&
+                !lower.contains('cvt') &&
+                !lower.contains('amt'))) {
+          return true;
+        }
+      }
     }
-    return true;
+    return false;
+  }
+
+  bool _matchesEngineBrackets(int? engineCc, Set<String> brackets) {
+    if (brackets.isEmpty) return true;
+    if (engineCc == null || engineCc <= 0) return false;
+    for (final b in brackets) {
+      switch (b) {
+        case 'Under 1000cc':
+          if (engineCc < 1000) return true;
+          break;
+        case '1000–1500cc':
+          if (engineCc >= 1000 && engineCc <= 1500) return true;
+          break;
+        case '1500–2000cc':
+          if (engineCc > 1500 && engineCc <= 2000) return true;
+          break;
+        case 'Above 2000cc':
+          if (engineCc > 2000) return true;
+          break;
+        case 'Under 125cc':
+          if (engineCc < 125) return true;
+          break;
+        case '125–200cc':
+          if (engineCc >= 125 && engineCc <= 200) return true;
+          break;
+        case '200–400cc':
+          if (engineCc > 200 && engineCc <= 400) return true;
+          break;
+        case 'Above 400cc':
+          if (engineCc > 400) return true;
+          break;
+      }
+    }
+    return false;
+  }
+
+  bool _matchesEvRanges(
+    CatalogVariant v,
+    CatalogModel m,
+    Set<String> evRanges,
+  ) {
+    if (evRanges.isEmpty) return true;
+    if (_normalizeFuelBucket(v.fuelType) != 'Electric') return false;
+    final raw = (v.mileageDisplay ?? m.bestMileageDisplay ?? '').toLowerCase();
+    final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(raw);
+    if (match == null) return false;
+    final km = double.tryParse(match.group(1)!) ?? 0;
+    for (final r in evRanges) {
+      if (r == '300+ km' && km >= 300) return true;
+      if (r == '400+ km' && km >= 400) return true;
+    }
+    return false;
   }
 
   Future<List<String>> getAvailableBrands({required String category}) async {
@@ -851,16 +1079,25 @@ class CatalogDbService {
 
       final modelStdHay = m.standardFeatures.join(' ').toLowerCase();
 
+      final selectedFuels = criteria.effectiveFuels;
+      final selectedTransmissions = criteria.effectiveTransmissions;
+
       final matchingVariants = allVariants.where((v) {
-        if (criteria.fuel != null &&
-            _normalizeFuelBucket(v.fuelType) != criteria.fuel) {
+        if (selectedFuels.isNotEmpty &&
+            !_matchesAnyFuel(v.fuelType, selectedFuels)) {
           return false;
         }
-        if (criteria.transmission != null &&
-            !_matchesTransmissionBucket(
+        if (selectedTransmissions.isNotEmpty &&
+            !_matchesAnyTransmission(
               v.transmission,
-              criteria.transmission!,
+              selectedTransmissions,
             )) {
+          return false;
+        }
+        if (!_matchesEngineBrackets(v.engineCc, criteria.engineBrackets)) {
+          return false;
+        }
+        if (!_matchesEvRanges(v, m, criteria.evRanges)) {
           return false;
         }
         if (criteria.minBudgetLakh != null &&
