@@ -671,7 +671,8 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                             color: Color(0xFF111827),
                           ),
                         ),
-                        if (station.isGovt)
+                        if (station.source == 'community' ||
+                            station.source == 'verified_pin')
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 7,
@@ -691,7 +692,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                 ),
                                 SizedBox(width: 3),
                                 Text(
-                                  'BESCOM Govt',
+                                  'Verified Pin',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
