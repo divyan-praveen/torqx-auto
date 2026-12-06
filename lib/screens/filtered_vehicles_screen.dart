@@ -610,16 +610,18 @@ class _FilteredVehicleCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 3),
-                    Text(
-                      '${PriceFormatter.formatLakh(exShowroomLakh)} Ex-Showroom',
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0038A8),
+                    if (exShowroomLakh > 0) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        '${PriceFormatter.formatLakh(exShowroomLakh)} Ex-Showroom',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0038A8),
+                        ),
                       ),
-                    ),
-                    if (breakdown.totalOnRoadLakh > 0) ...[
+                    ],
+                    if (exShowroomLakh > 0 && breakdown.totalOnRoadLakh > 0) ...[
                       const SizedBox(height: 1),
                       Text(
                         'Est. On-Road (${breakdown.stateCode}): ${PriceFormatter.formatLakh(breakdown.totalOnRoadLakh)}',

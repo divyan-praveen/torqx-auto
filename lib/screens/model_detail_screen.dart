@@ -1365,35 +1365,45 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               ),
         actions: [
           if (model != null) ...[
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  PriceFormatter.formatLakhRange(
-                    model.startingPriceLakh,
-                    model.maxPriceLakh,
-                    shortLakh: true,
+            if (model.startingPriceLakh > 0 &&
+                PriceFormatter.formatLakhRange(
+                      model.startingPriceLakh,
+                      model.maxPriceLakh,
+                      shortLakh: true,
+                    ) !=
+                    'Price N/A')
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
                   ),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    PriceFormatter.formatLakhRange(
+                      model.startingPriceLakh,
+                      model.maxPriceLakh,
+                      shortLakh: true,
+                    ),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF111827),
+                    ),
                   ),
                 ),
               ),
-            ),
             IconButton(
               icon: const Icon(Icons.share_outlined, color: Color(0xFF111827)),
               onPressed: () {
+                final pricePart = model.startingPriceLakh > 0
+                    ? ' (${model.formattedPrice})'
+                    : '';
                 Share.share(
-                  '${model.displayTitle} (${model.formattedPrice}) — Explore specs & variants on TorqX Auto!',
+                  '${model.displayTitle}$pricePart — Explore specs & variants on TorqX Auto!',
                 );
               },
             ),
@@ -1742,210 +1752,199 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                model.isDiscontinued
-                    ? 'Last Recorded Ex-Showroom'
-                    : 'Ex-Showroom Price',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: model.isDiscontinued
-                      ? const Color(0xFF6B7280)
-                      : const Color(0xFF4B5563),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                hasValidPrice
-                    ? PriceFormatter.formatLakh(exShowroomLakh)
-                    : 'Price N/A',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: hasValidPrice
-                      ? (model.isDiscontinued
-                          ? const Color(0xFF374151)
-                          : const Color(0xFF0038A8))
-                      : const Color(0xFF6B7280),
-                ),
-              ),
-            ],
-          ),
-          if (model.isDiscontinued) ...[
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFDE68A)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 16,
-                    color: Color(0xFFB45309),
+          if (hasValidPrice) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  model.isDiscontinued
+                      ? 'Last Recorded Ex-Showroom'
+                      : 'Ex-Showroom Price',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: model.isDiscontinued
+                        ? const Color(0xFF6B7280)
+                        : const Color(0xFF4B5563),
+                    fontWeight: FontWeight.w500,
                   ),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Discontinued vehicle — price shown is the last recorded estimate.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF92400E),
+                ),
+                Text(
+                  PriceFormatter.formatLakh(exShowroomLakh),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: model.isDiscontinued
+                        ? const Color(0xFF374151)
+                        : const Color(0xFF0038A8),
+                  ),
+                ),
+              ],
+            ),
+            if (model.isDiscontinued) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 16,
+                      color: Color(0xFFB45309),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Discontinued vehicle — price shown is the last recorded estimate.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF92400E),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ] else ...[
-            const SizedBox(height: 8),
-            InkWell(
-            onTap: hasValidPrice
-                ? () => setState(() => _isOnRoadExpanded = !_isOnRoadExpanded)
-                : null,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        const Text(
-                          'On-Road Price',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF111827),
-                          ),
-                        ),
-                        if (hasValidPrice) ...[
-                          GestureDetector(
-                            onTap: _showStatePickerSheet,
-                            child: Container(
+            ] else ...[
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () =>
+                    setState(() => _isOnRoadExpanded = !_isOnRoadExpanded),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            const Text(
+                              'On-Road Price',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: _showStatePickerSheet,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF3F4F6),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFFE5E7EB),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.location_on_outlined,
+                                      size: 13,
+                                      color: Color(0xFF374151),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 110),
+                                      child: Text(
+                                        breakdown.stateName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF374151),
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 14,
+                                      color: Color(0xFF4B5563),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF3F4F6),
+                                color: const Color(0xFFECFDF5),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: const Color(0xFFE5E7EB),
-                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
-                                    Icons.location_on_outlined,
-                                    size: 13,
-                                    color: Color(0xFF374151),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxWidth: 110),
-                                    child: Text(
-                                      breakdown.stateName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF374151),
-                                      ),
+                                  const Text(
+                                    'Breakup',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF059669),
                                     ),
                                   ),
-                                  const Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 14,
-                                    color: Color(0xFF4B5563),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    _isOnRoadExpanded
+                                        ? Icons.keyboard_arrow_up_rounded
+                                        : Icons.keyboard_arrow_down_rounded,
+                                    size: 16,
+                                    color: const Color(0xFF059669),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFECFDF5),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text(
-                                  'Breakup',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                Icon(
-                                  _isOnRoadExpanded
-                                      ? Icons.keyboard_arrow_up_rounded
-                                      : Icons.keyboard_arrow_down_rounded,
-                                  size: 16,
-                                  color: const Color(0xFF059669),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        PriceFormatter.formatLakh(onRoadLakh),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF059669),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    hasValidPrice
-                        ? PriceFormatter.formatLakh(onRoadLakh)
-                        : 'Price N/A',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: hasValidPrice
-                          ? const Color(0xFF059669)
-                          : const Color(0xFF6B7280),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-          AnimatedCrossFade(
-            firstChild: const SizedBox.shrink(),
-            secondChild: hasValidPrice
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: _buildOnRoadBreakdownBox(breakdown),
-                  )
-                : const SizedBox.shrink(),
-            crossFadeState: (_isOnRoadExpanded && hasValidPrice)
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 220),
-          ),
+              AnimatedCrossFade(
+                firstChild: const SizedBox.shrink(),
+                secondChild: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _buildOnRoadBreakdownBox(breakdown),
+                ),
+                crossFadeState: _isOnRoadExpanded
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                duration: const Duration(milliseconds: 220),
+              ),
+            ],
           ],
         ],
       ),
@@ -2538,7 +2537,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               Text(
                                 '${normalizeDisplayFuel(v.fuelType)} • ${v.transmission}'
                                 '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}'
-                                '${model.isDiscontinued ? '\nLast recorded ex-showroom' : '\nEst. On-Road: ${PriceFormatter.formatLakh(variantBreakdown.totalOnRoadLakh)}'}',
+                                '${v.exShowroomPriceLakh > 0 ? (model.isDiscontinued ? '\nLast recorded ex-showroom' : '\nEst. On-Road: ${PriceFormatter.formatLakh(variantBreakdown.totalOnRoadLakh)}') : ''}',
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   color: Color(0xFF6B7280),
@@ -2551,18 +2550,20 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(
-                              PriceFormatter.formatLakh(
-                                v.exShowroomPriceLakh,
-                                shortLakh: true,
+                            if (v.exShowroomPriceLakh > 0) ...[
+                              Text(
+                                PriceFormatter.formatLakh(
+                                  v.exShowroomPriceLakh,
+                                  shortLakh: true,
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                  color: Color(0xFF111827),
+                                ),
                               ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                                color: Color(0xFF111827),
-                              ),
-                            ),
-                            const SizedBox(height: 5),
+                              const SizedBox(height: 5),
+                            ],
                             InkWell(
                               borderRadius: BorderRadius.circular(8),
                               onTap: () async {
@@ -2783,17 +2784,21 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                 color: Color(0xFF111827),
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              PriceFormatter.formatLakh(item.startingPriceLakh),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF111827),
+                            if (item.startingPriceLakh > 0) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                PriceFormatter.formatLakh(
+                                  item.startingPriceLakh,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF111827),
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),

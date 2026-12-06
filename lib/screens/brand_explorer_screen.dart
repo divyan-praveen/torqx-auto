@@ -340,15 +340,18 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                                           ),
                                       ],
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      priceRange,
-                                      style: TextStyle(
-                                        color: theme.colorScheme.primary,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13,
+                                    if (m.startingPriceLakh > 0 &&
+                                        priceRange != 'Price N/A') ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        priceRange,
+                                        style: TextStyle(
+                                          color: theme.colorScheme.primary,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                     const SizedBox(height: 4),
                                     Text(
                                       '${m.fuelTypes.join(', ')} • $vCount ${vCount == 1 ? 'variant' : 'variants'}',

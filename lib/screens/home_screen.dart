@@ -888,20 +888,22 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                           color: Color(0xFF111827),
                                         ),
                                       ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        PriceFormatter.formatLakhRange(
-                                          item.startingPriceLakh,
-                                          item.maxPriceLakh,
+                                      if (item.startingPriceLakh > 0) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          PriceFormatter.formatLakhRange(
+                                            item.startingPriceLakh,
+                                            item.maxPriceLakh,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF374151),
+                                          ),
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF374151),
-                                        ),
-                                      ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -1170,31 +1172,33 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               color: Color(0xFF111827),
             ),
           ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  PriceFormatter.formatLakh(m.startingPriceLakh),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
+          if (m.startingPriceLakh > 0) ...[
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    PriceFormatter.formatLakh(m.startingPriceLakh),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF111827),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 3),
-              const Text(
-                'onwards',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF6B7280),
+                const SizedBox(width: 3),
+                const Text(
+                  'onwards',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF6B7280),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -1469,17 +1473,19 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           color: Color(0xFF111827),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        model.formattedPrice,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF0038A8),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12.5,
+                      if (model.startingPriceLakh > 0) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          model.formattedPrice,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF0038A8),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
                         ),
-                      ),
+                      ],
                       if (showMileage &&
                           model.bestMileageDisplay != null &&
                           model.bestMileageDisplay!.isNotEmpty) ...[
@@ -1579,9 +1585,18 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                 ],
               ),
-              subtitle: Text(
-                '${m.formattedPrice}${m.bestMileageDisplay != null ? ' • ${m.bestMileageDisplay}' : ''}',
-              ),
+              subtitle: (m.startingPriceLakh > 0 ||
+                      (m.bestMileageDisplay != null &&
+                          m.bestMileageDisplay!.isNotEmpty))
+                  ? Text(
+                      [
+                        if (m.startingPriceLakh > 0) m.formattedPrice,
+                        if (m.bestMileageDisplay != null &&
+                            m.bestMileageDisplay!.isNotEmpty)
+                          m.bestMileageDisplay!,
+                      ].join(' • '),
+                    )
+                  : null,
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _openDetail(m),
             ),
