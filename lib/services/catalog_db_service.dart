@@ -130,6 +130,16 @@ class VehicleFilterCriteria {
   }
 }
 
+class VehicleComparisonPair {
+  final CatalogModel left;
+  final CatalogModel right;
+
+  const VehicleComparisonPair({
+    required this.left,
+    required this.right,
+  });
+}
+
 class FilteredVehicleMatch {
   final CatalogModel model;
   final int totalVariantCount;
@@ -1293,5 +1303,135 @@ class CatalogDbService {
     }
 
     return results;
+  }
+
+  /// Returns daily auto-rotated rival pairs for [category] ('car' or 'bike').
+  Future<List<VehicleComparisonPair>> getDailyComparisonPairs({
+    required String category,
+    int limit = 10,
+  }) async {
+    if (limit <= 0) return const [];
+    final db = await database;
+    final normalizedCat = category == 'bike' ? 'bike' : 'car';
+
+    final rows = await db.rawQuery(
+      '''
+      SELECT * FROM models
+      WHERE is_discontinued = 0
+        AND vehicle_category = ?
+        AND starting_price_lakh > 0
+      ORDER BY popularity_rank ASC, id ASC
+      LIMIT 80
+      ''',
+      [normalizedCat],
+    );
+
+    final models = rows.map(CatalogModel.fromMap).toList();
+    if (models.length < 2) return const [];
+
+    final validPairs = <({
+      CatalogModel left,
+      CatalogModel right,
+      int rankSum,
+      double priceDiff,
+    })>[];
+    final seenUnordered = <String>{};
+
+    for (var i = 0; i < models.length; i++) {
+      final a = models[i];
+      final bodyA = (a.bodyType ?? '').trim().toLowerCase();
+      final brandA = a.brand.trim().toLowerCase();
+      if (bodyA.isEmpty || bodyA == 'n/a' || bodyA == 'null') continue;
+
+      for (var j = i + 1; j < models.length; j++) {
+        final b = models[j];
+        if (a.slug == b.slug) continue;
+        final brandB = b.brand.trim().toLowerCase();
+        if (brandA == brandB) continue;
+
+        final bodyB = (b.bodyType ?? '').trim().toLowerCase();
+        if (bodyB.isEmpty || bodyB != bodyA) continue;
+
+        final minP = a.startingPriceLakh * 0.70;
+        final maxP = a.startingPriceLakh * 1.30;
+        if (b.startingPriceLakh < minP || b.startingPriceLakh > maxP) continue;
+
+        final pairKey = a.slug.compareTo(b.slug) < 0
+            ? '${a.slug}|${b.slug}'
+            : '${b.slug}|${a.slug}';
+        if (!seenUnordered.add(pairKey)) continue;
+
+        validPairs.add((
+          left: a,
+          right: b,
+          rankSum: a.popularityRank + b.popularityRank,
+          priceDiff: (a.startingPriceLakh - b.startingPriceLakh).abs(),
+        ));
+      }
+    }
+
+    if (validPairs.isEmpty) return const [];
+
+    validPairs.sort((p1, p2) {
+      final rCmp = p1.rankSum.compareTo(p2.rankSum);
+      if (rCmp != 0) return rCmp;
+      return p1.priceDiff.compareTo(p2.priceDiff);
+    });
+
+    final now = DateTime.now();
+    final daySeed = now.year * 10000 + now.month * 100 + now.day;
+    final n = validPairs.length;
+    final startOffset = daySeed % n;
+
+    // Pick a stride coprime with n so daily rotation visits distinct pairs
+    var stride = (daySeed % 5) + 1;
+    while (stride > 1 && _gcd(stride, n) != 1) {
+      stride++;
+    }
+
+    final rotated = <VehicleComparisonPair>[];
+    for (var k = 0; k < n; k++) {
+      final idx = (startOffset + k * stride) % n;
+      final p = validPairs[idx];
+      rotated.add(VehicleComparisonPair(left: p.left, right: p.right));
+    }
+
+    // Avoid repeating the exact same model across consecutive cards when possible
+    final picked = <VehicleComparisonPair>[];
+    final pickedIndices = <int>{};
+    String? prevLeft;
+    String? prevRight;
+
+    for (var i = 0; i < rotated.length && picked.length < limit; i++) {
+      final candidate = rotated[i];
+      if (candidate.left.slug == prevLeft ||
+          candidate.left.slug == prevRight ||
+          candidate.right.slug == prevLeft ||
+          candidate.right.slug == prevRight) {
+        continue;
+      }
+      picked.add(candidate);
+      pickedIndices.add(i);
+      prevLeft = candidate.left.slug;
+      prevRight = candidate.right.slug;
+    }
+
+    if (picked.length < limit) {
+      for (var i = 0; i < rotated.length && picked.length < limit; i++) {
+        if (pickedIndices.contains(i)) continue;
+        picked.add(rotated[i]);
+      }
+    }
+
+    return picked;
+  }
+
+  int _gcd(int a, int b) {
+    while (b != 0) {
+      final t = a % b;
+      a = b;
+      b = t;
+    }
+    return a;
   }
 }

@@ -10,11 +10,17 @@ import '../utils/price_formatter.dart';
 class CompareScreen extends StatefulWidget {
   final String category;
   final CatalogModel? initialModel;
+  final CatalogModel? initialLeft;
+  final CatalogModel? initialRight;
+  final bool scrollToPopular;
 
   const CompareScreen({
     super.key,
     this.category = 'car',
     this.initialModel,
+    this.initialLeft,
+    this.initialRight,
+    this.scrollToPopular = false,
   });
 
   @override
@@ -22,7 +28,10 @@ class CompareScreen extends StatefulWidget {
 }
 
 class _CompareScreenState extends State<CompareScreen> {
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _popularComparisonsKey = GlobalKey();
   final List<CatalogModel> _selected = [];
+  List<VehicleComparisonPair> _popularPairs = const [];
   List<CatalogVariant> _variants1 = const [];
   List<CatalogVariant> _variants2 = const [];
   CatalogVariant? _selectedVariant1;
@@ -40,6 +49,52 @@ class _CompareScreenState extends State<CompareScreen> {
     super.initState();
     _loadStateCode();
     _loadDefaultComparison();
+    _loadPopularComparisons();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPopularComparisons() async {
+    final pairs = await CatalogDbService.instance.getDailyComparisonPairs(
+      category: widget.category,
+      limit: 10,
+    );
+    if (!mounted) return;
+    setState(() => _popularPairs = pairs);
+  }
+
+  Future<void> _loadPair(VehicleComparisonPair pair) async {
+    final vList1 =
+        await CatalogDbService.instance.getVariantsForModel(pair.left.id);
+    final vList2 =
+        await CatalogDbService.instance.getVariantsForModel(pair.right.id);
+    if (!mounted) return;
+    setState(() {
+      _selected
+        ..clear()
+        ..add(pair.left)
+        ..add(pair.right);
+      _variants1 = vList1;
+      _variants2 = vList2;
+      _selectedVariant1 = vList1.isNotEmpty ? vList1.first : null;
+      _selectedVariant2 = vList2.isNotEmpty ? vList2.first : null;
+      _selectedFuelFilter1 = null;
+      _selectedFuelFilter2 = null;
+      _selectedTransmissionFilter1 = null;
+      _selectedTransmissionFilter2 = null;
+    });
+    _saveComparisonState();
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   Future<void> _loadStateCode() async {
@@ -54,6 +109,7 @@ class _CompareScreenState extends State<CompareScreen> {
     if (oldWidget.category != widget.category) {
       setState(() => _loadingInitial = true);
       _loadDefaultComparison();
+      _loadPopularComparisons();
     }
   }
 
@@ -103,7 +159,12 @@ class _CompareScreenState extends State<CompareScreen> {
     List<CatalogVariant>? vList1;
     List<CatalogVariant>? vList2;
 
-    if (widget.initialModel != null) {
+    if (widget.initialLeft != null && widget.initialRight != null) {
+      chosen.add(widget.initialLeft!);
+      if (widget.initialRight!.id != widget.initialLeft!.id) {
+        chosen.add(widget.initialRight!);
+      }
+    } else if (widget.initialModel != null) {
       chosen.add(widget.initialModel!);
       for (final m in popular) {
         if (m.id != widget.initialModel!.id) {
@@ -191,6 +252,18 @@ class _CompareScreenState extends State<CompareScreen> {
       _selectedTransmissionFilter2 = restoredTx2;
       _loadingInitial = false;
     });
+    if (widget.scrollToPopular) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _popularComparisonsKey.currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
   }
 
   Future<void> _pickVehicle(int slotIndex) async {
@@ -639,6 +712,7 @@ class _CompareScreenState extends State<CompareScreen> {
           : _selected.isEmpty
               ? const Center(child: Text('No vehicles available to compare.'))
               : ListView(
+                  controller: _scrollController,
                   padding: const EdgeInsets.all(16),
                   children: [
                     Row(
@@ -827,8 +901,157 @@ class _CompareScreenState extends State<CompareScreen> {
                         ..._buildCategorizedAccordions(),
                       ],
                     ],
+                    if (_popularPairs.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      _buildPopularComparisonsSection(),
+                    ],
                   ],
                 ),
+    );
+  }
+
+  Widget _buildPopularComparisonsSection() {
+    final isBike = (_selected.isNotEmpty
+            ? _selected.first.vehicleCategory
+            : widget.category) ==
+        'bike';
+    return Column(
+      key: _popularComparisonsKey,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          isBike ? 'POPULAR BIKE COMPARISONS' : 'POPULAR CAR COMPARISONS',
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.6,
+            color: Color(0xFF4B5563),
+          ),
+        ),
+        const SizedBox(height: 10),
+        ..._popularPairs.map((pair) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => _loadPair(pair),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: _buildPopularPairColumn(pair.left)),
+                        Container(
+                          width: 1,
+                          height: 108,
+                          color: const Color(0xFFE5E7EB),
+                        ),
+                        Expanded(child: _buildPopularPairColumn(pair.right)),
+                      ],
+                    ),
+                    Container(
+                      width: 26,
+                      height: 26,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFD1D5DB)),
+                      ),
+                      child: const Text(
+                        'VS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF374151),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildPopularPairColumn(CatalogModel m) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 64,
+            width: double.infinity,
+            child: CachedNetworkImage(
+              imageUrl: m.cardImageUrl,
+              fit: BoxFit.contain,
+              errorWidget: (_, _, _) => Icon(
+                m.vehicleCategory == 'bike'
+                    ? Icons.two_wheeler_rounded
+                    : Icons.directions_car_rounded,
+                size: 32,
+                color: Colors.grey.shade400,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            m.brand,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: Color(0xFF6B7280),
+            ),
+          ),
+          Text(
+            m.modelName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  PriceFormatter.formatLakh(m.startingPriceLakh),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Text(
+                'onwards',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

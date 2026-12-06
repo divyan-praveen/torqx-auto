@@ -5,6 +5,7 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
 import 'brand_explorer_screen.dart';
+import 'compare_screen.dart';
 import 'filtered_vehicles_screen.dart';
 import 'model_detail_screen.dart';
 import 'vehicle_filter_screen.dart';
@@ -31,6 +32,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   HomeFeedData? _feed;
   List<CatalogBrand> _topBrands = const [];
   List<CatalogModel> _recentVehicles = const [];
+  List<VehicleComparisonPair> _dailyComparisons = const [];
   bool _loading = true;
 
   int _popularFilterTabIndex = 0;
@@ -103,6 +105,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       CatalogDbService.instance.getBrands(category: _category),
       CatalogDbService.instance.getRecentVehicles(category: _category),
       CatalogDbService.instance.hasBikeFuel('CNG'),
+      CatalogDbService.instance
+          .getDailyComparisonPairs(category: _category, limit: 8),
     ]);
     if (!mounted) return;
     setState(() {
@@ -110,6 +114,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _topBrands = (results[1] as List<CatalogBrand>).take(8).toList();
       _recentVehicles = results[2] as List<CatalogModel>;
       _hasBikeCng = results[3] as bool;
+      _dailyComparisons = results[4] as List<VehicleComparisonPair>;
       _loading = false;
     });
     _loadPopularPreview();
@@ -140,6 +145,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _popularFilterTabIndex = 0;
       _popularFilterPill = cat == 'bike' ? 'Scooter' : 'SUV';
       _popularPreviewModels = const [];
+      _dailyComparisons = const [];
     });
     widget.onCategoryChanged?.call(cat);
     _loadFeed();
@@ -190,6 +196,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               _buildBrowseByBrandSection(theme),
                               const SizedBox(height: 22),
                               _buildExplorePopularFiltersSection(isCars),
+                              _buildDailyCompareSection(isCars),
                             ],
                           ),
                         ),
@@ -925,6 +932,249 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDailyCompareSection(bool isCars) {
+    if (_dailyComparisons.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    const accentColor = Color(0xFF0038A8);
+    final sectionTitle = isCars ? 'Compare Cars' : 'Compare Bikes';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              sectionTitle,
+              style: const TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF111827),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 224,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _dailyComparisons.length,
+              itemBuilder: (context, index) {
+                final pair = _dailyComparisons[index];
+                return Container(
+                  width: 296,
+                  margin: EdgeInsets.only(
+                    right: index == _dailyComparisons.length - 1 ? 0 : 12,
+                  ),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                  ),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildCompareCardVehicle(pair.left),
+                                ),
+                                Container(
+                                  width: 1,
+                                  height: 112,
+                                  color: const Color(0xFFE5E7EB),
+                                ),
+                                Expanded(
+                                  child: _buildCompareCardVehicle(pair.right),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              width: 26,
+                              height: 26,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFFD1D5DB),
+                                ),
+                              ),
+                              child: const Text(
+                                'VS',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF374151),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => CompareScreen(
+                                  category: _category,
+                                  initialLeft: pair.left,
+                                  initialRight: pair.right,
+                                ),
+                              ),
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: accentColor,
+                            side: const BorderSide(
+                              color: accentColor,
+                              width: 1.2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: Size.zero,
+                          ),
+                          child: Text(
+                            sectionTitle,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CompareScreen(
+                        category: _category,
+                        scrollToPopular: true,
+                      ),
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: accentColor,
+                  side: const BorderSide(color: accentColor, width: 1.2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: const Text(
+                  'More Comparisons',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompareCardVehicle(CatalogModel m) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox(
+            height: 68,
+            width: double.infinity,
+            child: CachedNetworkImage(
+              imageUrl: m.cardImageUrl,
+              fit: BoxFit.contain,
+              errorWidget: (_, _, _) => Icon(
+                m.vehicleCategory == 'bike'
+                    ? Icons.two_wheeler_rounded
+                    : Icons.directions_car_rounded,
+                size: 32,
+                color: Colors.grey.shade400,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            m.brand,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF6B7280),
+            ),
+          ),
+          Text(
+            m.modelName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  PriceFormatter.formatLakh(m.startingPriceLakh),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+              const Text(
+                'onwards',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ],
           ),
         ],
       ),
