@@ -78,16 +78,26 @@ class NearbyGarage {
   }
 }
 
+enum GarageLocationStatus {
+  ready,
+  serviceDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  unavailable,
+}
+
 class GarageSearchResult {
   final List<NearbyGarage> garages;
   final bool usedGps;
   final bool hasError;
+  final GarageLocationStatus locationStatus;
   final String? locationNote;
 
   const GarageSearchResult({
     required this.garages,
     required this.usedGps,
     this.hasError = false,
+    this.locationStatus = GarageLocationStatus.unavailable,
     this.locationNote,
   });
 }
@@ -96,45 +106,128 @@ class GarageFinderService {
   GarageFinderService._();
   static final GarageFinderService instance = GarageFinderService._();
 
-  Future<Position?> _tryGetPosition() async {
+  Future<({GarageLocationStatus status, Position? lastKnown, Position? fresh})>
+      _resolveLocation({
+    void Function(Position pos)? onInstantLastKnown,
+  }) async {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled()
           .timeout(const Duration(seconds: 6));
-      if (!serviceEnabled) return null;
+      if (!serviceEnabled) {
+        return (
+          status: GarageLocationStatus.serviceDisabled,
+          lastKnown: null,
+          fresh: null,
+        );
+      }
 
       var permission = await Geolocator.checkPermission()
           .timeout(const Duration(seconds: 6));
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission()
-            .timeout(const Duration(seconds: 6));
+            .timeout(const Duration(seconds: 15));
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        return null;
+      if (permission == LocationPermission.denied) {
+        return (
+          status: GarageLocationStatus.permissionDenied,
+          lastKnown: null,
+          fresh: null,
+        );
+      }
+      if (permission == LocationPermission.deniedForever) {
+        return (
+          status: GarageLocationStatus.permissionDeniedForever,
+          lastKnown: null,
+          fresh: null,
+        );
       }
 
+      Position? lastKnown;
       try {
-        return await Geolocator.getCurrentPosition(
+        lastKnown = await Geolocator.getLastKnownPosition()
+            .timeout(const Duration(seconds: 3));
+        if (lastKnown != null && onInstantLastKnown != null) {
+          onInstantLastKnown(lastKnown);
+        }
+      } catch (_) {}
+
+      Position? fresh;
+      try {
+        fresh = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 6),
+            timeLimit: Duration(seconds: 8),
           ),
-        ).timeout(const Duration(seconds: 6));
-      } catch (_) {
-        try {
-          return await Geolocator.getLastKnownPosition()
-              .timeout(const Duration(seconds: 3));
-        } catch (_) {
-          return null;
-        }
-      }
+        ).timeout(const Duration(seconds: 8));
+      } catch (_) {}
+
+      final best = fresh ?? lastKnown;
+      return (
+        status: best != null
+            ? GarageLocationStatus.ready
+            : GarageLocationStatus.unavailable,
+        lastKnown: lastKnown,
+        fresh: best,
+      );
     } catch (_) {
-      return null;
+      return (
+        status: GarageLocationStatus.unavailable,
+        lastKnown: null,
+        fresh: null,
+      );
     }
   }
 
-  Future<GarageSearchResult> findNearbyGarages({double radiusKm = 15}) async {
-    final position = await _tryGetPosition();
+  List<NearbyGarage> recalculateDistances(
+    List<NearbyGarage> garages,
+    Position pos,
+  ) {
+    final updated = garages.map((g) {
+      if (g.latitude != null &&
+          g.longitude != null &&
+          (g.latitude != 0 || g.longitude != 0)) {
+        final meters = Geolocator.distanceBetween(
+          pos.latitude,
+          pos.longitude,
+          g.latitude!,
+          g.longitude!,
+        );
+        return NearbyGarage(
+          id: g.id,
+          name: g.name,
+          address: g.address,
+          phone: g.phone,
+          latitude: g.latitude,
+          longitude: g.longitude,
+          distanceKm: ((meters / 1000.0) * 10).round() / 10,
+          vehicleCategories: g.vehicleCategories,
+          serviceSpecializations: g.serviceSpecializations,
+          isVerified: g.isVerified,
+        );
+      }
+      return g;
+    }).toList();
+
+    updated.sort((a, b) {
+      final da = a.distanceKm ?? 99999;
+      final db = b.distanceKm ?? 99999;
+      return da.compareTo(db);
+    });
+    return updated;
+  }
+
+  Future<GarageSearchResult> findNearbyGarages({
+    double radiusKm = 15,
+    void Function(GarageSearchResult preliminary)? onPreliminaryResult,
+  }) async {
+    Position? instantPos;
+    final locFuture = _resolveLocation(
+      onInstantLastKnown: (pos) => instantPos = pos,
+    );
+
+    // Fetch directory right away if we need a fast fallback or wait for loc
+    final loc = await locFuture;
+    final position = loc.fresh ?? instantPos;
 
     if (position != null) {
       final nearbyUri = Uri.parse(
@@ -149,8 +242,9 @@ class GarageFinderService {
             return GarageSearchResult(
               garages: parsed,
               usedGps: true,
+              locationStatus: GarageLocationStatus.ready,
               locationNote:
-                  'Showing garages within ${radiusKm.toInt()} km of your GPS location',
+                  'Showing garages sorted by nearest GPS location',
             );
           }
         }
@@ -167,9 +261,10 @@ class GarageFinderService {
         return GarageSearchResult(
           garages: parsed,
           usedGps: position != null,
+          locationStatus: loc.status,
           locationNote: position != null
-              ? 'Showing verified TorqX garages sorted by distance'
-              : 'GPS unavailable — showing verified TorqX garages',
+              ? 'Showing garages sorted by nearest GPS location'
+              : null,
         );
       }
     } catch (_) {}
@@ -178,6 +273,7 @@ class GarageFinderService {
       garages: const [],
       usedGps: position != null,
       hasError: true,
+      locationStatus: loc.status,
       locationNote:
           'Could not reach server. Check your internet connection and retry.',
     );

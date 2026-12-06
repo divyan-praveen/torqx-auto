@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../services/garage_finder_service.dart';
 
@@ -9,14 +10,30 @@ class SosGaragesScreen extends StatefulWidget {
   State<SosGaragesScreen> createState() => SosGaragesScreenState();
 }
 
-class SosGaragesScreenState extends State<SosGaragesScreen> {
+class SosGaragesScreenState extends State<SosGaragesScreen>
+    with WidgetsBindingObserver {
   GarageSearchResult? _result;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadGarages();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _result?.locationStatus != GarageLocationStatus.ready) {
+      _loadGarages();
+    }
   }
 
   void refreshIfEmpty() {
@@ -138,6 +155,39 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
     }
 
     if (!usedGps) {
+      final status =
+          _result?.locationStatus ?? GarageLocationStatus.unavailable;
+      final String message;
+      final String buttonLabel;
+      final VoidCallback onAction;
+
+      switch (status) {
+        case GarageLocationStatus.serviceDisabled:
+          message = 'Phone GPS is turned off';
+          buttonLabel = 'Open GPS Settings';
+          onAction = () async {
+            await Geolocator.openLocationSettings();
+          };
+          break;
+        case GarageLocationStatus.permissionDeniedForever:
+          message = 'Location permission needed to calculate distance';
+          buttonLabel = 'Allow in Settings';
+          onAction = () async {
+            await Geolocator.openAppSettings();
+          };
+          break;
+        case GarageLocationStatus.permissionDenied:
+          message = 'Location permission needed to calculate distance';
+          buttonLabel = 'Allow';
+          onAction = _loadGarages;
+          break;
+        default:
+          message = 'Location off — turn on GPS to sort by nearest garage';
+          buttonLabel = 'Turn On';
+          onAction = _loadGarages;
+          break;
+      }
+
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
@@ -153,10 +203,10 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
               size: 21,
             ),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Location off — turn on GPS to sort by nearest garage',
-                style: TextStyle(
+                message,
+                style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 12.5,
                   color: Color(0xFF78350F),
@@ -165,7 +215,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
             ),
             const SizedBox(width: 8),
             TextButton(
-              onPressed: _loadGarages,
+              onPressed: onAction,
               style: TextButton.styleFrom(
                 foregroundColor: const Color(0xFFB45309),
                 backgroundColor: Colors.white,
@@ -180,9 +230,9 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                   side: const BorderSide(color: Color(0xFFFCD34D)),
                 ),
               ),
-              child: const Text(
-                'Turn On',
-                style: TextStyle(
+              child: Text(
+                buttonLabel,
+                style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
@@ -367,7 +417,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen> {
                                         ),
                                         const SizedBox(width: 3),
                                         Text(
-                                          '${g.distanceKm!.toStringAsFixed(1)} km',
+                                          '${g.distanceKm!.toStringAsFixed(1)} km away',
                                           style: const TextStyle(
                                             color: Color(0xFF0038A8),
                                             fontWeight: FontWeight.w700,
