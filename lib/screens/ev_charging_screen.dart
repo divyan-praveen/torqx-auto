@@ -17,7 +17,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     'All',
     'Fast DC',
     'AC / Slow',
-    '2-Wheeler',
+    '2W',
   ];
 
   static const List<String> _networks = [
@@ -295,6 +295,148 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     searchCtrl.dispose();
   }
 
+  Future<void> _showNetworkPickerSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD1D5DB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Select Charging Network',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ),
+                    if (_selectedNetwork != 'All Networks')
+                      TextButton(
+                        onPressed: () {
+                          setState(() => _selectedNetwork = 'All Networks');
+                          Navigator.pop(sheetCtx);
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF0038A8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Reset',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ..._networks.map((net) {
+                  final selected = _selectedNetwork == net;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      onTap: () {
+                        setState(() => _selectedNetwork = net);
+                        Navigator.pop(sheetCtx);
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? const Color(0xFFEFF6FF)
+                              : const Color(0xFFF9FAFB),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: selected
+                                ? const Color(0xFFBFDBFE)
+                                : const Color(0xFFE5E7EB),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? const Color(0xFF0038A8)
+                                    : const Color(0xFFE5E7EB),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                net == 'All Networks'
+                                    ? Icons.ev_station_rounded
+                                    : Icons.bolt_rounded,
+                                size: 18,
+                                color: selected
+                                    ? Colors.white
+                                    : const Color(0xFF4B5563),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                net,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: const Color(0xFF111827),
+                                ),
+                              ),
+                            ),
+                            if (selected)
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                size: 20,
+                                color: Color(0xFF0038A8),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   bool _matchesNetwork(EvChargingStation s) {
     final op = s.operatorName.toLowerCase();
     switch (_selectedNetwork) {
@@ -337,7 +479,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
           if (!isFourWheeler) return false;
           return s.isAcType2 || (s.powerKw != null && s.powerKw! < 25);
         }).toList();
-      case '2-Wheeler':
+      case '2W':
         return all
             .where((s) =>
                 s.operatorName.toLowerCase().contains('ather') ||
@@ -594,7 +736,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
           Container(
             width: double.infinity,
             color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -602,63 +744,42 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                   ..._filters.map((f) {
                     final active = _selectedFilter == f;
                     return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(f),
-                        selected: active,
-                        onSelected: (_) => setState(() => _selectedFilter = f),
-                        selectedColor: const Color(0xFF0038A8),
-                        backgroundColor: const Color(0xFFF3F4F6),
-                        side: BorderSide.none,
-                        showCheckmark: false,
-                        labelStyle: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color:
-                              active ? Colors.white : const Color(0xFF374151),
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        onTap: () => setState(() => _selectedFilter = f),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? const Color(0xFF0038A8)
+                                : const Color(0xFFF3F4F6),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            f,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: active
+                                  ? Colors.white
+                                  : const Color(0xFF374151),
+                            ),
+                          ),
                         ),
                       ),
                     );
                   }),
-                  PopupMenuButton<String>(
-                    initialValue: _selectedNetwork,
-                    onSelected: (val) =>
-                        setState(() => _selectedNetwork = val),
-                    itemBuilder: (_) => _networks
-                        .map(
-                          (net) => PopupMenuItem<String>(
-                            value: net,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    net,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: _selectedNetwork == net
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                                if (_selectedNetwork == net)
-                                  const Icon(
-                                    Icons.check_rounded,
-                                    size: 16,
-                                    color: Color(0xFF0038A8),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        )
-                        .toList(),
+                  InkWell(
+                    onTap: _showNetworkPickerSheet,
+                    borderRadius: BorderRadius.circular(20),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: 10,
+                        vertical: 7,
                       ),
                       decoration: BoxDecoration(
                         color: _selectedNetwork != 'All Networks'
@@ -674,7 +795,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                 ? 'Network'
                                 : _selectedNetwork,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: _selectedNetwork != 'All Networks'
                                   ? Colors.white
@@ -683,8 +804,8 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                           ),
                           const SizedBox(width: 2),
                           Icon(
-                            Icons.arrow_drop_down_rounded,
-                            size: 18,
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
                             color: _selectedNetwork != 'All Networks'
                                 ? Colors.white
                                 : const Color(0xFF374151),
