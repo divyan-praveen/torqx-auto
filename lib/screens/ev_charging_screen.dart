@@ -1247,6 +1247,14 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     );
   }
 
+  String _formatDistanceLabel(double distanceKm) {
+    if (distanceKm < 1.0) {
+      final meters = (distanceKm * 1000).round();
+      return '$meters m away';
+    }
+    return '${distanceKm.toStringAsFixed(1)} km away';
+  }
+
   Widget _buildStationCard(EvChargingStation station) {
     final key = _stationKey(station);
     final isExpanded = _expandedStationKey == key;
@@ -1349,7 +1357,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                       ),
                       const SizedBox(width: 3),
                       Text(
-                        '${station.distanceKm!.toStringAsFixed(1)} km away',
+                        _formatDistanceLabel(station.distanceKm!),
                         style: const TextStyle(
                           color: Color(0xFF0038A8),
                           fontWeight: FontWeight.w700,

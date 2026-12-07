@@ -238,6 +238,33 @@ class EvChargingService {
   EvChargingService._();
   static final EvChargingService instance = EvChargingService._();
 
+  static const Duration _osrmCacheTtl = Duration(minutes: 5);
+  final Map<String, ({DateTime expiresAt, Map<String, double> distancesKm})>
+      _osrmDistanceCache = {};
+
+  String _stationCacheKey(EvChargingStation s) =>
+      s.id.isNotEmpty ? s.id : '${s.latitude}_${s.longitude}';
+
+  EvChargingStation _withDistance(EvChargingStation s, double distanceKm) {
+    return EvChargingStation(
+      id: s.id,
+      name: s.name,
+      operatorName: s.operatorName,
+      address: s.address,
+      latitude: s.latitude,
+      longitude: s.longitude,
+      distanceKm: distanceKm,
+      connectorTypes: s.connectorTypes,
+      powerKw: s.powerKw,
+      powerKwDisplay: s.powerKwDisplay,
+      vehicleTypes: s.vehicleTypes,
+      is24x7: s.is24x7,
+      isGovt: s.isGovt,
+      chargerCodes: s.chargerCodes,
+      source: s.source,
+    );
+  }
+
   Future<({GarageLocationStatus status, Position? lastKnown, Position? fresh})>
       _resolveLocation({
     void Function(Position pos)? onInstantLastKnown,
@@ -321,23 +348,81 @@ class EvChargingService {
         s.latitude,
         s.longitude,
       );
-      return EvChargingStation(
-        id: s.id,
-        name: s.name,
-        operatorName: s.operatorName,
-        address: s.address,
-        latitude: s.latitude,
-        longitude: s.longitude,
-        distanceKm: ((meters / 1000.0) * 10).round() / 10,
-        connectorTypes: s.connectorTypes,
-        powerKw: s.powerKw,
-        powerKwDisplay: s.powerKwDisplay,
-        vehicleTypes: s.vehicleTypes,
-        is24x7: s.is24x7,
-        isGovt: s.isGovt,
-        chargerCodes: s.chargerCodes,
-        source: s.source,
-      );
+      return _withDistance(s, meters / 1000.0);
+    }).toList();
+
+    updated.sort(
+      (a, b) => (a.distanceKm ?? 99999).compareTo(b.distanceKm ?? 99999),
+    );
+    return updated;
+  }
+
+  Future<List<EvChargingStation>> _applyOsrmRoadDistances(
+    List<EvChargingStation> stations,
+    Position pos,
+  ) async {
+    if (stations.isEmpty) return stations;
+
+    final gpsKey =
+        '${pos.latitude.toStringAsFixed(3)},${pos.longitude.toStringAsFixed(3)}';
+    final topCount = stations.length > 25 ? 25 : stations.length;
+    final top = stations.sublist(0, topCount);
+
+    Map<String, double>? roadMap;
+    final cached = _osrmDistanceCache[gpsKey];
+    if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
+      final allCached =
+          top.every((s) => cached.distancesKm.containsKey(_stationCacheKey(s)));
+      if (allCached) {
+        roadMap = cached.distancesKm;
+      }
+    }
+
+    if (roadMap == null) {
+      try {
+        final destCoords = top
+            .map((s) => '${s.longitude},${s.latitude}')
+            .join(';');
+        final uri = Uri.parse(
+          'https://router.project-osrm.org/table/v1/driving/${pos.longitude},${pos.latitude};$destCoords?sources=0&annotations=distance',
+        );
+        final resp = await http.get(uri).timeout(const Duration(seconds: 4));
+        if (resp.statusCode == 200) {
+          final decoded = jsonDecode(resp.body);
+          if (decoded is Map<String, dynamic> &&
+              decoded['distances'] is List &&
+              (decoded['distances'] as List).isNotEmpty) {
+            final row = (decoded['distances'] as List).first;
+            if (row is List) {
+              final map = <String, double>{};
+              for (var i = 0; i < top.length && (i + 1) < row.length; i++) {
+                final val = row[i + 1];
+                if (val is num && val.isFinite && val >= 0) {
+                  map[_stationCacheKey(top[i])] = val.toDouble() / 1000.0;
+                }
+              }
+              if (map.isNotEmpty) {
+                roadMap = map;
+                _osrmDistanceCache[gpsKey] = (
+                  expiresAt: DateTime.now().add(_osrmCacheTtl),
+                  distancesKm: map,
+                );
+              }
+            }
+          }
+        }
+      } catch (_) {
+        // Fall back gracefully to straight-line Haversine distances
+      }
+    }
+
+    if (roadMap == null || roadMap.isEmpty) {
+      return stations;
+    }
+
+    final updated = stations.map((s) {
+      final roadKm = roadMap![_stationCacheKey(s)];
+      return roadKm != null ? _withDistance(s, roadKm) : s;
     }).toList();
 
     updated.sort(
@@ -367,7 +452,8 @@ class EvChargingService {
       final resp = await http.get(uri).timeout(const Duration(seconds: 20));
       if (resp.statusCode == 200) {
         final parsed = _parsePayload(resp.body, pos);
-        return (stations: parsed, error: null);
+        final withRoadDistances = await _applyOsrmRoadDistances(parsed, pos);
+        return (stations: withRoadDistances, error: null);
       }
       return (stations: null, error: 'Backend returned HTTP ${resp.statusCode}');
     } catch (e) {
@@ -454,8 +540,10 @@ class EvChargingService {
     }
 
     if (prelimResult != null) {
+      final recalc = _recalculateDistances(prelimResult!.stations, position);
+      final withRoad = await _applyOsrmRoadDistances(recalc, position);
       return EvChargingResult(
-        stations: _recalculateDistances(prelimResult!.stations, position),
+        stations: withRoad,
         usedGps: true,
         locationStatus: GarageLocationStatus.ready,
         locationNote:
