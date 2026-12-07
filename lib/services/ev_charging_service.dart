@@ -39,7 +39,7 @@ class EvChargingStation {
     this.is24x7 = false,
     this.isGovt = false,
     this.chargerCodes = '',
-    this.source = 'overpass',
+    this.source = 'manual',
   });
 
   static double? _parseDouble(dynamic val) {
@@ -66,7 +66,7 @@ class EvChargingStation {
       id: (map['id'] ?? '').toString(),
       name: (map['name'] ?? 'Public EV Charging Station').toString(),
       operatorName: (map['operator'] ?? '').toString().trim(),
-      address: (map['address'] ?? 'OpenStreetMap Charging Location').toString(),
+      address: (map['address'] ?? '').toString().trim(),
       latitude: lat,
       longitude: lng,
       distanceKm: _parseDouble(map['distance_km']),
@@ -77,7 +77,7 @@ class EvChargingStation {
       is24x7: map['is_24x7'] == true || map['is_24x7'] == 1,
       isGovt: map['is_govt'] == true || map['is_govt'] == 1,
       chargerCodes: (map['charger_codes'] ?? '').toString().trim(),
-      source: (map['source'] ?? 'overpass').toString(),
+      source: (map['source'] ?? 'manual').toString(),
     );
   }
 
@@ -242,362 +242,25 @@ class EvChargingService {
     return _recalculateDistances(list, pos);
   }
 
-  List<EvChargingStation> _parseOverpassPayload(String body, Position pos) {
-    final decoded = jsonDecode(body);
-    if (decoded is! Map<String, dynamic>) return const [];
-    final elements = decoded['elements'];
-    if (elements is! List) return const [];
-
-    final list = <EvChargingStation>[];
-    for (final rawEl in elements) {
-      if (rawEl is! Map) continue;
-      final el = Map<String, dynamic>.from(rawEl);
-      final lat = EvChargingStation._parseDouble(el['lat']);
-      final lng = EvChargingStation._parseDouble(el['lon']);
-      if (lat == null || lng == null || !lat.isFinite || !lng.isFinite) {
-        continue;
-      }
-
-      final rawTags = el['tags'];
-      final tags = rawTags is Map
-          ? Map<String, dynamic>.from(rawTags)
-          : const <String, dynamic>{};
-
-      final operatorName =
-          (tags['operator'] ?? tags['brand'] ?? tags['network'] ?? '')
-              .toString()
-              .trim();
-      final rawName = (tags['name'] ?? '').toString().trim();
-      final name = rawName.isNotEmpty
-          ? rawName
-          : '${operatorName.isNotEmpty ? operatorName : 'Public'} EV Charging Station';
-
-      final addrParts = [
-        tags['addr:housenumber'],
-        tags['addr:street'],
-        tags['addr:suburb'] ?? tags['addr:neighbourhood'],
-        tags['addr:city'] ?? tags['addr:town'] ?? tags['addr:district'],
-        tags['addr:state'],
-      ]
-          .map((s) => (s ?? '').toString().trim())
-          .where((s) => s.isNotEmpty)
-          .toList();
-      final address = addrParts.isNotEmpty
-          ? addrParts.join(', ')
-          : ((tags['addr:full'] ?? '').toString().trim().isNotEmpty
-              ? tags['addr:full'].toString().trim()
-              : 'OpenStreetMap Charging Location');
-
-      final connectors = <String>{};
-      double? maxKw;
-      for (final entry in tags.entries) {
-        final lk = entry.key.toLowerCase();
-        final lv = entry.value.toString().toLowerCase();
-        if (lk.startsWith('socket:')) {
-          final parts = lk.split(':');
-          final socketKey = parts.length > 1 ? parts[1] : '';
-          if (parts.length == 2 && lv != 'no') {
-            if (socketKey.contains('ccs') || socketKey == 'type2_combo') {
-              connectors.add('CCS2');
-            } else if (socketKey == 'type2') {
-              connectors.add('Type 2 AC');
-            } else if (socketKey == 'chademo') {
-              connectors.add('CHAdeMO');
-            } else if (socketKey.contains('bharat_dc')) {
-              connectors.add('Bharat DC-001');
-            } else if (socketKey.contains('bharat_ac') ||
-                socketKey == 'schuko' ||
-                socketKey.contains('type1')) {
-              connectors.add('AC Socket');
-            }
-          }
-          if (parts.length > 2 && parts[2] == 'output') {
-            final m = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(lv);
-            if (m != null) {
-              final kw = double.tryParse(m.group(1)!);
-              if (kw != null && (maxKw == null || kw > maxKw)) maxKw = kw;
-            }
-          }
-        }
-      }
-      if (connectors.isEmpty) {
-        connectors.add(maxKw != null && maxKw >= 20 ? 'CCS2' : 'Type 2 AC');
-      }
-
-      final vehicleTypes = <String>[];
-      if (tags['motorcycle'] == 'yes' ||
-          tags['scooter'] == 'yes' ||
-          tags['moped'] == 'yes' ||
-          tags['bicycle'] == 'yes') {
-        vehicleTypes.add('2-Wheeler');
-      }
-      if (tags['motorcar'] == 'yes' || tags['car'] == 'yes') {
-        vehicleTypes.add('4-Wheeler');
-      }
-      if (vehicleTypes.isEmpty) {
-        vehicleTypes.addAll(const ['4-Wheeler', '2-Wheeler']);
-      }
-
-      list.add(
-        EvChargingStation(
-          id: '${el['type'] ?? 'node'}-${el['id'] ?? ''}',
-          name: name,
-          operatorName: operatorName,
-          address: address,
-          latitude: lat,
-          longitude: lng,
-          connectorTypes: connectors.toList(),
-          powerKw: maxKw,
-          vehicleTypes: vehicleTypes,
-          is24x7: (tags['opening_hours'] ?? '').toString().trim() == '24/7',
-        ),
-      );
-    }
-
-    return _recalculateDistances(list, pos);
-  }
-
-  String _normalizeDirectoryStandard(String raw) {
-    final s = raw.trim().toUpperCase();
-    if (s.contains('CCS')) return 'CCS2';
-    if (s.contains('CHADEMO')) return 'CHAdeMO';
-    if (s.contains('LEV_DC')) return 'LEV DC';
-    if (s.contains('LEV_AC')) return 'LEV AC';
-    if (s.contains('BHARAT_DC')) return 'Bharat DC-001';
-    if (s.contains('BHARAT_AC')) return 'Bharat AC-001';
-    if (s.contains('TYPE_2') || s.contains('TYPE2') || s == 'AC_TYPE_2') {
-      return 'Type 2 AC';
-    }
-    return raw.trim();
-  }
-
-  List<EvChargingStation> _parseBeeDirectoryPayload(
-    String body,
-    Position pos,
-  ) {
-    final decoded = jsonDecode(body);
-    List<dynamic>? rawList;
-    if (decoded is List) {
-      rawList = decoded;
-    } else if (decoded is Map<String, dynamic>) {
-      if (decoded['data'] is List) {
-        rawList = decoded['data'] as List;
-      } else if (decoded['stations'] is List) {
-        rawList = decoded['stations'] as List;
-      }
-    }
-    if (rawList == null) return const [];
-
-    final list = <EvChargingStation>[];
-    for (final item in rawList) {
-      if (item is! Map) continue;
-      final s = Map<String, dynamic>.from(item);
-      final lat = EvChargingStation._parseDouble(s['lat'] ?? s['latitude']);
-      final lng = EvChargingStation._parseDouble(s['lng'] ?? s['longitude']);
-      if (lat == null ||
-          lng == null ||
-          !lat.isFinite ||
-          !lng.isFinite ||
-          lat == 0 ||
-          lng == 0) {
-        continue;
-      }
-
-      final opRaw = (s['operator'] ?? s['cpo_name'] ?? '').toString().trim();
-      final operatorName = opRaw.isNotEmpty ? opRaw : 'Public Network';
-      final rawName = (s['name'] ?? s['station_name'] ?? '').toString().trim();
-      final name = rawName.isNotEmpty
-          ? rawName
-          : '$operatorName EV Charging Station';
-
-      final addrParts = [s['address'], s['locality'], s['city']]
-          .map((e) => (e ?? '').toString().trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-      final fallbackParts = [s['district'], s['state']]
-          .map((e) => (e ?? '').toString().trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-      final address = addrParts.isNotEmpty
-          ? addrParts.join(', ')
-          : (fallbackParts.isNotEmpty
-              ? fallbackParts.join(', ')
-              : 'India EV Charging Location');
-
-      final rawStds = s['standards'] is List
-          ? (s['standards'] as List)
-          : (s['connector_types'] is List
-              ? (s['connector_types'] as List)
-              : const []);
-      final connectors = <String>{};
-      for (final st in rawStds) {
-        final norm = _normalizeDirectoryStandard(st.toString());
-        if (norm.isNotEmpty) connectors.add(norm);
-      }
-
-      final powerKw =
-          EvChargingStation._parseDouble(s['max_power_kw'] ?? s['power_kw']);
-      if (connectors.isEmpty) {
-        connectors.add(powerKw != null && powerKw >= 20 ? 'CCS2' : 'Type 2 AC');
-      }
-
-      final classes = s['vehicle_classes'] is List
-          ? (s['vehicle_classes'] as List)
-              .map((e) => e.toString().toLowerCase())
-              .toList()
-          : const <String>[];
-      final stdUpper =
-          rawStds.map((e) => e.toString().toUpperCase()).toList();
-
-      final vehicleSet = <String>{};
-      if (classes.any((c) =>
-              c.contains('two') ||
-              c.contains('2w') ||
-              c.contains('scooter') ||
-              c.contains('bike')) ||
-          stdUpper.any((st) => st.contains('LEV_AC') || st.contains('LEV_DC'))) {
-        vehicleSet.add('2-Wheeler');
-      }
-      if (classes.any((c) =>
-              c.contains('car') || c.contains('four') || c.contains('4w')) ||
-          stdUpper.any((st) => st.contains('CCS') || st.contains('CHADEMO'))) {
-        vehicleSet.add('4-Wheeler');
-      }
-      if (vehicleSet.isEmpty) {
-        vehicleSet.addAll(const ['2-Wheeler', '4-Wheeler']);
-      }
-
-      list.add(
-        EvChargingStation(
-          id: 'bee-${s['id'] ?? '${lat.toStringAsFixed(5)}-${lng.toStringAsFixed(5)}'}',
-          name: name,
-          operatorName: operatorName,
-          address: address,
-          latitude: lat,
-          longitude: lng,
-          connectorTypes: connectors.toList(),
-          powerKw: powerKw,
-          vehicleTypes: vehicleSet.toList(),
-          source: 'bee_directory',
-        ),
-      );
-    }
-
-    return _recalculateDistances(list, pos);
-  }
-
   Future<({List<EvChargingStation>? stations, String? error})>
-      _fetchFromBackendOrOverpass(Position pos, double radiusKm) async {
-    String? lastError;
-
-    // 1. Primary: TorqX Backend (with 20s timeout for Render cold starts)
+      _fetchFromBackend(Position pos, double radiusKm) async {
     try {
       final uri = Uri.parse(
         '${ApiConfig.baseUrl}/ev-stations/nearby?lat=${pos.latitude}&lng=${pos.longitude}&radius=$radiusKm',
       );
       final resp = await http.get(uri).timeout(const Duration(seconds: 20));
       if (resp.statusCode == 200) {
-        final decoded = jsonDecode(resp.body);
-        final source = decoded is Map ? decoded['source'] : null;
         final parsed = _parsePayload(resp.body, pos);
-        if (parsed.isNotEmpty || source != 'fallback') {
-          return (stations: parsed, error: null);
-        }
-        lastError = 'Backend EV directory mirrors busy';
-      } else {
-        lastError = 'Backend returned HTTP ${resp.statusCode}';
+        return (stations: parsed, error: null);
       }
+      return (stations: null, error: 'Backend returned HTTP ${resp.statusCode}');
     } catch (e) {
-      lastError = 'Backend error: $e';
+      return (stations: null, error: 'Backend error: $e');
     }
-
-    // 2. Direct Client Fallback: India EV Public Directory API + Overpass mirrors in parallel
-    Future<List<EvChargingStation>?> fetchDirectoryFallback() async {
-      try {
-        final dirUri = Uri.parse(
-          'https://ev-charging-stations-api.vercel.app/v1/stations/near?lat=${pos.latitude}&lng=${pos.longitude}&radius=12&limit=50',
-        );
-        final resp = await http.get(
-          dirUri,
-          headers: const {'Accept': 'application/json'},
-        ).timeout(const Duration(seconds: 10));
-        if (resp.statusCode == 200) {
-          return _parseBeeDirectoryPayload(resp.body, pos);
-        }
-        lastError = 'EV Directory returned HTTP ${resp.statusCode}';
-      } catch (e) {
-        lastError = 'EV Directory fallback error: $e';
-      }
-      return null;
-    }
-
-    Future<List<EvChargingStation>?> fetchOverpassFallback() async {
-      final radiusMeters = (radiusKm * 1000).round();
-      final query =
-          '[out:json][timeout:6];node["amenity"="charging_station"](around:$radiusMeters,${pos.latitude},${pos.longitude});out body;';
-      const mirrors = [
-        'https://overpass.kumi.systems/api/interpreter',
-        'https://overpass-api.de/api/interpreter',
-        'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-      ];
-
-      for (final mirror in mirrors) {
-        try {
-          final resp = await http
-              .post(
-                Uri.parse(mirror),
-                headers: {
-                  'Content-Type': 'application/x-www-form-urlencoded',
-                  'User-Agent':
-                      'TorqXAuto-EVFinder/1.0 (https://torqx-backend.onrender.com; support@torqxauto.com)',
-                  'Accept': 'application/json, text/plain, */*',
-                  'Referer': 'https://torqx-backend.onrender.com/',
-                },
-                body: 'data=${Uri.encodeQueryComponent(query)}',
-              )
-              .timeout(const Duration(seconds: 6));
-          if (resp.statusCode == 200) {
-            return _parseOverpassPayload(resp.body, pos);
-          }
-          lastError = 'Overpass ($mirror) returned HTTP ${resp.statusCode}';
-        } catch (e) {
-          lastError = 'Overpass fallback error: $e';
-        }
-      }
-      return null;
-    }
-
-    final results = await Future.wait([
-      fetchDirectoryFallback(),
-      fetchOverpassFallback(),
-    ]);
-    final dirStations = results[0];
-    final osmStations = results[1];
-
-    if (dirStations != null || osmStations != null) {
-      final merged = <EvChargingStation>[...?dirStations];
-      for (final osm in osmStations ?? const <EvChargingStation>[]) {
-        final isDuplicate = merged.any((existing) {
-          final meters = Geolocator.distanceBetween(
-            existing.latitude,
-            existing.longitude,
-            osm.latitude,
-            osm.longitude,
-          );
-          return meters <= 60;
-        });
-        if (!isDuplicate) {
-          merged.add(osm);
-        }
-      }
-      return (stations: _recalculateDistances(merged, pos), error: null);
-    }
-
-    return (stations: null, error: lastError);
   }
 
   Future<EvChargingResult> findNearbyStations({
-    double radiusKm = 12,
+    double radiusKm = 25,
     double? customLat,
     double? customLng,
     String? customLabel,
@@ -616,7 +279,7 @@ class EvChargingService {
         speed: 0,
         speedAccuracy: 0,
       );
-      final res = await _fetchFromBackendOrOverpass(customPos, radiusKm);
+      final res = await _fetchFromBackend(customPos, radiusKm);
       if (res.stations != null) {
         final label = (customLabel ?? '').trim().isNotEmpty
             ? customLabel!.trim()
@@ -646,7 +309,7 @@ class EvChargingService {
       onInstantLastKnown: (pos) {
         if (onPreliminaryResult == null) return;
         prelimFetch = () async {
-          final res = await _fetchFromBackendOrOverpass(pos, radiusKm);
+          final res = await _fetchFromBackend(pos, radiusKm);
           if (res.stations != null) {
             prelimResult = EvChargingResult(
               stations: res.stations!,
@@ -684,7 +347,7 @@ class EvChargingService {
       );
     }
 
-    final res = await _fetchFromBackendOrOverpass(position, radiusKm);
+    final res = await _fetchFromBackend(position, radiusKm);
     if (res.stations != null) {
       return EvChargingResult(
         stations: res.stations!,

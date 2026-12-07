@@ -476,7 +476,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             Expanded(
               child: Text(
                 _result?.locationNote ??
-                    'Showing EV chargers within 12 km of ${_selectedCity?.name ?? 'My Location'}',
+                    'Showing EV chargers within 25 km of ${_selectedCity?.name ?? 'My Location'}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 12.5,
@@ -601,21 +601,54 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                             padding: const EdgeInsets.symmetric(vertical: 40),
                             child: Column(
                               children: [
-                                Text(
-                                  (_result?.usedGps ?? false)
-                                      ? 'No EV charging stations found for this filter nearby.'
-                                      : 'Enable GPS to see nearby EV charging stations.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.grey.shade700),
+                                Icon(
+                                  Icons.ev_station_outlined,
+                                  size: 44,
+                                  color: Colors.grey.shade400,
                                 ),
                                 const SizedBox(height: 12),
-                                OutlinedButton.icon(
-                                  onPressed: _loadStations,
-                                  icon: const Icon(
-                                    Icons.refresh_rounded,
-                                    size: 18,
+                                Text(
+                                  (_result?.usedGps ?? false)
+                                      ? ((_result?.stations.isEmpty ?? true)
+                                          ? 'No EV charging stations added in this area yet'
+                                          : 'No EV charging stations found for this filter nearby.')
+                                      : 'Enable GPS to see nearby EV charging stations.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.grey.shade700,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
                                   ),
-                                  label: const Text('Refresh'),
+                                ),
+                                const SizedBox(height: 14),
+                                Wrap(
+                                  spacing: 10,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: _loadStations,
+                                      icon: const Icon(
+                                        Icons.refresh_rounded,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Refresh'),
+                                    ),
+                                    if (_result?.usedGps ?? false)
+                                      ElevatedButton.icon(
+                                        onPressed: _showAddChargerSheet,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFF0038A8),
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.add_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Add Charger'),
+                                      ),
+                                  ],
                                 ),
                               ],
                             ),
