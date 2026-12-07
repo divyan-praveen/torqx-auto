@@ -15,10 +15,13 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     with WidgetsBindingObserver {
   static const List<String> _filters = [
     'All',
+    'Statiq',
+    'Ather Grid',
+    'Tata Power',
+    'Zeon',
+    'Shell',
     'Fast DC',
-    'AC Type 2',
     '2-Wheeler',
-    'Fuel Station',
   ];
 
   EvChargingResult? _result;
@@ -297,14 +300,30 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   List<EvChargingStation> _filteredStations() {
     final all = _result?.stations ?? const <EvChargingStation>[];
     switch (_selectedFilter) {
+      case 'Statiq':
+        return all
+            .where((s) => s.operatorName.toLowerCase().contains('statiq'))
+            .toList();
+      case 'Ather Grid':
+        return all
+            .where((s) => s.operatorName.toLowerCase().contains('ather'))
+            .toList();
+      case 'Tata Power':
+        return all
+            .where((s) => s.operatorName.toLowerCase().contains('tata'))
+            .toList();
+      case 'Zeon':
+        return all
+            .where((s) => s.operatorName.toLowerCase().contains('zeon'))
+            .toList();
+      case 'Shell':
+        return all
+            .where((s) => s.operatorName.toLowerCase().contains('shell'))
+            .toList();
       case 'Fast DC':
         return all.where((s) => s.isFastDc).toList();
-      case 'AC Type 2':
-        return all.where((s) => s.isAcType2).toList();
       case '2-Wheeler':
         return all.where((s) => s.supportsTwoWheeler).toList();
-      case 'Fuel Station':
-        return all.where(_isFuelStationOperator).toList();
       default:
         return all;
     }
