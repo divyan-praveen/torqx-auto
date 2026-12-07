@@ -289,18 +289,6 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     searchCtrl.dispose();
   }
 
-  bool _isFuelStationOperator(EvChargingStation s) {
-    final combined = '${s.operatorName} ${s.name}'.toLowerCase();
-    return combined.contains('shell') ||
-        combined.contains('indianoil') ||
-        combined.contains('indian oil') ||
-        combined.contains('bpcl') ||
-        combined.contains('edrive') ||
-        combined.contains('jio-bp') ||
-        combined.contains('reliance bp') ||
-        combined.contains('hpcl');
-  }
-
   List<EvChargingStation> _filteredStations() {
     final all = _result?.stations ?? const <EvChargingStation>[];
     switch (_selectedFilter) {
@@ -1063,9 +1051,6 @@ class _EvChargingScreenState extends State<EvChargingScreen>
 
     final isOpen = detail?.isOpen ?? 'Open Now';
     final operationalTime = detail?.operationalTime ?? '24 hours';
-    final detailAddress = (detail?.address ?? '').trim();
-    final showExtraAddress = detailAddress.isNotEmpty &&
-        detailAddress.toLowerCase() != station.address.trim().toLowerCase();
     final chargers = detail?.chargers ?? const <EvChargerDetail>[];
 
     return Column(
@@ -1113,17 +1098,6 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             ),
           ],
         ),
-        if (showExtraAddress) ...[
-          const SizedBox(height: 8),
-          Text(
-            detailAddress,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: Color(0xFF4B5563),
-              height: 1.35,
-            ),
-          ),
-        ],
         const SizedBox(height: 12),
         if (errorMsg != null && chargers.isEmpty)
           Container(
@@ -1276,6 +1250,9 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   Widget _buildStationCard(EvChargingStation station) {
     final key = _stationKey(station);
     final isExpanded = _expandedStationKey == key;
+    final cachedDetail = _stationDetailsCache[key];
+    final detailAddr = (cachedDetail?.address ?? '').trim();
+    final displayAddress = detailAddr.isNotEmpty ? detailAddr : station.address;
     final connectorLabel = station.connectorTypes.isNotEmpty
         ? '${station.connectorTypes.join(' • ')}${station.powerKw != null ? ' (${station.powerKw! % 1 == 0 ? station.powerKw!.toInt() : station.powerKw!.toStringAsFixed(1)} kW)' : ''}'
         : 'Type 2 AC';
@@ -1350,51 +1327,6 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                           ),
                       ],
                     ),
-                    if (station.operatorName.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Builder(
-                        builder: (context) {
-                          final isFuel = _isFuelStationOperator(station);
-                          final badgeBg = isFuel
-                              ? const Color(0xFFFEF3C7)
-                              : const Color(0xFFECFDF5);
-                          final badgeFg = isFuel
-                              ? const Color(0xFFB45309)
-                              : const Color(0xFF047857);
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeBg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  isFuel
-                                      ? Icons.local_gas_station_rounded
-                                      : Icons.ev_station_rounded,
-                                  size: 13,
-                                  color: badgeFg,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  station.operatorName,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: badgeFg,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -1430,14 +1362,16 @@ class _EvChargingScreenState extends State<EvChargingScreen>
               ],
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            station.address,
-            style: const TextStyle(
-              color: Color(0xFF4B5563),
-              fontSize: 13,
+          if (displayAddress.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              displayAddress,
+              style: const TextStyle(
+                color: Color(0xFF4B5563),
+                fontSize: 13,
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 6,
