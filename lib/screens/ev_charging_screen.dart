@@ -951,6 +951,441 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     }
   }
 
+  Future<void> _showStationDetailSheet(EvChargingStation station) async {
+    final numericId = station.numericId;
+    final Future<EvStationDetail> detailFuture = numericId != null
+        ? EvChargingService.instance.fetchStationDetails(numericId)
+        : Future.value(
+            EvStationDetail(
+              name: station.name,
+              operatorName: station.operatorName,
+              address: station.address,
+              isOpen: 'Open Now',
+              operationalTime: '24 hours',
+              chargers: [
+                EvChargerDetail(
+                  chargerName: '${station.operatorName} Charger',
+                  type: station.isFastDc ? 'DC' : 'AC',
+                  powerRating: station.powerKw,
+                  connectors: (station.connectorTypes.isNotEmpty
+                          ? station.connectorTypes
+                          : const ['Type 2 AC'])
+                      .asMap()
+                      .entries
+                      .map(
+                        (e) => EvConnectorDetail(
+                          displayId: e.key + 1,
+                          connectorType: e.value,
+                          availability: true,
+                          status: 'available',
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
+          );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.72,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (_, scrollController) {
+            return FutureBuilder<EvStationDetail>(
+              future: detailFuture,
+              builder: (context, snapshot) {
+                return Column(
+                  children: [
+                    const SizedBox(height: 12),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD1D5DB),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    Expanded(
+                      child: snapshot.connectionState == ConnectionState.waiting
+                          ? const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(32),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    CircularProgressIndicator(),
+                                    SizedBox(height: 14),
+                                    Text(
+                                      'Fetching live charger & gun status...',
+                                      style: TextStyle(
+                                        color: Color(0xFF6B7280),
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : _buildDetailSheetBody(
+                              station,
+                              snapshot.data,
+                              snapshot.error,
+                              scrollController,
+                            ),
+                    ),
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () => EvChargingService.instance
+                                .openDirections(station),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF0038A8),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.directions_rounded, size: 19),
+                            label: const Text(
+                              'Directions',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailSheetBody(
+    EvChargingStation station,
+    EvStationDetail? detail,
+    Object? error,
+    ScrollController scrollController,
+  ) {
+    final name = detail?.name ?? station.name;
+    final operatorName = detail?.operatorName.isNotEmpty == true
+        ? detail!.operatorName
+        : station.operatorName;
+    final address =
+        detail?.address.isNotEmpty == true ? detail!.address : station.address;
+    final isOpen = detail?.isOpen ?? 'Open Now';
+    final operationalTime = detail?.operationalTime ?? '24 hours';
+    final rating = detail?.rating;
+    final reviewCount = detail?.reviewCount ?? 0;
+    final externalId = detail?.externalId;
+    final chargers = detail?.chargers ?? const <EvChargerDetail>[];
+
+    return ListView(
+      controller: scrollController,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (operatorName.isNotEmpty)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  operatorName,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF047857),
+                  ),
+                ),
+              ),
+            if (externalId != null)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'ID · $externalId',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF4B5563),
+                  ),
+                ),
+              ),
+            if (rating != null && rating > 0)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      size: 14,
+                      color: Color(0xFFD97706),
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      reviewCount > 0
+                          ? '${rating.toStringAsFixed(2)} ($reviewCount)'
+                          : rating.toStringAsFixed(1),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF92400E),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          name,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF111827),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.circle,
+                    size: 8,
+                    color: Color(0xFF10B981),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    isOpen,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF047857),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              operationalTime,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF374151),
+              ),
+            ),
+          ],
+        ),
+        if (address.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            address,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF4B5563),
+              height: 1.35,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        if (error != null && chargers.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'Could not fetch live gun status right now. Tap Directions to navigate.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF991B1B)),
+            ),
+          )
+        else
+          ...chargers.map(_buildChargerBlock),
+      ],
+    );
+  }
+
+  Widget _buildChargerBlock(EvChargerDetail charger) {
+    final powerLabel = charger.powerRating != null
+        ? '${charger.type} | ${charger.powerRating! % 1 == 0 ? charger.powerRating!.toInt() : charger.powerRating!.toStringAsFixed(1)} kW'
+        : charger.type;
+    final tariffText = (charger.priceWithCurrency ?? '').trim();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            charger.chargerName,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                powerLabel,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0038A8),
+                ),
+              ),
+              if (tariffText.isNotEmpty)
+                Text(
+                  '$tariffText / kWh',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+            ],
+          ),
+          if (charger.connectors.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: charger.connectors.map(_buildConnectorGunCard).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConnectorGunCard(EvConnectorDetail conn) {
+    final Color bg;
+    final Color border;
+    final Color fg;
+    final String statusLabel;
+
+    if (conn.availability) {
+      bg = const Color(0xFFECFDF5);
+      border = const Color(0xFFA7F3D0);
+      fg = const Color(0xFF059669);
+      statusLabel = 'Available';
+    } else if (conn.status == 'charging') {
+      bg = const Color(0xFFEFF6FF);
+      border = const Color(0xFFBFDBFE);
+      fg = const Color(0xFF1D4ED8);
+      statusLabel = 'Charging';
+    } else {
+      bg = const Color(0xFFFEF2F2);
+      border = const Color(0xFFFECACA);
+      fg = const Color(0xFFDC2626);
+      statusLabel = conn.status == 'faulted'
+          ? (conn.errorMessage.isNotEmpty
+              ? 'Faulted · ${conn.errorMessage}'
+              : 'Faulted')
+          : (conn.errorMessage.isNotEmpty ? conn.errorMessage : 'Unavailable');
+    }
+
+    return Container(
+      width: 155,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Connector ${conn.displayId}',
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF4B5563),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            conn.connectorType,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            statusLabel,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStationCard(EvChargingStation station) {
     final connectorLabel = station.connectorTypes.isNotEmpty
         ? '${station.connectorTypes.join(' • ')}${station.powerKw != null ? ' (${station.powerKw! % 1 == 0 ? station.powerKw!.toInt() : station.powerKw!.toStringAsFixed(1)} kW)' : ''}'
@@ -958,15 +1393,19 @@ class _EvChargingScreenState extends State<EvChargingScreen>
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: InkWell(
+        onTap: () => _showStationDetailSheet(station),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1173,6 +1612,8 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

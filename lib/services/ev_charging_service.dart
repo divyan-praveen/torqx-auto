@@ -96,9 +96,125 @@ class EvChargingStation {
     });
   }
 
+  int? get numericId =>
+      int.tryParse(id.replaceFirst(RegExp(r'^db-', caseSensitive: false), ''));
+
   bool get supportsTwoWheeler {
     return vehicleTypes.any((v) => v.toLowerCase().contains('2-wheeler')) ||
         (powerKw != null && powerKw! <= 15);
+  }
+}
+
+class EvConnectorDetail {
+  final int displayId;
+  final String connectorType;
+  final bool availability;
+  final String status;
+  final String errorMessage;
+
+  const EvConnectorDetail({
+    required this.displayId,
+    required this.connectorType,
+    required this.availability,
+    required this.status,
+    this.errorMessage = '',
+  });
+
+  factory EvConnectorDetail.fromMap(Map<String, dynamic> map) {
+    final avail = map['availability'] == true || map['availability'] == 1;
+    return EvConnectorDetail(
+      displayId: int.tryParse((map['display_id'] ?? '1').toString()) ?? 1,
+      connectorType: (map['connector_type'] ?? 'CCS-2').toString(),
+      availability: avail,
+      status: (map['status'] ?? (avail ? 'available' : 'unavailable'))
+          .toString()
+          .toLowerCase(),
+      errorMessage: (map['error_message'] ?? '').toString().trim(),
+    );
+  }
+}
+
+class EvChargerDetail {
+  final String chargerName;
+  final String type;
+  final double? powerRating;
+  final String? priceWithCurrency;
+  final double? price;
+  final List<EvConnectorDetail> connectors;
+
+  const EvChargerDetail({
+    required this.chargerName,
+    required this.type,
+    this.powerRating,
+    this.priceWithCurrency,
+    this.price,
+    required this.connectors,
+  });
+
+  factory EvChargerDetail.fromMap(Map<String, dynamic> map) {
+    final rawConns = map['connectors'];
+    final conns = rawConns is List
+        ? rawConns
+            .whereType<Map>()
+            .map((c) => EvConnectorDetail.fromMap(Map<String, dynamic>.from(c)))
+            .toList()
+        : const <EvConnectorDetail>[];
+    return EvChargerDetail(
+      chargerName: (map['charger_name'] ?? 'EV Charger').toString(),
+      type: (map['type'] ?? 'DC').toString(),
+      powerRating: EvChargingStation._parseDouble(map['power_rating']),
+      priceWithCurrency: map['price_with_currency']?.toString(),
+      price: EvChargingStation._parseDouble(map['price']),
+      connectors: conns,
+    );
+  }
+}
+
+class EvStationDetail {
+  final dynamic externalId;
+  final String name;
+  final String operatorName;
+  final String address;
+  final String isOpen;
+  final String operationalTime;
+  final double? rating;
+  final int reviewCount;
+  final String? bannerUrl;
+  final List<EvChargerDetail> chargers;
+
+  const EvStationDetail({
+    this.externalId,
+    required this.name,
+    required this.operatorName,
+    required this.address,
+    required this.isOpen,
+    required this.operationalTime,
+    this.rating,
+    this.reviewCount = 0,
+    this.bannerUrl,
+    required this.chargers,
+  });
+
+  factory EvStationDetail.fromMap(Map<String, dynamic> map) {
+    final rawChargers = map['chargers'];
+    final chargers = rawChargers is List
+        ? rawChargers
+            .whereType<Map>()
+            .map((c) => EvChargerDetail.fromMap(Map<String, dynamic>.from(c)))
+            .toList()
+        : const <EvChargerDetail>[];
+    return EvStationDetail(
+      externalId: map['external_id'],
+      name: (map['name'] ?? 'EV Charging Station').toString(),
+      operatorName: (map['operator'] ?? 'Public Network').toString(),
+      address: (map['address'] ?? '').toString(),
+      isOpen: (map['is_open'] ?? 'Open Now').toString(),
+      operationalTime: (map['operational_time'] ?? '24 hours').toString(),
+      rating: EvChargingStation._parseDouble(map['rating']),
+      reviewCount: int.tryParse((map['review_count'] ?? '0').toString()) ?? 0,
+      bannerUrl: map['banner_url']?.toString(),
+      chargers: chargers,
+    );
   }
 }
 
@@ -437,6 +553,18 @@ class EvChargingService {
         error: 'Could not save charger: $e',
       );
     }
+  }
+
+  Future<EvStationDetail> fetchStationDetails(int stationId) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/ev-stations/$stationId/details');
+    final resp = await http.get(uri).timeout(const Duration(seconds: 15));
+    if (resp.statusCode == 200) {
+      final decoded = jsonDecode(resp.body);
+      if (decoded is Map<String, dynamic> && decoded['success'] == true) {
+        return EvStationDetail.fromMap(decoded);
+      }
+    }
+    throw Exception('Failed to load station details (HTTP ${resp.statusCode})');
   }
 
   Future<bool> openDirections(EvChargingStation station) async {
