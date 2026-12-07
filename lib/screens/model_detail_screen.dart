@@ -8,6 +8,7 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/torqx_brand_header.dart';
 import 'compare_screen.dart';
 import 'variant_detail_screen.dart';
 import 'vehicle_360_screen.dart';
@@ -1319,111 +1320,21 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFF2F3F5),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF111827)),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        title: model == null
-            ? null
-            : Row(
-                children: [
-                  Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFFE5E7EB),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_brandLogoUrl != null) ...[
-                            CachedNetworkImage(
-                              imageUrl: _brandLogoUrl!,
-                              height: 18,
-                              width: 22,
-                              fit: BoxFit.contain,
-                              errorWidget: (_, _, _) =>
-                                  const SizedBox.shrink(),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          Flexible(
-                            child: Text(
-                              model.brand,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF374151),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-        actions: [
-          if (model != null) ...[
-            if (model.startingPriceLakh > 0 &&
-                PriceFormatter.formatLakhRange(
-                      model.startingPriceLakh,
-                      model.maxPriceLakh,
-                      shortLakh: true,
-                    ) !=
-                    'Price N/A')
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    PriceFormatter.formatLakhRange(
-                      model.startingPriceLakh,
-                      model.maxPriceLakh,
-                      shortLakh: true,
-                    ),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF111827),
-                    ),
-                  ),
-                ),
-              ),
-            IconButton(
-              icon: const Icon(Icons.share_outlined, color: Color(0xFF111827)),
-              onPressed: () {
-                final pricePart = model.startingPriceLakh > 0
-                    ? ' (${model.formattedPrice})'
-                    : '';
-                Share.share(
-                  '${model.displayTitle}$pricePart — Explore specs & variants on TorqX Auto!',
-                );
-              },
-            ),
-          ],
-        ],
+      appBar: TorqXBrandHeader(
+        showBackButton: true,
+        trailing: model != null
+            ? IconButton(
+                icon: const Icon(Icons.share_outlined, color: Colors.white),
+                onPressed: () {
+                  final pricePart = model.startingPriceLakh > 0
+                      ? ' (${model.formattedPrice})'
+                      : '';
+                  Share.share(
+                    '${model.displayTitle}$pricePart — Explore specs & variants on TorqX Auto!',
+                  );
+                },
+              )
+            : null,
       ),
       body: model == null && _loading
           ? const Center(child: CircularProgressIndicator())
@@ -1431,7 +1342,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               ? const Center(child: Text('Vehicle not found in local catalog.'))
               : ListView(
                   controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
                     _buildTopTitleHeader(model),
                     const SizedBox(height: 16),
@@ -1463,9 +1374,90 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         ? 'A dynamic $bodyLabel built for Indian roads'
         : 'A versatile ${model.seatingCapacity}-seater $bodyLabel';
 
+    final priceRangeShort = model.startingPriceLakh > 0
+        ? PriceFormatter.formatLakhRange(
+            model.startingPriceLakh,
+            model.maxPriceLakh,
+            shortLakh: true,
+          )
+        : 'Price N/A';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Row(
+          children: [
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFE5E7EB),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_brandLogoUrl != null) ...[
+                      CachedNetworkImage(
+                        imageUrl: _brandLogoUrl!,
+                        height: 18,
+                        width: 22,
+                        fit: BoxFit.contain,
+                        errorWidget: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        model.brand,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF374151),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (priceRangeShort != 'Price N/A') ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFE5E7EB),
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  priceRangeShort,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 10),
         Text(
           model.displayTitle,
           style: const TextStyle(

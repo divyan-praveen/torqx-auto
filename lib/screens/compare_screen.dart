@@ -6,6 +6,7 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/torqx_brand_header.dart';
 
 class CompareScreen extends StatefulWidget {
   final String category;
@@ -698,14 +699,48 @@ class _CompareScreenState extends State<CompareScreen> {
     return const _FeatureCellResult(status: null);
   }
 
+  void _swapSelected() {
+    if (_selected.length < 2) return;
+    setState(() {
+      final tmpModel = _selected[0];
+      _selected[0] = _selected[1];
+      _selected[1] = tmpModel;
+
+      final tmpVars = _variants1;
+      _variants1 = _variants2;
+      _variants2 = tmpVars;
+
+      final tmpVar = _selectedVariant1;
+      _selectedVariant1 = _selectedVariant2;
+      _selectedVariant2 = tmpVar;
+
+      final tmpFuel = _selectedFuelFilter1;
+      _selectedFuelFilter1 = _selectedFuelFilter2;
+      _selectedFuelFilter2 = tmpFuel;
+
+      final tmpTrans = _selectedTransmissionFilter1;
+      _selectedTransmissionFilter1 = _selectedTransmissionFilter2;
+      _selectedTransmissionFilter2 = tmpTrans;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFF2F3F5),
-        title: const Text('Compare Vehicles'),
+      appBar: TorqXBrandHeader(
+        showBackButton: Navigator.canPop(context),
+        trailing: _selected.length >= 2
+            ? IconButton(
+                onPressed: _swapSelected,
+                icon: const Icon(
+                  Icons.swap_horiz_rounded,
+                  color: Colors.white,
+                ),
+                tooltip: 'Swap vehicles',
+              )
+            : null,
       ),
       body: _loadingInitial
           ? const Center(child: CircularProgressIndicator())

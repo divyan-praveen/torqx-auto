@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/torqx_brand_header.dart';
 import 'model_detail_screen.dart';
 
 class BrandExplorerScreen extends StatefulWidget {
@@ -59,11 +60,22 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        centerTitle: true,
-        title: const Text(
-          'Brand',
-          style: TextStyle(fontWeight: FontWeight.w800),
+      appBar: TorqXBrandHeader(
+        showBackButton: true,
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Text(
+            'Brands',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
       ),
       body: _loading
@@ -250,8 +262,23 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: Text('${widget.brand.brand} (${_models.length})'),
+      appBar: TorqXBrandHeader(
+        showBackButton: true,
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(
+            '${widget.brand.brand} (${_models.length})',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

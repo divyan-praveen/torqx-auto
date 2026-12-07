@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models/catalog_models.dart';
+import '../widgets/torqx_brand_header.dart';
 
 class VehicleGalleryScreen extends StatefulWidget {
   final CatalogModel model;
@@ -43,11 +44,7 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
       MaterialPageRoute(
         builder: (_) => Scaffold(
           backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
-            title: Text(label),
-          ),
+          appBar: const TorqXBrandHeader(showBackButton: true),
           body: Center(
             child: InteractiveViewer(
               minScale: 1.0,
@@ -75,32 +72,53 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: Text(
-          widget.model.displayTitle,
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: const Color(0xFF0F172A),
-          unselectedLabelColor: Colors.grey.shade600,
-          labelStyle: const TextStyle(
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
+      appBar: TorqXBrandHeader(
+        showBackButton: true,
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(16),
           ),
-          indicatorColor: const Color(0xFFE11D48),
-          indicatorWeight: 3,
-          tabs: const [
-            Tab(text: 'IMAGES'),
-            Tab(text: 'COLOURS'),
-          ],
+          child: const Text(
+            'Gallery',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
+      body: Column(
         children: [
-          _buildImagesTab(),
-          _buildColoursTab(),
+          Material(
+            color: Colors.white,
+            child: TabBar(
+              controller: _tabController,
+              labelColor: const Color(0xFF0F172A),
+              unselectedLabelColor: Colors.grey.shade600,
+              labelStyle: const TextStyle(
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+              ),
+              indicatorColor: const Color(0xFFE11D48),
+              indicatorWeight: 3,
+              tabs: const [
+                Tab(text: 'IMAGES'),
+                Tab(text: 'COLOURS'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildImagesTab(),
+                _buildColoursTab(),
+              ],
+            ),
+          ),
         ],
       ),
     );

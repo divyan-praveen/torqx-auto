@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models/catalog_models.dart';
+import '../widgets/torqx_brand_header.dart';
 
 class Vehicle360Screen extends StatefulWidget {
   final CatalogModel model;
@@ -146,20 +147,16 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
-        title: Text(
-          '${widget.model.displayTitle} 360°',
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-        actions: [
-          IconButton(
-            onPressed: _toggleAutoSpin,
-            icon: Icon(_autoSpin ? Icons.pause_circle_outline : Icons.play_circle_outline),
-            tooltip: _autoSpin ? 'Pause Auto-Spin' : 'Auto-Spin',
+      appBar: TorqXBrandHeader(
+        showBackButton: true,
+        trailing: IconButton(
+          onPressed: _toggleAutoSpin,
+          icon: Icon(
+            _autoSpin ? Icons.pause_circle_outline : Icons.play_circle_outline,
+            color: Colors.white,
           ),
-        ],
+          tooltip: _autoSpin ? 'Pause Auto-Spin' : 'Auto-Spin',
+        ),
       ),
       body: Column(
         children: [

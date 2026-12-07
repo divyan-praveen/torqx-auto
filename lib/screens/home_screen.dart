@@ -1,10 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/torqx_brand_header.dart';
 import 'brand_explorer_screen.dart';
 import 'compare_screen.dart';
 import 'ev_charging_screen.dart';
@@ -169,149 +169,65 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     final isCars = _category == 'car';
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF2F3F5),
-        body: Column(
-          children: [
-            _buildHeader(theme, isCars),
-            _buildSearchBar(),
-            Expanded(
-              child: _searchResults != null
-                  ? _buildSearchResults(theme)
-                  : _loading && _feed == null
-                      ? const Center(child: CircularProgressIndicator())
-                      : RefreshIndicator(
-                          onRefresh: () async {
-                            await CatalogDbService.instance.syncFromServer();
-                            await _loadFeed();
-                          },
-                          child: ListView(
-                            padding: const EdgeInsets.only(bottom: 24),
-                            children: [
-                              _buildSosBanner(),
-                              const SizedBox(height: 18),
-                              _buildRecentlyViewedSection(),
-                              _buildNewVehiclesSection(theme, isCars),
-                              const SizedBox(height: 22),
-                              _buildFuelTypeSection(theme, isCars),
-                              const SizedBox(height: 22),
-                              _buildBrowseByBrandSection(theme),
-                              const SizedBox(height: 22),
-                              _buildExplorePopularFiltersSection(isCars),
-                              _buildDailyCompareSection(isCars),
-                            ],
-                          ),
-                        ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(ThemeData theme, bool isCars) {
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFF0038A8),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+    return Scaffold(
+      backgroundColor: const Color(0xFFF2F3F5),
+      appBar: TorqXBrandHeader(
+        showBackButton: false,
+        trailing: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(22),
+          ),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.directions_car_filled_rounded,
-                  color: Color(0xFF0038A8),
-                  size: 22,
-                ),
+              _CategoryPill(
+                label: 'Cars',
+                selected: isCars,
+                onTap: () => _switchCategory('car'),
               ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RichText(
-                    text: const TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'Tor',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            height: 1.05,
-                          ),
-                        ),
-                        TextSpan(
-                          text: 'Q',
-                          style: TextStyle(
-                            color: Color(0xFFEF4444),
-                            fontSize: 19,
-                            fontWeight: FontWeight.w900,
-                            height: 1.05,
-                          ),
-                        ),
-                        TextSpan(
-                          text: 'x',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            height: 1.05,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Text(
-                    'auto',
-                    style: TextStyle(
-                      color: Color(0xFFBFDBFE),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.2,
-                      height: 1.0,
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _CategoryPill(
-                      label: 'Cars',
-                      selected: isCars,
-                      onTap: () => _switchCategory('car'),
-                    ),
-                    _CategoryPill(
-                      label: 'Bikes',
-                      selected: !isCars,
-                      onTap: () => _switchCategory('bike'),
-                    ),
-                  ],
-                ),
+              _CategoryPill(
+                label: 'Bikes',
+                selected: !isCars,
+                onTap: () => _switchCategory('bike'),
               ),
             ],
           ),
         ),
+      ),
+      body: Column(
+        children: [
+          _buildSearchBar(),
+          Expanded(
+            child: _searchResults != null
+                ? _buildSearchResults(theme)
+                : _loading && _feed == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : RefreshIndicator(
+                        onRefresh: () async {
+                          await CatalogDbService.instance.syncFromServer();
+                          await _loadFeed();
+                        },
+                        child: ListView(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          children: [
+                            _buildSosBanner(),
+                            const SizedBox(height: 18),
+                            _buildRecentlyViewedSection(),
+                            _buildNewVehiclesSection(theme, isCars),
+                            const SizedBox(height: 22),
+                            _buildFuelTypeSection(theme, isCars),
+                            const SizedBox(height: 22),
+                            _buildBrowseByBrandSection(theme),
+                            const SizedBox(height: 22),
+                            _buildExplorePopularFiltersSection(isCars),
+                            _buildDailyCompareSection(isCars),
+                          ],
+                        ),
+                      ),
+          ),
+        ],
       ),
     );
   }

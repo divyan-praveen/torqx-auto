@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../services/ev_charging_service.dart';
 import '../services/garage_finder_service.dart';
+import '../widgets/torqx_brand_header.dart';
 
 class EvChargingScreen extends StatefulWidget {
   const EvChargingScreen({super.key});
@@ -699,16 +700,16 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     final stations = _filteredStations();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('EV Charging Stations'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: TextButton.icon(
+      appBar: TorqXBrandHeader(
+        showBackButton: true,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton.icon(
               onPressed: _showAddChargerSheet,
               style: TextButton.styleFrom(
                 foregroundColor: const Color(0xFF0038A8),
-                backgroundColor: const Color(0xFFEFF6FF),
+                backgroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
@@ -723,13 +724,16 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
-          ),
-          IconButton(
-            onPressed: _loading ? null : _loadStations,
-            icon: const Icon(Icons.my_location),
-            tooltip: 'Refresh GPS',
-          ),
-        ],
+            const SizedBox(width: 4),
+            IconButton(
+              onPressed: _loading ? null : _loadStations,
+              icon: const Icon(Icons.my_location, color: Colors.white),
+              tooltip: 'Refresh GPS',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            ),
+          ],
+        ),
       ),
       body: Column(
         children: [

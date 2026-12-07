@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/torqx_brand_header.dart';
 import 'model_detail_screen.dart';
 import 'vehicle_filter_screen.dart';
 
@@ -225,82 +226,81 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        title: Text(
-          isBike
-              ? 'Matching Bikes (${_matches.length})'
-              : 'Matching Cars (${_matches.length})',
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF111827),
-          ),
-        ),
-        actions: [
-          PopupMenuButton<_VehicleSortOption>(
-            initialValue: _sort,
-            onSelected: (opt) {
-              setState(() {
-                _sort = opt;
-                _matches = _applySort(_matches, opt);
-              });
-            },
-            itemBuilder: (_) => _VehicleSortOption.values
-                .map(
-                  (opt) => PopupMenuItem<_VehicleSortOption>(
-                    value: opt,
-                    child: Row(
-                      children: [
-                        if (opt == _sort)
-                          const Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: Color(0xFF0038A8),
-                          )
-                        else
-                          const SizedBox(width: 16),
-                        const SizedBox(width: 8),
-                        Text(
-                          opt.label,
-                          style: const TextStyle(fontSize: 13.5),
-                        ),
-                      ],
-                    ),
+      appBar: TorqXBrandHeader(
+        showBackButton: true,
+        trailing: PopupMenuButton<_VehicleSortOption>(
+          initialValue: _sort,
+          onSelected: (opt) {
+            setState(() {
+              _sort = opt;
+              _matches = _applySort(_matches, opt);
+            });
+          },
+          itemBuilder: (_) => _VehicleSortOption.values
+              .map(
+                (opt) => PopupMenuItem<_VehicleSortOption>(
+                  value: opt,
+                  child: Row(
+                    children: [
+                      if (opt == _sort)
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: Color(0xFF0038A8),
+                        )
+                      else
+                        const SizedBox(width: 16),
+                      const SizedBox(width: 8),
+                      Text(
+                        opt.label,
+                        style: const TextStyle(fontSize: 13.5),
+                      ),
+                    ],
                   ),
-                )
-                .toList(),
-            child: Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.sort_rounded, size: 16, color: Color(0xFF111827)),
-                  SizedBox(width: 4),
-                  Text(
-                    'Sort',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF111827),
-                    ),
+                ),
+              )
+              .toList(),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.sort_rounded, size: 16, color: Colors.white),
+                SizedBox(width: 4),
+                Text(
+                  'Sort',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
       body: Column(
         children: [
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+            child: Text(
+              isBike
+                  ? 'Matching Bikes (${_matches.length})'
+                  : 'Matching Cars (${_matches.length})',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF111827),
+              ),
+            ),
+          ),
           Container(
             width: double.infinity,
             color: Colors.white,

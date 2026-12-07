@@ -4,6 +4,7 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/torqx_brand_header.dart';
 
 class VariantDetailScreen extends StatefulWidget {
   final CatalogModel model;
@@ -686,12 +687,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: Text(
-          widget.model.displayTitle,
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
+      appBar: const TorqXBrandHeader(showBackButton: true),
       body: Column(
         children: [
           Container(

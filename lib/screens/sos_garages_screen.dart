@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../services/garage_finder_service.dart';
+import '../widgets/torqx_brand_header.dart';
 
 class SosGaragesScreen extends StatefulWidget {
   const SosGaragesScreen({super.key});
@@ -293,15 +294,13 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
     final usedGps = _result?.usedGps ?? false;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SOS Breakdown Garages'),
-        actions: [
-          IconButton(
-            onPressed: _loading ? null : _loadGarages,
-            icon: const Icon(Icons.my_location),
-            tooltip: 'Refresh GPS',
-          ),
-        ],
+      appBar: TorqXBrandHeader(
+        showBackButton: false,
+        trailing: IconButton(
+          onPressed: _loading ? null : _loadGarages,
+          icon: const Icon(Icons.my_location, color: Colors.white),
+          tooltip: 'Refresh GPS',
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -310,6 +309,15 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  const Text(
+                    'SOS Breakdown Garages',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   _buildLocationBanner(
                     usedGps: usedGps,
                     hasError: hasError,
