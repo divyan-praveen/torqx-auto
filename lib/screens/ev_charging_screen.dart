@@ -1196,8 +1196,21 @@ class _EvChargingScreenState extends State<EvChargingScreen>
               style: const TextStyle(fontSize: 12.5, color: Color(0xFF991B1B)),
             ),
           )
-        else
+        else ...[
           ...chargers.map(_buildChargerBlock),
+          if (chargers.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                '* Tariffs are indicative (excl. GST & parking) and may vary on the charging operator’s app.',
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.35,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -1207,6 +1220,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
         ? '${charger.type} | ${charger.powerRating! % 1 == 0 ? charger.powerRating!.toInt() : charger.powerRating!.toStringAsFixed(1)} kW'
         : charger.type;
     final tariffText = (charger.priceWithCurrency ?? '').trim();
+    final hasTariff = tariffText.isNotEmpty && (charger.price ?? 0) > 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -1239,13 +1253,32 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                   color: Color(0xFF0038A8),
                 ),
               ),
-              if (tariffText.isNotEmpty)
+              if (hasTariff)
                 Text(
                   '$tariffText / kWh',
                   style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                     color: Color(0xFF111827),
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'Tariff on CPO App',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF4B5563),
+                    ),
                   ),
                 ),
             ],
