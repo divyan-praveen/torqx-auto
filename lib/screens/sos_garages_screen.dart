@@ -267,10 +267,10 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
             size: 20,
           ),
           const SizedBox(width: 10),
-          Expanded(
+          const Expanded(
             child: Text(
-              _result?.locationNote ?? 'Sorted by nearest garage',
-              style: const TextStyle(
+              'Sorted by nearest • Approx. road distance',
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 12.5,
                 color: Color(0xFF1E3A8A),
@@ -425,7 +425,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                         ),
                                         const SizedBox(width: 3),
                                         Text(
-                                          '${g.distanceKm!.toStringAsFixed(1)} km away',
+                                          '~${g.distanceKm!.toStringAsFixed(1)} km away',
                                           style: const TextStyle(
                                             color: Color(0xFF0038A8),
                                             fontWeight: FontWeight.w700,

@@ -655,14 +655,28 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                _result?.locationNote ??
-                    'Showing EV chargers within 25 km of ${_selectedCity?.name ?? 'My Location'}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12.5,
-                  color: Color(0xFF065F46),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'EV chargers within 25 km of ${_selectedCity?.name ?? 'My Location'}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                      color: Color(0xFF065F46),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Approx. road distance • Live traffic route may vary in Maps',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w500,
+                      fontSize: 11,
+                      color: Color(0xFF047857),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (_selectedCity != null)
@@ -1476,9 +1490,9 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   String _formatDistanceLabel(double distanceKm) {
     if (distanceKm < 1.0) {
       final meters = (distanceKm * 1000).round();
-      return '$meters m away';
+      return '~$meters m away';
     }
-    return '${distanceKm.toStringAsFixed(1)} km away';
+    return '~${distanceKm.toStringAsFixed(1)} km away';
   }
 
   Widget _buildStationCard(EvChargingStation station) {
