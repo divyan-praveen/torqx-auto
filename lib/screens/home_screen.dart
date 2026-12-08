@@ -214,14 +214,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           padding: const EdgeInsets.only(bottom: 24),
                           children: [
                             _buildSosBanner(),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 10),
                             _buildRecentlyViewedSection(),
                             _buildNewVehiclesSection(theme, isCars),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 12),
                             _buildFuelTypeSection(theme, isCars),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 12),
                             _buildBrowseByBrandSection(theme),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 12),
                             _buildExplorePopularFiltersSection(isCars),
                             _buildDailyCompareSection(isCars),
                           ],
@@ -235,7 +235,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: TextField(
         controller: _searchController,
         focusNode: _searchFocusNode,
@@ -267,7 +267,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildSosBanner() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Row(
         children: [
           Expanded(
@@ -440,9 +440,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         _buildHorizontalSnapCarousel(_recentVehicles, showMileage: false),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
       ],
     );
   }
@@ -517,13 +517,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         _TabStrip(
           labels: tabs.map((t) => t.label).toList(),
           selectedIndex: safeIndex,
           onSelect: (idx) => onSelectLabel(tabs[idx].label),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _buildHorizontalSnapCarousel(
           tabs[safeIndex].items,
           showMileage: showMileage,

@@ -483,7 +483,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       onTap: _showCityPickerSheet,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: const Color(0xFFECFDF5),
           borderRadius: BorderRadius.circular(14),
@@ -600,7 +600,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
           Container(
             width: double.infinity,
             color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -688,10 +688,12 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                 : RefreshIndicator(
                     onRefresh: _loadStations,
                     child: ListView(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.only(bottom: 16),
                       children: [
-                        _buildLocationBanner(),
-                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                          child: _buildLocationBanner(),
+                        ),
                         if (stations.isEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 40),
@@ -1384,19 +1386,19 @@ class _EvChargingScreenState extends State<EvChargingScreen>
         : 'Type 2 AC';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isExpanded ? const Color(0xFF93C5FD) : const Color(0xFFE5E7EB),
         ),
       ),
       child: InkWell(
         onTap: () => _toggleStationAccordion(station),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
