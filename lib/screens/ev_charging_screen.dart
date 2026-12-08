@@ -1546,25 +1546,33 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                 ),
               ),
               const SizedBox(width: 8),
-              Tooltip(
-                message: 'Directions',
-                child: Material(
-                  color: const Color(0xFF0038A8),
-                  borderRadius: BorderRadius.circular(11),
-                  child: InkWell(
-                    onTap: () =>
-                        EvChargingService.instance.openDirections(station),
-                    borderRadius: BorderRadius.circular(11),
-                    child: const SizedBox(
-                      width: 38,
-                      height: 38,
-                      child: Center(
-                        child: Icon(
-                          Icons.north_east_rounded,
+              Material(
+                color: const Color(0xFF0038A8),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: () =>
+                      EvChargingService.instance.openDirections(station),
+                  borderRadius: BorderRadius.circular(20),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.directions_rounded,
+                          size: 15,
                           color: Colors.white,
-                          size: 20,
                         ),
-                      ),
+                        SizedBox(width: 5),
+                        Text(
+                          'Directions',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
