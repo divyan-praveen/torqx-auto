@@ -44,7 +44,7 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
       MaterialPageRoute(
         builder: (_) => Scaffold(
           backgroundColor: Colors.black,
-          appBar: const TorqXBrandHeader(showBackButton: true),
+          appBar: TorqXBrandHeader(title: label, showBackButton: true),
           body: Center(
             child: InteractiveViewer(
               minScale: 1.0,
@@ -73,22 +73,8 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: TorqXBrandHeader(
+        title: '${widget.model.displayTitle} Gallery',
         showBackButton: true,
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Text(
-            'Gallery',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
       ),
       body: Column(
         children: [

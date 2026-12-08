@@ -730,6 +730,7 @@ class _CompareScreenState extends State<CompareScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
+        title: 'Compare Vehicles',
         showBackButton: Navigator.canPop(context),
         trailing: _selected.length >= 2
             ? IconButton(

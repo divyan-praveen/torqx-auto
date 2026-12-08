@@ -60,23 +60,9 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: TorqXBrandHeader(
+      appBar: const TorqXBrandHeader(
+        title: 'Brands',
         showBackButton: true,
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Text(
-            'Brands',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -263,22 +249,8 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: TorqXBrandHeader(
+        title: widget.brand.brand,
         showBackButton: true,
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Text(
-            '${widget.brand.brand} (${_models.length})',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

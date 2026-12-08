@@ -295,6 +295,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
 
     return Scaffold(
       appBar: TorqXBrandHeader(
+        title: 'SOS Breakdown Garages',
         showBackButton: false,
         trailing: IconButton(
           onPressed: _loading ? null : _loadGarages,
@@ -309,15 +310,6 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const Text(
-                    'SOS Breakdown Garages',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF111827),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   _buildLocationBanner(
                     usedGps: usedGps,
                     hasError: hasError,

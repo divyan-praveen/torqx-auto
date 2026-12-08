@@ -172,6 +172,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
+        showBrandLogo: true,
         showBackButton: false,
         trailing: Container(
           padding: const EdgeInsets.all(3),

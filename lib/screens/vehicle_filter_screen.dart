@@ -319,23 +319,9 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: TorqXBrandHeader(
+      appBar: const TorqXBrandHeader(
+        title: 'Filters',
         showBackButton: true,
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Text(
-            'Filters',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
       ),
       body: Row(
         children: [

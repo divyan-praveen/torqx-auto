@@ -148,6 +148,7 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
       appBar: TorqXBrandHeader(
+        title: '${widget.model.displayTitle} 360°',
         showBackButton: true,
         trailing: IconButton(
           onPressed: _toggleAutoSpin,

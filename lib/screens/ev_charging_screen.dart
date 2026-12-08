@@ -701,6 +701,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
 
     return Scaffold(
       appBar: TorqXBrandHeader(
+        title: 'EV Charging',
         showBackButton: true,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

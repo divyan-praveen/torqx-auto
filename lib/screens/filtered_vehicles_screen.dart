@@ -227,6 +227,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
+        title: 'Filtered Vehicles',
         showBackButton: true,
         trailing: PopupMenuButton<_VehicleSortOption>(
           initialValue: _sort,

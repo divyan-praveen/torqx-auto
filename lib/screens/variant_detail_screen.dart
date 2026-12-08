@@ -687,7 +687,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: const TorqXBrandHeader(showBackButton: true),
+      appBar: TorqXBrandHeader(title: v.variantName, showBackButton: true),
       body: Column(
         children: [
           Container(

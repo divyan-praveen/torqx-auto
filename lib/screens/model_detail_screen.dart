@@ -1321,6 +1321,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
+        title: model?.displayTitle ?? 'Vehicle Details',
         showBackButton: true,
         trailing: model != null
             ? IconButton(
