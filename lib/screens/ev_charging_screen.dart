@@ -1204,7 +1204,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             const Padding(
               padding: EdgeInsets.only(top: 10),
               child: Text(
-                '* Tariffs are indicative (excl. GST & parking) and may vary on the charging operator’s app.',
+                '* Approximate price • Actual tariff may vary on the operator’s app.',
                 style: TextStyle(
                   fontSize: 11,
                   height: 1.35,
@@ -1275,7 +1275,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text(
-                    'Tariff on CPO App',
+                    'Price on Operator App',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
