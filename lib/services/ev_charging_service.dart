@@ -15,6 +15,7 @@ class EvChargingStation {
   final double latitude;
   final double longitude;
   final double? distanceKm;
+  final String distanceType;
   final List<String> connectorTypes;
   final double? powerKw;
   final String? powerKwDisplay;
@@ -32,6 +33,7 @@ class EvChargingStation {
     required this.latitude,
     required this.longitude,
     this.distanceKm,
+    this.distanceType = 'haversine',
     required this.connectorTypes,
     this.powerKw,
     this.powerKwDisplay,
@@ -70,6 +72,7 @@ class EvChargingStation {
       latitude: lat,
       longitude: lng,
       distanceKm: _parseDouble(map['distance_km']),
+      distanceType: (map['distance_type'] ?? 'haversine').toString().trim(),
       connectorTypes: _parseStringList(map['connector_types']),
       powerKw: _parseDouble(map['power_kw']),
       powerKwDisplay: map['power_kw_display']?.toString(),
@@ -245,7 +248,11 @@ class EvChargingService {
   String _stationCacheKey(EvChargingStation s) =>
       s.id.isNotEmpty ? s.id : '${s.latitude}_${s.longitude}';
 
-  EvChargingStation _withDistance(EvChargingStation s, double distanceKm) {
+  EvChargingStation _withDistance(
+    EvChargingStation s,
+    double distanceKm, {
+    String? distanceType,
+  }) {
     return EvChargingStation(
       id: s.id,
       name: s.name,
@@ -254,6 +261,7 @@ class EvChargingService {
       latitude: s.latitude,
       longitude: s.longitude,
       distanceKm: distanceKm,
+      distanceType: distanceType ?? s.distanceType,
       connectorTypes: s.connectorTypes,
       powerKw: s.powerKw,
       powerKwDisplay: s.powerKwDisplay,
@@ -342,13 +350,16 @@ class EvChargingService {
     Position pos,
   ) {
     final updated = stations.map((s) {
+      if (s.distanceType == 'road' && s.distanceKm != null) {
+        return s;
+      }
       final meters = Geolocator.distanceBetween(
         pos.latitude,
         pos.longitude,
         s.latitude,
         s.longitude,
       );
-      return _withDistance(s, meters / 1000.0);
+      return _withDistance(s, meters / 1000.0, distanceType: 'haversine');
     }).toList();
 
     updated.sort(
@@ -363,10 +374,16 @@ class EvChargingService {
   ) async {
     if (stations.isEmpty) return stations;
 
+    final topCount = stations.length > 40 ? 40 : stations.length;
+    final top = stations.sublist(0, topCount);
+
+    // Preserve backend OSRM road distances without redundant client OSRM calls.
+    if (top.every((s) => s.distanceType == 'road' && s.distanceKm != null)) {
+      return stations;
+    }
+
     final gpsKey =
         '${pos.latitude.toStringAsFixed(3)},${pos.longitude.toStringAsFixed(3)}';
-    final topCount = stations.length > 25 ? 25 : stations.length;
-    final top = stations.sublist(0, topCount);
 
     Map<String, double>? roadMap;
     final cached = _osrmDistanceCache[gpsKey];
@@ -379,40 +396,55 @@ class EvChargingService {
     }
 
     if (roadMap == null) {
-      try {
-        final destCoords = top
-            .map((s) => '${s.longitude},${s.latitude}')
-            .join(';');
-        final uri = Uri.parse(
-          'https://router.project-osrm.org/table/v1/driving/${pos.longitude},${pos.latitude};$destCoords?sources=0&annotations=distance',
-        );
-        final resp = await http.get(uri).timeout(const Duration(seconds: 4));
-        if (resp.statusCode == 200) {
-          final decoded = jsonDecode(resp.body);
-          if (decoded is Map<String, dynamic> &&
-              decoded['distances'] is List &&
-              (decoded['distances'] as List).isNotEmpty) {
-            final row = (decoded['distances'] as List).first;
-            if (row is List) {
-              final map = <String, double>{};
-              for (var i = 0; i < top.length && (i + 1) < row.length; i++) {
-                final val = row[i + 1];
-                if (val is num && val.isFinite && val >= 0) {
-                  map[_stationCacheKey(top[i])] = val.toDouble() / 1000.0;
+      final map = <String, double>{};
+      const batchSize = 30;
+      final futures = <Future<void>>[];
+
+      for (var start = 0; start < top.length; start += batchSize) {
+        final end =
+            (start + batchSize) > top.length ? top.length : (start + batchSize);
+        final slice = top.sublist(start, end);
+        futures.add(() async {
+          try {
+            final destCoords =
+                slice.map((s) => '${s.longitude},${s.latitude}').join(';');
+            final uri = Uri.parse(
+              'https://router.project-osrm.org/table/v1/driving/${pos.longitude},${pos.latitude};$destCoords?sources=0&annotations=distance',
+            );
+            final resp =
+                await http.get(uri).timeout(const Duration(seconds: 6));
+            if (resp.statusCode == 200) {
+              final decoded = jsonDecode(resp.body);
+              if (decoded is Map<String, dynamic> &&
+                  decoded['distances'] is List &&
+                  (decoded['distances'] as List).isNotEmpty) {
+                final row = (decoded['distances'] as List).first;
+                if (row is List) {
+                  for (var i = 0;
+                      i < slice.length && (i + 1) < row.length;
+                      i++) {
+                    final val = row[i + 1];
+                    if (val is num && val.isFinite && val > 0) {
+                      map[_stationCacheKey(slice[i])] =
+                          double.parse((val.toDouble() / 1000.0).toStringAsFixed(1));
+                    }
+                  }
                 }
               }
-              if (map.isNotEmpty) {
-                roadMap = map;
-                _osrmDistanceCache[gpsKey] = (
-                  expiresAt: DateTime.now().add(_osrmCacheTtl),
-                  distancesKm: map,
-                );
-              }
             }
+          } catch (_) {
+            // Fall back gracefully to straight-line Haversine distances
           }
-        }
-      } catch (_) {
-        // Fall back gracefully to straight-line Haversine distances
+        }());
+      }
+
+      await Future.wait(futures);
+      if (map.isNotEmpty) {
+        roadMap = map;
+        _osrmDistanceCache[gpsKey] = (
+          expiresAt: DateTime.now().add(_osrmCacheTtl),
+          distancesKm: map,
+        );
       }
     }
 
@@ -422,7 +454,9 @@ class EvChargingService {
 
     final updated = stations.map((s) {
       final roadKm = roadMap![_stationCacheKey(s)];
-      return roadKm != null ? _withDistance(s, roadKm) : s;
+      return roadKm != null
+          ? _withDistance(s, roadKm, distanceType: 'road')
+          : s;
     }).toList();
 
     updated.sort(
