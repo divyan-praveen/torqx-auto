@@ -53,12 +53,13 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
   int _countRequestSeq = 0;
 
   bool get _isBike => _draft.category == 'bike';
+  double get _sliderMin => _isBike ? 0.5 : 3.5;
   double get _sliderMax => _isBike ? 25.0 : 100.0;
-  int get _sliderDivisions => _isBike ? 50 : 100;
+  int get _sliderDivisions => _isBike ? 245 : 193;
 
   static const List<({String label, double min, double max})> _carBudgetPresets =
       [
-    (label: 'Under ₹7 Lakh', min: 0.0, max: 7.0),
+    (label: '₹3.5–7 Lakh', min: 3.5, max: 7.0),
     (label: '₹7–10 Lakh', min: 7.0, max: 10.0),
     (label: '₹10–15 Lakh', min: 10.0, max: 15.0),
     (label: '₹15–20 Lakh', min: 15.0, max: 20.0),
@@ -69,7 +70,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
 
   static const List<({String label, double min, double max})>
       _bikeBudgetPresets = [
-    (label: 'Under ₹80K', min: 0.0, max: 0.8),
+    (label: '₹50K–80K', min: 0.5, max: 0.8),
     (label: '₹80K–₹1.2L', min: 0.8, max: 1.2),
     (label: '₹1.2L–₹2L', min: 1.2, max: 2.0),
     (label: '₹2L–₹4L', min: 2.0, max: 4.0),
@@ -433,6 +434,81 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
     );
   }
 
+  IconData _iconForCategory(_FilterCategory category) {
+    switch (category) {
+      case _FilterCategory.budget:
+        return Icons.currency_rupee_rounded;
+      case _FilterCategory.bodyType:
+        return _isBike
+            ? Icons.two_wheeler_outlined
+            : Icons.directions_car_outlined;
+      case _FilterCategory.fuelType:
+        return Icons.local_gas_station_outlined;
+      case _FilterCategory.brands:
+        return Icons.sell_outlined;
+      case _FilterCategory.transmission:
+        return Icons.settings_outlined;
+      case _FilterCategory.safety:
+        return Icons.shield_outlined;
+      case _FilterCategory.comfortStyle:
+        return Icons.airline_seat_recline_normal_outlined;
+      case _FilterCategory.techConvenience:
+        return Icons.touch_app_outlined;
+      case _FilterCategory.engineRange:
+        return Icons.speed_outlined;
+    }
+  }
+
+  IconData _iconForFuelType(String fuel) {
+    switch (fuel.toLowerCase()) {
+      case 'petrol':
+        return Icons.local_gas_station_outlined;
+      case 'diesel':
+        return Icons.oil_barrel_outlined;
+      case 'cng':
+        return Icons.propane_tank_outlined;
+      case 'electric':
+        return Icons.electric_bolt_outlined;
+      default:
+        return Icons.eco_outlined;
+    }
+  }
+
+  IconData _iconForBodyType(String bodyType) {
+    switch (bodyType.toLowerCase()) {
+      case 'suv':
+      case 'sub-compact suv':
+      case 'compact suv':
+      case 'full-size suv':
+      case 'suv coupe':
+        return Icons.directions_car_filled_outlined;
+      case 'sedan':
+        return Icons.directions_car_outlined;
+      case 'hatchback':
+        return Icons.time_to_leave_outlined;
+      case 'muv/mpv':
+        return Icons.airport_shuttle_outlined;
+      case 'coupe & convertible':
+        return Icons.toys_outlined;
+      case 'pickup':
+        return Icons.local_shipping_outlined;
+      case 'scooter':
+        return Icons.electric_scooter_outlined;
+      case 'commuter':
+        return Icons.two_wheeler_outlined;
+      case 'sports':
+        return Icons.sports_motorsports_outlined;
+      case 'cruiser':
+        return Icons.motorcycle_outlined;
+      case 'adventure':
+        return Icons.terrain_outlined;
+      default:
+        return _isBike
+            ? Icons.two_wheeler_outlined
+            : Icons.directions_car_outlined;
+    }
+  }
+
   Widget _buildRailItem(_FilterCategory category, String label) {
     final active = _activeCategory == category;
     final count = _countForCategory(category);
@@ -453,6 +529,12 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
         padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
         child: Row(
           children: [
+            Icon(
+              _iconForCategory(category),
+              size: 16,
+              color: active ? _accentColor : const Color(0xFF6B7280),
+            ),
+            const SizedBox(width: 5),
             Expanded(
               child: Text(
                 label,
@@ -551,8 +633,8 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
 
   Widget _buildBudgetPane() {
     final presets = _isBike ? _bikeBudgetPresets : _carBudgetPresets;
-    final rawMin = (_draft.minBudgetLakh ?? 0.0).clamp(0.0, _sliderMax);
-    final rawMax = (_draft.maxBudgetLakh ?? _sliderMax).clamp(0.0, _sliderMax);
+    final rawMin = (_draft.minBudgetLakh ?? _sliderMin).clamp(_sliderMin, _sliderMax);
+    final rawMax = (_draft.maxBudgetLakh ?? _sliderMax).clamp(_sliderMin, _sliderMax);
     final sliderValues = RangeValues(
       rawMin <= rawMax ? rawMin : rawMax,
       rawMax >= rawMin ? rawMax : rawMin,
@@ -597,14 +679,14 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
         const SizedBox(height: 12),
         RangeSlider(
           values: sliderValues,
-          min: 0.0,
+          min: _sliderMin,
           max: _sliderMax,
           divisions: _sliderDivisions,
           activeColor: _accentColor,
           inactiveColor: const Color(0xFFE5E7EB),
           onChanged: (values) {
             final isFullRange =
-                values.start <= 0.0 && values.end >= _sliderMax;
+                values.start <= _sliderMin && values.end >= _sliderMax;
             if (isFullRange) {
               _updateDraft(_draft.copyWith(clearBudget: true));
               return;
@@ -720,6 +802,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
           ..._bikeBodyTypes.map(
             (bt) => _buildCheckboxRow(
               title: bt,
+              leadingIcon: _iconForBodyType(bt),
               checked: selected.contains(bt),
               onTap: () => _toggleSetItem(
                 selected,
@@ -741,6 +824,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
         _buildPaneTitle('Body Type'),
         _buildExpandableParentRow(
           title: 'SUV',
+          leadingIcon: _iconForBodyType('SUV'),
           checked: selected.contains('SUV'),
           indeterminate: !selected.contains('SUV') && anySuvSelected,
           expanded: _suvExpanded,
@@ -763,6 +847,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
                   .map(
                     (sub) => _buildCheckboxRow(
                       title: sub,
+                      leadingIcon: _iconForBodyType(sub),
                       checked: selected.contains(sub),
                       onTap: () => _toggleSetItem(
                         selected,
@@ -778,6 +863,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
         ..._carOtherBodyTypes.map(
           (bt) => _buildCheckboxRow(
             title: bt,
+            leadingIcon: _iconForBodyType(bt),
             checked: selected.contains(bt),
             onTap: () => _toggleSetItem(
               selected,
@@ -802,6 +888,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
           ...bikeFuels.map(
             (f) => _buildCheckboxRow(
               title: f,
+              leadingIcon: _iconForFuelType(f),
               checked: selected.contains(f),
               onTap: () => _toggleSetItem(
                 selected,
@@ -824,6 +911,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
         ...['Petrol', 'Diesel', 'CNG', 'Electric'].map(
           (f) => _buildCheckboxRow(
             title: f,
+            leadingIcon: _iconForFuelType(f),
             checked: selected.contains(f),
             onTap: () => _toggleSetItem(
               selected,
@@ -834,6 +922,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
         ),
         _buildExpandableParentRow(
           title: 'Hybrid',
+          leadingIcon: _iconForFuelType('Hybrid'),
           checked: selected.contains('Hybrid'),
           indeterminate: !selected.contains('Hybrid') && anyHybrid,
           expanded: _hybridExpanded,
@@ -857,6 +946,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
                   .map(
                     (sub) => _buildCheckboxRow(
                       title: sub,
+                      leadingIcon: _iconForFuelType(sub),
                       checked: selected.contains(sub),
                       onTap: () => _toggleSetItem(
                         selected,
@@ -1171,6 +1261,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
 
   Widget _buildExpandableParentRow({
     required String title,
+    IconData? leadingIcon,
     required bool checked,
     required bool indeterminate,
     required bool expanded,
@@ -1194,6 +1285,16 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
                       indeterminate: indeterminate,
                     ),
                     const SizedBox(width: 10),
+                    if (leadingIcon != null) ...[
+                      Icon(
+                        leadingIcon,
+                        size: 18,
+                        color: (checked || indeterminate)
+                            ? _accentColor
+                            : const Color(0xFF6B7280),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: Text(
                         title,
@@ -1229,6 +1330,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
   Widget _buildCheckboxRow({
     required String title,
     String? subtitle,
+    IconData? leadingIcon,
     required bool checked,
     required VoidCallback onTap,
   }) {
@@ -1242,6 +1344,14 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
           children: [
             _buildCheckboxBox(checked: checked),
             const SizedBox(width: 10),
+            if (leadingIcon != null) ...[
+              Icon(
+                leadingIcon,
+                size: 18,
+                color: checked ? _accentColor : const Color(0xFF6B7280),
+              ),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
