@@ -478,9 +478,9 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                         itemCount: _matches.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
                           final match = _matches[index];
                           return _FilteredVehicleCard(

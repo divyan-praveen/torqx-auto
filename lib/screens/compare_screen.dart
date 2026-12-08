@@ -289,7 +289,7 @@ class _CompareScreenState extends State<CompareScreen> {
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                     child: TextField(
                       controller: controller,
                       decoration: const InputDecoration(
@@ -749,7 +749,7 @@ class _CompareScreenState extends State<CompareScreen> {
               ? const Center(child: Text('No vehicles available to compare.'))
               : ListView(
                   controller: _scrollController,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                   children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -889,11 +889,11 @@ class _CompareScreenState extends State<CompareScreen> {
                         );
                       }),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     if (_selected.length >= 2) ...[
                       ..._buildCoreSpecRows(),
                       if (_hasAnyFeatureChecklist()) ...[
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             const Expanded(
@@ -924,7 +924,7 @@ class _CompareScreenState extends State<CompareScreen> {
                         ),
                         const SizedBox(height: 6),
                         ..._buildKeyHighlightRows(),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 12),
                         const Text(
                           'Categorized Full Features',
                           style: TextStyle(
@@ -938,7 +938,7 @@ class _CompareScreenState extends State<CompareScreen> {
                       ],
                     ],
                     if (_popularPairs.isNotEmpty) ...[
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 14),
                       _buildPopularComparisonsSection(),
                     ],
                   ],

@@ -70,7 +70,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                   child: TextField(
                     controller: _searchController,
                     onChanged: _filter,
@@ -101,7 +101,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                   ),
                 ),
                 const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  padding: EdgeInsets.fromLTRB(12, 2, 12, 8),
                   child: Text(
                     'Which is your favourite brand?',
                     style: TextStyle(
@@ -115,7 +115,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                   child: _filteredBrands.isEmpty
                       ? const Center(child: Text('No matching brands found.'))
                       : GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 4,
@@ -257,7 +257,7 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
           : _models.isEmpty
               ? Center(child: Text('No models found for ${widget.brand.brand}.'))
               : ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                   itemCount: _models.length,
                   itemBuilder: (context, index) {
                     final m = _models[index];
@@ -268,7 +268,7 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                     );
 
                     return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
+                      margin: const EdgeInsets.only(bottom: 8),
                       color: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(

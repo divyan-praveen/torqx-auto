@@ -693,7 +693,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
           Container(
             width: double.infinity,
             color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -956,13 +956,13 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
     final categories = grouped.keys.toList();
 
     return ListView.builder(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       itemCount: categories.length,
       itemBuilder: (context, idx) {
         final cat = categories[idx];
         final list = grouped[cat]!;
         return Card(
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(bottom: 10),
           color: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -970,7 +970,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
             side: BorderSide(color: Colors.grey.shade200),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1041,13 +1041,13 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
 
     final categories = specs.keys.toList();
     return ListView.builder(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       itemCount: categories.length,
       itemBuilder: (context, idx) {
         final cat = categories[idx];
         final rows = specs[cat]!.entries.toList();
         return Card(
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(bottom: 10),
           color: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -1055,7 +1055,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
             side: BorderSide(color: Colors.grey.shade200),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

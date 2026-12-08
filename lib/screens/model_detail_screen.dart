@@ -1343,21 +1343,21 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               ? const Center(child: Text('Vehicle not found in local catalog.'))
               : ListView(
                   controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
                   children: [
                     _buildTopTitleHeader(model),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                     _buildShowcaseCard(model, variants, selectedVariant),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     _buildOverviewStatsSection(model, selectedVariant),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     _buildQuickToolsSection(model, selectedVariant),
                     if (model.quickSummary != null &&
                         model.quickSummary!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 12),
                       _buildOverviewCard(model),
                     ],
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 12),
                     _buildVariantsSection(model, variants, selectedVariant),
                     _buildRelatedVehiclesSection(model),
                   ],
@@ -1531,7 +1531,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     final onRoadLakh = breakdown.totalOnRoadLakh;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),

@@ -198,7 +198,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
       }
 
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: const Color(0xFFFFFBEB),
           borderRadius: BorderRadius.circular(14),
@@ -253,7 +253,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
         color: const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(14),
@@ -308,14 +308,16 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
           : RefreshIndicator(
               onRefresh: _loadGarages,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.only(bottom: 16),
                 children: [
-                  _buildLocationBanner(
-                    usedGps: usedGps,
-                    hasError: hasError,
-                    isEmpty: garages.isEmpty,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                    child: _buildLocationBanner(
+                      usedGps: usedGps,
+                      hasError: hasError,
+                      isEmpty: garages.isEmpty,
+                    ),
                   ),
-                  const SizedBox(height: 16),
                   if (garages.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 40),
@@ -342,11 +344,11 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                       final badges =
                           _parseVehicleCategoryBadges(g.vehicleCategories);
                       return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(14),
+                        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: const Color(0xFFE5E7EB)),
                         ),
                         child: Column(
