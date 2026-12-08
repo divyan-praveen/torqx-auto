@@ -1423,36 +1423,52 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                   ],
                 ),
               ),
-              if (station.distanceKm != null) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.near_me_rounded,
-                        size: 13,
-                        color: Color(0xFF0038A8),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (station.distanceKm != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
                       ),
-                      const SizedBox(width: 3),
-                      Text(
-                        _formatDistanceLabel(station.distanceKm!),
-                        style: const TextStyle(
-                          color: Color(0xFF0038A8),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(20),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.near_me_rounded,
+                            size: 13,
+                            color: Color(0xFF0038A8),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            _formatDistanceLabel(station.distanceKm!),
+                            style: const TextStyle(
+                              color: Color(0xFF0038A8),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (station.distanceKm != null) const SizedBox(width: 4),
+                  AnimatedRotation(
+                    turns: isExpanded ? 0.5 : 0.0,
+                    duration: const Duration(milliseconds: 220),
+                    child: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ],
           ),
           if (displayAddress.isNotEmpty) ...[
@@ -1466,54 +1482,93 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             ),
           ],
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
-                    const Icon(
-                      Icons.bolt_rounded,
-                      size: 14,
-                      color: Color(0xFF059669),
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      connectorLabel,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF059669),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.bolt_rounded,
+                            size: 14,
+                            color: Color(0xFF059669),
+                          ),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              connectorLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF059669),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    if (station.is24x7)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          '24/7',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF374151),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              if (station.is24x7)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    '24/7',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF374151),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Directions',
+                child: Material(
+                  color: const Color(0xFF0038A8),
+                  borderRadius: BorderRadius.circular(11),
+                  child: InkWell(
+                    onTap: () =>
+                        EvChargingService.instance.openDirections(station),
+                    borderRadius: BorderRadius.circular(11),
+                    child: const SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: Center(
+                        child: Icon(
+                          Icons.north_east_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
                     ),
                   ),
                 ),
+              ),
             ],
           ),
           AnimatedSize(
@@ -1523,19 +1578,6 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             child: isExpanded
                 ? _buildInlineExpandedDetails(station, key)
                 : const SizedBox.shrink(),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () =>
-                  EvChargingService.instance.openDirections(station),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0038A8),
-              ),
-              icon: const Icon(Icons.directions_rounded, size: 18),
-              label: const Text('Directions'),
-            ),
           ),
         ],
       ),
