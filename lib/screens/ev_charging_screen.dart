@@ -1200,7 +1200,11 @@ class _EvChargingScreenState extends State<EvChargingScreen>
           )
         else ...[
           ...chargers.map(_buildChargerBlock),
-          if (chargers.isNotEmpty)
+          if (chargers.any(
+            (c) =>
+                (c.priceWithCurrency ?? '').trim().isNotEmpty &&
+                (c.price ?? 0) > 0,
+          ))
             const Padding(
               padding: EdgeInsets.only(top: 10),
               child: Text(
@@ -1265,24 +1269,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                   ),
                 )
               else
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'Price on Operator App',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF4B5563),
-                    ),
-                  ),
-                ),
+                const SizedBox.shrink(),
             ],
           ),
           if (charger.connectors.isNotEmpty) ...[
