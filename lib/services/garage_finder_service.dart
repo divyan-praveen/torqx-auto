@@ -152,9 +152,9 @@ class GarageFinderService {
         fresh = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 10),
+            timeLimit: Duration(seconds: 12),
           ),
-        ).timeout(const Duration(seconds: 10));
+        ).timeout(const Duration(seconds: 12));
       } catch (_) {}
 
       Position? lastKnown;

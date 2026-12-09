@@ -312,9 +312,9 @@ class EvChargingService {
         fresh = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 10),
+            timeLimit: Duration(seconds: 12),
           ),
-        ).timeout(const Duration(seconds: 10));
+        ).timeout(const Duration(seconds: 12));
       } catch (_) {}
 
       Position? lastKnown;
@@ -551,7 +551,7 @@ class EvChargingService {
         usedGps: true,
         locationStatus: GarageLocationStatus.ready,
         locationNote:
-            'Showing EV chargers within ${radiusKm.toInt()} km of My Location',
+            'Showing EV chargers within ${radiusKm.toInt()} km of My GPS Location',
       );
     }
 

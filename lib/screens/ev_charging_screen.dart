@@ -498,7 +498,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'EV chargers within 25 km of ${_selectedCity?.name ?? 'My Location'}',
+                    'EV chargers within 25 km of ${_selectedCity?.name ?? 'My GPS Location'}',
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 12.5,
@@ -561,7 +561,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
         icon = Icons.location_off_rounded;
         title = 'Turn On GPS';
         message =
-            'Turn on GPS to find nearby EV chargers and calculate exact distances';
+            'Turn on GPS to find EV chargers near your exact location';
         buttonLabel = 'Turn On GPS';
         onPrimary = () async {
           await Geolocator.openLocationSettings();
@@ -829,7 +829,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                         const SizedBox(height: 14),
                         Text(
                           _selectedCity == null
-                              ? 'Detecting your current GPS location...'
+                              ? 'Getting your live GPS location...'
                               : 'Loading EV chargers in ${_selectedCity!.name}...',
                           style: const TextStyle(
                             fontSize: 13.5,

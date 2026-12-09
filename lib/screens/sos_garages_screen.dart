@@ -452,7 +452,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                   CircularProgressIndicator(),
                   SizedBox(height: 14),
                   Text(
-                    'Detecting your current GPS location...',
+                    'Getting your live GPS location...',
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
