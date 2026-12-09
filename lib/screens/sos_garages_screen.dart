@@ -752,6 +752,48 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: badges
+                                        .map(
+                                          (b) => Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF3F4F6),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  b.icon,
+                                                  size: 13,
+                                                  color:
+                                                      const Color(0xFF374151),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  b.label,
+                                                  style: const TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Color(0xFF374151),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -803,62 +845,14 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                           ),
                                           alignment: Alignment.center,
                                           child: const Icon(
-                                            Icons.north_east_rounded,
-                                            size: 20,
+                                            Icons.directions_rounded,
+                                            size: 21,
                                             color: Colors.white,
                                           ),
                                         ),
                                       ),
                                     ),
                                   ],
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Align(
-                                    alignment: Alignment.centerRight,
-                                    child: Wrap(
-                                      alignment: WrapAlignment.end,
-                                      spacing: 5,
-                                      runSpacing: 4,
-                                      children: badges
-                                          .map(
-                                            (b) => Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 4,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFF3F4F6),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    b.icon,
-                                                    size: 13,
-                                                    color:
-                                                        const Color(0xFF374151),
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    b.label,
-                                                    style: const TextStyle(
-                                                      fontSize: 11,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: Color(0xFF374151),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                    ),
-                                  ),
                                 ),
                               ],
                             ),
