@@ -1355,11 +1355,14 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   }
 
   String _formatDistanceLabel(double distanceKm) {
+    final cityName = _selectedCity?.name.trim();
+    final hasRemoteCity = cityName != null && cityName.isNotEmpty;
     if (distanceKm < 1.0) {
       final meters = (distanceKm * 1000).round();
-      return '~$meters m away';
+      return hasRemoteCity ? '~$meters m from $cityName' : '~$meters m away';
     }
-    return '~${distanceKm.toStringAsFixed(1)} km away';
+    final km = distanceKm.toStringAsFixed(1);
+    return hasRemoteCity ? '~$km km from $cityName' : '~$km km away';
   }
 
   Widget _buildStationCard(EvChargingStation station) {
