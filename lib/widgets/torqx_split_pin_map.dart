@@ -37,6 +37,7 @@ class TorqxSplitPinMap extends StatefulWidget {
   final List<LatLng> routePoints;
   final VoidCallback? onRecenterGps;
   final void Function(LatLng center, double radiusKm)? onRegionChanged;
+  final bool initialExpanded;
 
   const TorqxSplitPinMap({
     super.key,
@@ -49,6 +50,7 @@ class TorqxSplitPinMap extends StatefulWidget {
     this.routePoints = const [],
     this.onRecenterGps,
     this.onRegionChanged,
+    this.initialExpanded = true,
   });
 
   @override
@@ -68,6 +70,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
   @override
   void initState() {
     super.initState();
+    _expanded = widget.initialExpanded;
     _internalController = MapController();
     _lastFetchedCenter = LatLng(widget.userLat, widget.userLng);
     _pulseController = AnimationController(

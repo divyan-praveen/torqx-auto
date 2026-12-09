@@ -286,7 +286,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(14),
@@ -569,6 +569,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                         onPinTap: _onMapPinTap,
                         mapController: _mapController,
                         routePoints: _activeRoutePoints,
+                        initialExpanded: false,
                         onRecenterGps: () {
                           if (_pinnedTopGarageId != null) {
                             setState(() => _pinnedTopGarageId = null);
@@ -580,10 +581,10 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                         onRefresh: _loadGarages,
                         child: ListView(
                           controller: _listScrollController,
-                          padding: const EdgeInsets.only(top: 6, bottom: 16),
+                          padding: const EdgeInsets.only(bottom: 16),
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
                     child: _buildLocationBanner(
                       usedGps: usedGps,
                       hasError: hasError,
@@ -737,85 +738,126 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 5),
                             Text(
                               g.address,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Color(0xFF4B5563),
-                                fontSize: 13,
+                                fontSize: 12.5,
                               ),
                             ),
-                            if (badges.isNotEmpty) ...[
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: badges
-                                    .map(
-                                      (b) => Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF3F4F6),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (g.phone.trim().isNotEmpty) ...[
+                                      Tooltip(
+                                        message: 'Call Garage',
+                                        child: InkWell(
+                                          onTap: () => GarageFinderService
+                                              .instance
+                                              .callGarage(g.phone),
                                           borderRadius:
-                                              BorderRadius.circular(8),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              b.icon,
-                                              size: 14,
-                                              color: const Color(0xFF374151),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              b.label,
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF374151),
+                                              BorderRadius.circular(11),
+                                          child: Container(
+                                            width: 38,
+                                            height: 38,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFECFDF5),
+                                              borderRadius:
+                                                  BorderRadius.circular(11),
+                                              border: Border.all(
+                                                color: const Color(0xFFA7F3D0),
                                               ),
                                             ),
-                                          ],
+                                            alignment: Alignment.center,
+                                            child: const Icon(
+                                              Icons.call_rounded,
+                                              size: 19,
+                                              color: Color(0xFF059669),
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    )
-                                    .toList(),
-                              ),
-                            ],
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: g.phone.isEmpty
-                                        ? null
-                                        : () => GarageFinderService.instance
-                                            .callGarage(g.phone),
-                                    icon: const Icon(
-                                      Icons.call_rounded,
-                                      size: 18,
+                                      const SizedBox(width: 8),
+                                    ],
+                                    Tooltip(
+                                      message: 'Directions',
+                                      child: InkWell(
+                                        onTap: () => GarageFinderService
+                                            .instance
+                                            .navigateToGarage(g),
+                                        borderRadius: BorderRadius.circular(11),
+                                        child: Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0038A8),
+                                            borderRadius:
+                                                BorderRadius.circular(11),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: const Icon(
+                                            Icons.north_east_rounded,
+                                            size: 20,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                    label: const Text('Call'),
-                                  ),
+                                  ],
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 8),
                                 Expanded(
-                                  child: FilledButton.icon(
-                                    onPressed: () => GarageFinderService
-                                        .instance
-                                        .navigateToGarage(g),
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: const Color(0xFF0038A8),
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.end,
+                                      spacing: 5,
+                                      runSpacing: 4,
+                                      children: badges
+                                          .map(
+                                            (b) => Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 7,
+                                                vertical: 4,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFF3F4F6),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    b.icon,
+                                                    size: 13,
+                                                    color:
+                                                        const Color(0xFF374151),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    b.label,
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: Color(0xFF374151),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
                                     ),
-                                    icon: const Icon(
-                                      Icons.directions_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Directions'),
                                   ),
                                 ),
                               ],
