@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 
 import 'ev_socket_icon.dart';
 
@@ -370,7 +370,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
             ),
           ),
           Positioned(
-            bottom: 28,
+            bottom: 6,
             right: 6,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -392,10 +392,8 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
               ),
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
+          Align(
+            alignment: Alignment.bottomCenter,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onVerticalDragStart: (_) => setState(() => _isDragging = true),
@@ -411,23 +409,35 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
               onTap: () => setState(
                 () => _mapHeightFraction = _isExpanded ? 0.34 : 0.52,
               ),
-              child: Container(
-                height: 24,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                  border: Border(
-                    top: BorderSide(color: Color(0xFFE5E7EB)),
-                  ),
-                ),
-                alignment: Alignment.center,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
                 child: Container(
-                  width: 44,
-                  height: 4.5,
+                  width: 64,
+                  height: 22,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFCBD5E1),
+                    color: Colors.white.withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: const Color(0xFFCBD5E1),
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.10),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: _isExpanded ? 1.0 : 0.0),
+                    duration: const Duration(milliseconds: 180),
+                    builder: (_, t, _) => CustomPaint(
+                      size: const Size(26, 8),
+                      painter: _ChevronHandlePainter(flipProgress: t),
+                    ),
                   ),
                 ),
               ),
@@ -436,6 +446,36 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
         ],
       ),
     );
+  }
+}
+
+class _ChevronHandlePainter extends CustomPainter {
+  final double flipProgress;
+
+  const _ChevronHandlePainter({required this.flipProgress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outerY = 2.0 + (4.5 * flipProgress);
+    final centerY = 6.5 - (4.5 * flipProgress);
+    final paint = Paint()
+      ..color = const Color(0xFF64748B)
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke
+      ..isAntiAlias = true;
+
+    final path = Path()
+      ..moveTo(2, outerY)
+      ..lineTo(13, centerY)
+      ..lineTo(24, outerY);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChevronHandlePainter oldDelegate) {
+    return oldDelegate.flipProgress != flipProgress;
   }
 }
 
