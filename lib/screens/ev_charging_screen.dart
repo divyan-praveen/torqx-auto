@@ -1364,11 +1364,13 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     if (saved == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('EV charger added to TorqX map!'),
+          content: Text(
+            'Submitted for review! Your charger will appear on the map once verified by our team.',
+          ),
           behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 4),
         ),
       );
-      _loadStations();
     }
   }
 
