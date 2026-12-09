@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../services/ev_charging_service.dart';
 import '../services/garage_finder_service.dart';
 import '../services/route_service.dart';
+import '../widgets/ev_socket_icon.dart';
 import '../widgets/torqx_brand_header.dart';
 import '../widgets/torqx_split_pin_map.dart';
 
@@ -1847,12 +1848,11 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.ev_station_outlined,
+                                EvSocketIcon(
                                   size: 13,
                                   color: Color(0xFFB45309),
                                 ),
-                                SizedBox(width: 3),
+                                SizedBox(width: 4),
                                 Text(
                                   'Charging',
                                   style: TextStyle(

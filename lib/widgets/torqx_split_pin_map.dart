@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'ev_socket_icon.dart';
+
 class TorqxMapPinItem {
   final String id;
   final double latitude;
@@ -452,19 +454,25 @@ class _TeardropPin extends StatelessWidget {
             ),
           ),
           Positioned(
-            top: 7.5,
+            top: status == 'charging' ? 6.5 : 7.5,
             child: Container(
-              width: 19,
-              height: 19,
+              width: status == 'charging' ? 21 : 19,
+              height: status == 'charging' ? 21 : 19,
               decoration: const BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                effectiveIcon,
-                size: 13,
-                color: effectiveColor,
-              ),
+              alignment: Alignment.center,
+              child: status == 'charging'
+                  ? const EvSocketIcon(
+                      size: 19,
+                      color: Color(0xFFD97706),
+                    )
+                  : Icon(
+                      effectiveIcon,
+                      size: 13,
+                      color: effectiveColor,
+                    ),
             ),
           ),
           if (status == 'faulted')
