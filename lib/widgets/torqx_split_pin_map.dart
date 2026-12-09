@@ -32,6 +32,7 @@ class TorqxSplitPinMap extends StatefulWidget {
   final void Function(TorqxMapPinItem item) onPinTap;
   final MapController? mapController;
   final List<LatLng> routePoints;
+  final VoidCallback? onRecenterGps;
 
   const TorqxSplitPinMap({
     super.key,
@@ -42,6 +43,7 @@ class TorqxSplitPinMap extends StatefulWidget {
     this.selectedId,
     this.mapController,
     this.routePoints = const [],
+    this.onRecenterGps,
   });
 
   @override
@@ -116,6 +118,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
     final currentZoom = _controller.camera.zoom;
     final targetZoom = currentZoom < 13.0 ? 13.5 : currentZoom;
     _controller.move(LatLng(widget.userLat, widget.userLng), targetZoom);
+    widget.onRecenterGps?.call();
   }
 
   void _focusPin(TorqxMapPinItem item) {
@@ -372,7 +375,7 @@ class _TeardropPin extends StatelessWidget {
       effectiveIcon = Icons.warning_amber_rounded;
     } else if (status == 'charging') {
       effectiveColor = const Color(0xFFD97706);
-      effectiveIcon = Icons.ev_station_rounded;
+      effectiveIcon = Icons.ev_station_outlined;
     } else {
       effectiveColor = color;
       effectiveIcon = icon;

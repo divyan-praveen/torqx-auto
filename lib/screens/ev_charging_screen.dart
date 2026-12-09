@@ -41,6 +41,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   _IndiaEvCity? _selectedCity;
   String? _expandedStationKey;
   String? _selectedStationKey;
+  String? _pinnedTopStationId;
   String? _loadingStationKey;
   final MapController _mapController = MapController();
   final ScrollController _listScrollController = ScrollController();
@@ -110,6 +111,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       _loading = true;
       _activeRoutePoints = const [];
       _selectedStationKey = null;
+      _pinnedTopStationId = null;
     });
     final city = _selectedCity;
     final res = await EvChargingService.instance.findNearbyStations(
@@ -265,7 +267,10 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                     if (_selectedNetwork != 'All Networks')
                       TextButton(
                         onPressed: () {
-                          setState(() => _selectedNetwork = 'All Networks');
+                          setState(() {
+                            _selectedNetwork = 'All Networks';
+                            _pinnedTopStationId = null;
+                          });
                           Navigator.pop(sheetCtx);
                         },
                         style: TextButton.styleFrom(
@@ -294,7 +299,10 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                     padding: const EdgeInsets.only(bottom: 8),
                     child: InkWell(
                       onTap: () {
-                        setState(() => _selectedNetwork = net);
+                        setState(() {
+                          _selectedNetwork = net;
+                          _pinnedTopStationId = null;
+                        });
                         Navigator.pop(sheetCtx);
                       },
                       borderRadius: BorderRadius.circular(14),
@@ -792,27 +800,37 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   }
 
   void _onMapPinTap(TorqxMapPinItem item) {
-    setState(() => _selectedStationKey = item.id);
+    setState(() {
+      _selectedStationKey = item.id;
+      _pinnedTopStationId = item.id;
+    });
     final match = _filteredStations()
         .where((s) => _stationKey(s) == item.id)
         .firstOrNull;
     if (match != null) {
       _loadRouteToStation(match);
     }
-    final ctx = _cardKeys[item.id]?.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 300),
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_listScrollController.hasClients) return;
+      _listScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
-        alignment: 0.08,
       );
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final stations = _filteredStations();
+    if (_pinnedTopStationId != null) {
+      final idx =
+          stations.indexWhere((s) => _stationKey(s) == _pinnedTopStationId);
+      if (idx > 0) {
+        final pinned = stations.removeAt(idx);
+        stations.insert(0, pinned);
+      }
+    }
     final needsGpsGate = !_loading &&
         _selectedCity == null &&
         _result != null &&
@@ -887,7 +905,10 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: InkWell(
-                        onTap: () => setState(() => _selectedFilter = f),
+                        onTap: () => setState(() {
+                          _selectedFilter = f;
+                          _pinnedTopStationId = null;
+                        }),
                         borderRadius: BorderRadius.circular(20),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -993,6 +1014,11 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                               onPinTap: _onMapPinTap,
                               mapController: _mapController,
                               routePoints: _activeRoutePoints,
+                              onRecenterGps: () {
+                                if (_pinnedTopStationId != null) {
+                                  setState(() => _pinnedTopStationId = null);
+                                }
+                              },
                             ),
                           Expanded(
                             child: RefreshIndicator(
@@ -1822,9 +1848,9 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.ev_station_rounded,
-                                  size: 12,
-                                  color: Color(0xFFD97706),
+                                  Icons.ev_station_outlined,
+                                  size: 13,
+                                  color: Color(0xFFB45309),
                                 ),
                                 SizedBox(width: 3),
                                 Text(
@@ -1832,7 +1858,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFFD97706),
+                                    color: Color(0xFFB45309),
                                   ),
                                 ),
                               ],

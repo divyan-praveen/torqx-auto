@@ -20,6 +20,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
   GarageSearchResult? _result;
   bool _loading = true;
   String? _selectedGarageId;
+  String? _pinnedTopGarageId;
   List<LatLng> _activeRoutePoints = const [];
   final MapController _mapController = MapController();
   final ScrollController _listScrollController = ScrollController();
@@ -59,6 +60,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
       _loading = true;
       _activeRoutePoints = const [];
       _selectedGarageId = null;
+      _pinnedTopGarageId = null;
     });
     final res = await GarageFinderService.instance.findNearbyGarages();
     if (!mounted) return;
@@ -469,26 +471,35 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
       g.id > 0 ? 'g-${g.id}' : '${g.name}_${g.latitude}_${g.longitude}';
 
   void _onMapPinTap(TorqxMapPinItem item) {
-    setState(() => _selectedGarageId = item.id);
+    setState(() {
+      _selectedGarageId = item.id;
+      _pinnedTopGarageId = item.id;
+    });
     final garages = _result?.garages ?? const <NearbyGarage>[];
     final match = garages.where((g) => _garagePinId(g) == item.id).firstOrNull;
     if (match != null) {
       _loadRouteToGarage(match);
     }
-    final ctx = _cardKeys[item.id]?.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 300),
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_listScrollController.hasClients) return;
+      _listScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
-        alignment: 0.08,
       );
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final garages = _result?.garages ?? const <NearbyGarage>[];
+    final garages = [...(_result?.garages ?? const <NearbyGarage>[])];
+    if (_pinnedTopGarageId != null) {
+      final idx = garages.indexWhere((g) => _garagePinId(g) == _pinnedTopGarageId);
+      if (idx > 0) {
+        final pinned = garages.removeAt(idx);
+        garages.insert(0, pinned);
+      }
+    }
     final hasError = _result?.hasError ?? false;
     final usedGps = _result?.usedGps ?? false;
     final needsGpsGate =
@@ -558,6 +569,11 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                         onPinTap: _onMapPinTap,
                         mapController: _mapController,
                         routePoints: _activeRoutePoints,
+                        onRecenterGps: () {
+                          if (_pinnedTopGarageId != null) {
+                            setState(() => _pinnedTopGarageId = null);
+                          }
+                        },
                       ),
                     Expanded(
                       child: RefreshIndicator(
