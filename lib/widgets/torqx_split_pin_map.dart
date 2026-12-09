@@ -61,16 +61,18 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
     with SingleTickerProviderStateMixin {
   late final MapController _internalController;
   late final AnimationController _pulseController;
-  bool _expanded = true;
+  late double _mapHeightFraction;
+  bool _isDragging = false;
   Timer? _regionDebounce;
   LatLng? _lastFetchedCenter;
 
   MapController get _controller => widget.mapController ?? _internalController;
+  bool get _isExpanded => _mapHeightFraction > 0.43;
 
   @override
   void initState() {
     super.initState();
-    _expanded = widget.initialExpanded;
+    _mapHeightFraction = widget.initialExpanded ? 0.50 : 0.34;
     _internalController = MapController();
     _lastFetchedCenter = LatLng(widget.userLat, widget.userLng);
     _pulseController = AnimationController(
@@ -145,8 +147,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
   @override
   Widget build(BuildContext context) {
     final screenH = MediaQuery.of(context).size.height;
-    final splitHeight = (screenH * 0.36).clamp(220.0, 300.0);
-    final expandedHeight = (screenH * 0.56).clamp(320.0, 480.0);
+    final mapHeight = screenH * _mapHeightFraction.clamp(0.22, 0.68);
 
     // Put selected pin last so it renders on top of overlapping pins
     final orderedPins = [...widget.pins];
@@ -159,16 +160,12 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
     }
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 240),
+      duration:
+          _isDragging ? Duration.zero : const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
-      height: _expanded ? expandedHeight : splitHeight,
+      height: mapHeight,
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: Color(0xFFE5E7EB),
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-      ),
+      color: const Color(0xFFE5E7EB),
       child: Stack(
         children: [
           FlutterMap(
@@ -336,7 +333,9 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                   elevation: 3,
                   borderRadius: BorderRadius.circular(18),
                   child: InkWell(
-                    onTap: () => setState(() => _expanded = !_expanded),
+                    onTap: () => setState(
+                      () => _mapHeightFraction = _isExpanded ? 0.34 : 0.52,
+                    ),
                     borderRadius: BorderRadius.circular(18),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -347,7 +346,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            _expanded
+                            _isExpanded
                                 ? Icons.close_fullscreen_rounded
                                 : Icons.open_in_full_rounded,
                             size: 14,
@@ -355,7 +354,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _expanded ? 'Split' : 'Expand',
+                            _isExpanded ? 'Split' : 'Expand',
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -371,7 +370,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
             ),
           ),
           Positioned(
-            bottom: 4,
+            bottom: 28,
             right: 6,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -389,6 +388,47 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                   fontSize: 9.5,
                   color: Color(0xFF374151),
                   fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragStart: (_) => setState(() => _isDragging = true),
+              onVerticalDragUpdate: (details) {
+                setState(() {
+                  _mapHeightFraction =
+                      (_mapHeightFraction + (details.delta.dy / screenH))
+                          .clamp(0.22, 0.68);
+                });
+              },
+              onVerticalDragEnd: (_) => setState(() => _isDragging = false),
+              onVerticalDragCancel: () => setState(() => _isDragging = false),
+              onTap: () => setState(
+                () => _mapHeightFraction = _isExpanded ? 0.34 : 0.52,
+              ),
+              child: Container(
+                height: 24,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                  border: Border(
+                    top: BorderSide(color: Color(0xFFE5E7EB)),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 44,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
               ),
             ),
