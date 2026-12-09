@@ -496,6 +496,107 @@ class EvChargingService {
     }
   }
 
+  Future<EvChargingResult> fetchStationsForMapRegion({
+    required double centerLat,
+    required double centerLng,
+    required double radiusKm,
+    double? userGpsLat,
+    double? userGpsLng,
+  }) async {
+    final centerPos = Position(
+      latitude: centerLat,
+      longitude: centerLng,
+      timestamp: DateTime.now(),
+      accuracy: 10,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+    try {
+      final uri = Uri.parse(
+        '${ApiConfig.baseUrl}/ev-stations/nearby?lat=$centerLat&lng=$centerLng&radius=$radiusKm',
+      );
+      final resp = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (resp.statusCode == 200) {
+        final originLat = userGpsLat ?? centerLat;
+        final originLng = userGpsLng ?? centerLng;
+        final originPos = userGpsLat != null && userGpsLng != null
+            ? Position(
+                latitude: originLat,
+                longitude: originLng,
+                timestamp: DateTime.now(),
+                accuracy: 10,
+                altitude: 0,
+                altitudeAccuracy: 0,
+                heading: 0,
+                headingAccuracy: 0,
+                speed: 0,
+                speedAccuracy: 0,
+              )
+            : centerPos;
+
+        final decoded = jsonDecode(resp.body);
+        final raw = decoded is Map<String, dynamic> ? decoded['stations'] : null;
+        final list = raw is List
+            ? raw
+                .whereType<Map>()
+                .map((m) => EvChargingStation.fromMap(Map<String, dynamic>.from(m)))
+                .toList()
+            : <EvChargingStation>[];
+
+        final recalc = list.map((s) {
+          if (userGpsLat == null &&
+              s.distanceType == 'road' &&
+              s.distanceKm != null) {
+            return s;
+          }
+          final meters = Geolocator.distanceBetween(
+            originPos.latitude,
+            originPos.longitude,
+            s.latitude,
+            s.longitude,
+          );
+          return _withDistance(s, meters / 1000.0, distanceType: 'haversine');
+        }).toList()
+          ..sort(
+            (a, b) => (a.distanceKm ?? 99999).compareTo(b.distanceKm ?? 99999),
+          );
+
+        final withRoad = await _applyOsrmRoadDistances(recalc, originPos);
+        return EvChargingResult(
+          stations: withRoad,
+          usedGps: true,
+          locationStatus: GarageLocationStatus.ready,
+          locationNote: 'EV chargers in map area',
+          userLat: originLat,
+          userLng: originLng,
+        );
+      }
+      return EvChargingResult(
+        stations: const [],
+        usedGps: true,
+        hasError: true,
+        locationStatus: GarageLocationStatus.ready,
+        locationNote: 'Backend returned HTTP ${resp.statusCode}',
+        userLat: userGpsLat ?? centerLat,
+        userLng: userGpsLng ?? centerLng,
+      );
+    } catch (e) {
+      return EvChargingResult(
+        stations: const [],
+        usedGps: true,
+        hasError: true,
+        locationStatus: GarageLocationStatus.ready,
+        locationNote: 'Backend error: $e',
+        userLat: userGpsLat ?? centerLat,
+        userLng: userGpsLng ?? centerLng,
+      );
+    }
+  }
+
   Future<EvChargingResult> findNearbyStations({
     double radiusKm = 25,
     double? customLat,

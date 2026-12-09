@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -35,6 +36,7 @@ class TorqxSplitPinMap extends StatefulWidget {
   final MapController? mapController;
   final List<LatLng> routePoints;
   final VoidCallback? onRecenterGps;
+  final void Function(LatLng center, double radiusKm)? onRegionChanged;
 
   const TorqxSplitPinMap({
     super.key,
@@ -46,6 +48,7 @@ class TorqxSplitPinMap extends StatefulWidget {
     this.mapController,
     this.routePoints = const [],
     this.onRecenterGps,
+    this.onRegionChanged,
   });
 
   @override
@@ -56,7 +59,9 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
     with SingleTickerProviderStateMixin {
   late final MapController _internalController;
   late final AnimationController _pulseController;
-  bool _expanded = false;
+  bool _expanded = true;
+  Timer? _regionDebounce;
+  LatLng? _lastFetchedCenter;
 
   MapController get _controller => widget.mapController ?? _internalController;
 
@@ -64,6 +69,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
   void initState() {
     super.initState();
     _internalController = MapController();
+    _lastFetchedCenter = LatLng(widget.userLat, widget.userLng);
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1600),
@@ -109,6 +115,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
 
   @override
   void dispose() {
+    _regionDebounce?.cancel();
     _pulseController.dispose();
     if (widget.mapController == null) {
       _internalController.dispose();
@@ -117,6 +124,8 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
   }
 
   void _recenterGps() {
+    _regionDebounce?.cancel();
+    _lastFetchedCenter = LatLng(widget.userLat, widget.userLng);
     final currentZoom = _controller.camera.zoom;
     final targetZoom = currentZoom < 13.0 ? 13.5 : currentZoom;
     _controller.move(LatLng(widget.userLat, widget.userLng), targetZoom);
@@ -169,6 +178,37 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
               ),
+              onPositionChanged: (camera, hasGesture) {
+                if (!hasGesture || widget.onRegionChanged == null) return;
+                _regionDebounce?.cancel();
+                _regionDebounce = Timer(const Duration(milliseconds: 550), () {
+                  if (!mounted) return;
+                  final prev = _lastFetchedCenter;
+                  final movedKm = prev == null
+                      ? 999.0
+                      : const Distance().as(
+                          LengthUnit.Kilometer,
+                          prev,
+                          camera.center,
+                        );
+                  if (movedKm > 1.5) {
+                    double radiusKm = 25.0;
+                    try {
+                      final bounds = camera.visibleBounds;
+                      final diagKm = const Distance().as(
+                        LengthUnit.Kilometer,
+                        bounds.northEast,
+                        bounds.southWest,
+                      );
+                      if (diagKm.isFinite && diagKm > 0) {
+                        radiusKm = (diagKm / 2).clamp(15.0, 60.0);
+                      }
+                    } catch (_) {}
+                    _lastFetchedCenter = camera.center;
+                    widget.onRegionChanged!(camera.center, radiusKm);
+                  }
+                });
+              },
             ),
             children: [
               TileLayer(
@@ -331,10 +371,14 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
             bottom: 4,
             right: 6,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.78),
                 borderRadius: BorderRadius.circular(4),
+                border: Border.all(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  width: 1,
+                ),
               ),
               child: const Text(
                 '© OpenStreetMap',
