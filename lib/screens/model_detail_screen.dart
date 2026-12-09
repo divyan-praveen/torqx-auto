@@ -2282,6 +2282,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       builder: (_) => CompareScreen(
                         category: model.vehicleCategory,
                         initialModel: model,
+                        showBackButton: true,
                       ),
                     ),
                   );

@@ -1079,6 +1079,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   category: _category,
                                   initialLeft: pair.left,
                                   initialRight: pair.right,
+                                  showBackButton: true,
                                 ),
                               ),
                             );
@@ -1123,6 +1124,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       builder: (_) => CompareScreen(
                         category: _category,
                         scrollToPopular: true,
+                        showBackButton: true,
                       ),
                     ),
                   );

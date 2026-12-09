@@ -25,7 +25,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canBack = showBackButton || Navigator.canPop(context);
+    final canBack = showBackButton;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Material(

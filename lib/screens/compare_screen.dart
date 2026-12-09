@@ -14,6 +14,7 @@ class CompareScreen extends StatefulWidget {
   final CatalogModel? initialLeft;
   final CatalogModel? initialRight;
   final bool scrollToPopular;
+  final bool showBackButton;
 
   const CompareScreen({
     super.key,
@@ -22,6 +23,7 @@ class CompareScreen extends StatefulWidget {
     this.initialLeft,
     this.initialRight,
     this.scrollToPopular = false,
+    this.showBackButton = false,
   });
 
   @override
@@ -731,7 +733,7 @@ class _CompareScreenState extends State<CompareScreen> {
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
         title: 'Compare Vehicles',
-        showBackButton: Navigator.canPop(context),
+        showBackButton: widget.showBackButton,
         trailing: _selected.length >= 2
             ? IconButton(
                 onPressed: _swapSelected,
