@@ -227,6 +227,8 @@ class EvChargingResult {
   final bool hasError;
   final GarageLocationStatus locationStatus;
   final String? locationNote;
+  final double? userLat;
+  final double? userLng;
 
   const EvChargingResult({
     required this.stations,
@@ -234,6 +236,8 @@ class EvChargingResult {
     this.hasError = false,
     this.locationStatus = GarageLocationStatus.unavailable,
     this.locationNote,
+    this.userLat,
+    this.userLng,
   });
 }
 
@@ -522,6 +526,8 @@ class EvChargingService {
           locationStatus: GarageLocationStatus.ready,
           locationNote:
               'Showing EV chargers within ${radiusKm.toInt()} km of $label',
+          userLat: customLat,
+          userLng: customLng,
         );
       }
       return EvChargingResult(
@@ -531,6 +537,8 @@ class EvChargingService {
         locationStatus: GarageLocationStatus.ready,
         locationNote:
             res.error ?? 'Could not load nearby EV charging stations.',
+        userLat: customLat,
+        userLng: customLng,
       );
     }
 
@@ -552,6 +560,8 @@ class EvChargingService {
         locationStatus: GarageLocationStatus.ready,
         locationNote:
             'Showing EV chargers within ${radiusKm.toInt()} km of My GPS Location',
+        userLat: position.latitude,
+        userLng: position.longitude,
       );
     }
 
@@ -561,6 +571,8 @@ class EvChargingService {
       hasError: true,
       locationStatus: GarageLocationStatus.ready,
       locationNote: res.error ?? 'Could not load nearby EV charging stations.',
+      userLat: position.latitude,
+      userLng: position.longitude,
     );
   }
 

@@ -10,15 +10,18 @@ import 'compare_screen.dart';
 import 'ev_charging_screen.dart';
 import 'filtered_vehicles_screen.dart';
 import 'model_detail_screen.dart';
+import 'used_marketplace_screen.dart';
 import 'vehicle_filter_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onOpenSosTab;
+  final VoidCallback? onOpenUsedTab;
   final ValueChanged<String>? onCategoryChanged;
 
   const HomeScreen({
     super.key,
     required this.onOpenSosTab,
+    this.onOpenUsedTab,
     this.onCategoryChanged,
   });
 
@@ -268,7 +271,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildSosBanner() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: Row(
+      child: Column(
+        children: [
+          Row(
         children: [
           Expanded(
             child: InkWell(
@@ -399,6 +404,58 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
+      const SizedBox(height: 10),
+      InkWell(
+        onTap: () {
+          if (widget.onOpenUsedTab != null) {
+            widget.onOpenUsedTab!();
+          } else {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const UsedMarketplaceScreen()),
+            );
+          }
+        },
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0038A8),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(Icons.directions_car_rounded, color: Colors.white, size: 17),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Used Cars & Bikes',
+                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Buy & Sell Pre-Owned Vehicles ›',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.90), fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  ),
     );
   }
 

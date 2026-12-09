@@ -4,9 +4,12 @@ import 'package:flutter/services.dart';
 import 'screens/compare_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/sos_garages_screen.dart';
+import 'screens/used_marketplace_screen.dart';
+import 'services/auth_service.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AuthService.instance.init();
   runApp(const TorqXAutoApp());
 }
 
@@ -73,8 +76,12 @@ class _MainShellState extends State<MainShell> {
   DateTime? _lastBackPressTime;
 
   void _openSosTab() {
-    setState(() => _currentIndex = 2);
+    setState(() => _currentIndex = 3);
     _sosKey.currentState?.refreshIfEmpty();
+  }
+
+  void _openUsedTab() {
+    setState(() => _currentIndex = 1);
   }
 
   @override
@@ -83,12 +90,14 @@ class _MainShellState extends State<MainShell> {
       HomeScreen(
         key: _homeKey,
         onOpenSosTab: _openSosTab,
+        onOpenUsedTab: _openUsedTab,
         onCategoryChanged: (cat) {
           if (_activeCategory != cat) {
             setState(() => _activeCategory = cat);
           }
         },
       ),
+      const UsedMarketplaceScreen(),
       CompareScreen(category: _activeCategory),
       SosGaragesScreen(key: _sosKey),
     ];
@@ -139,12 +148,12 @@ class _MainShellState extends State<MainShell> {
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.transparent,
             elevation: 3,
-            indicatorColor: _currentIndex == 2
+            indicatorColor: _currentIndex == 3
                 ? const Color(0xFFFFF1F2)
                 : const Color(0xFFEFF6FF),
             labelTextStyle: WidgetStateProperty.resolveWith((states) {
               final selected = states.contains(WidgetState.selected);
-              final activeColor = _currentIndex == 2
+              final activeColor = _currentIndex == 3
                   ? const Color(0xFFE11D48)
                   : const Color(0xFF0038A8);
               return TextStyle(
@@ -158,14 +167,14 @@ class _MainShellState extends State<MainShell> {
             selectedIndex: _currentIndex,
             onDestinationSelected: (idx) {
               setState(() => _currentIndex = idx);
-              if (idx == 2) {
+              if (idx == 3) {
                 _sosKey.currentState?.refreshIfEmpty();
               }
             },
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.transparent,
             elevation: 3,
-            indicatorColor: _currentIndex == 2
+            indicatorColor: _currentIndex == 3
                 ? const Color(0xFFFFF1F2)
                 : const Color(0xFFEFF6FF),
             destinations: const [
@@ -173,6 +182,11 @@ class _MainShellState extends State<MainShell> {
                 icon: Icon(Icons.explore_outlined, color: Color(0xFF4B5563)),
                 selectedIcon: Icon(Icons.explore, color: Color(0xFF0038A8)),
                 label: 'Explore',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.directions_car_outlined, color: Color(0xFF4B5563)),
+                selectedIcon: Icon(Icons.directions_car, color: Color(0xFF0038A8)),
+                label: 'Used',
               ),
               NavigationDestination(
                 icon: Icon(

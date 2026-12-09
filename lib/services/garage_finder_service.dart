@@ -99,6 +99,8 @@ class GarageSearchResult {
   final bool hasError;
   final GarageLocationStatus locationStatus;
   final String? locationNote;
+  final double? userLat;
+  final double? userLng;
 
   const GarageSearchResult({
     required this.garages,
@@ -106,6 +108,8 @@ class GarageSearchResult {
     this.hasError = false,
     this.locationStatus = GarageLocationStatus.unavailable,
     this.locationNote,
+    this.userLat,
+    this.userLng,
   });
 }
 
@@ -352,6 +356,8 @@ class GarageFinderService {
             usedGps: true,
             locationStatus: GarageLocationStatus.ready,
             locationNote: 'Showing garages sorted by nearest GPS location',
+            userLat: position.latitude,
+            userLng: position.longitude,
           );
         }
       }
@@ -370,6 +376,8 @@ class GarageFinderService {
           usedGps: true,
           locationStatus: GarageLocationStatus.ready,
           locationNote: 'Showing garages sorted by nearest GPS location',
+          userLat: position.latitude,
+          userLng: position.longitude,
         );
       }
     } catch (_) {}
@@ -381,6 +389,8 @@ class GarageFinderService {
       locationStatus: GarageLocationStatus.ready,
       locationNote:
           'Could not reach server. Check your internet connection and retry.',
+      userLat: position.latitude,
+      userLng: position.longitude,
     );
   }
 

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../services/garage_finder_service.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_split_pin_map.dart';
 
 class SosGaragesScreen extends StatefulWidget {
   const SosGaragesScreen({super.key});
@@ -15,6 +18,10 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
     with WidgetsBindingObserver {
   GarageSearchResult? _result;
   bool _loading = true;
+  String? _selectedGarageId;
+  final MapController _mapController = MapController();
+  final ScrollController _listScrollController = ScrollController();
+  final Map<String, GlobalKey> _cardKeys = {};
 
   @override
   void initState() {
@@ -26,6 +33,8 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _mapController.dispose();
+    _listScrollController.dispose();
     super.dispose();
   }
 
@@ -426,6 +435,22 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
     return '~${distanceKm.toStringAsFixed(1)} km away';
   }
 
+  String _garagePinId(NearbyGarage g) =>
+      g.id > 0 ? 'g-${g.id}' : '${g.name}_${g.latitude}_${g.longitude}';
+
+  void _onMapPinTap(TorqxMapPinItem item) {
+    setState(() => _selectedGarageId = item.id);
+    final ctx = _cardKeys[item.id]?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        alignment: 0.08,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final garages = _result?.garages ?? const <NearbyGarage>[];
@@ -433,6 +458,29 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
     final usedGps = _result?.usedGps ?? false;
     final needsGpsGate =
         !_loading && _result != null && !usedGps && !hasError;
+    final userLat = _result?.userLat;
+    final userLng = _result?.userLng;
+    final mapPins = garages
+        .where(
+          (g) =>
+              g.latitude != null &&
+              g.longitude != null &&
+              g.latitude != 0 &&
+              g.longitude != 0,
+        )
+        .map(
+          (g) => TorqxMapPinItem(
+            id: _garagePinId(g),
+            latitude: g.latitude!,
+            longitude: g.longitude!,
+            color: g.isVerified
+                ? const Color(0xFF059669)
+                : const Color(0xFFE11D48),
+            icon: Icons.car_repair_rounded,
+            label: g.name,
+          ),
+        )
+        .toList();
 
     return Scaffold(
       appBar: TorqXBrandHeader(
@@ -452,7 +500,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                   CircularProgressIndicator(),
                   SizedBox(height: 14),
                   Text(
-                    'Getting your live GPS location...',
+                    'Detecting your current GPS location...',
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
@@ -464,10 +512,23 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
             )
           : needsGpsGate
               ? _buildGpsRequiredCard()
-              : RefreshIndicator(
-              onRefresh: _loadGarages,
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 16),
+              : Column(
+                  children: [
+                    if (userLat != null && userLng != null)
+                      TorqxSplitPinMap(
+                        userLat: userLat,
+                        userLng: userLng,
+                        pins: mapPins,
+                        selectedId: _selectedGarageId,
+                        onPinTap: _onMapPinTap,
+                        mapController: _mapController,
+                      ),
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: _loadGarages,
+                        child: ListView(
+                          controller: _listScrollController,
+                          padding: const EdgeInsets.only(top: 6, bottom: 16),
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -502,14 +563,38 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                     ...garages.map((g) {
                       final badges =
                           _parseVehicleCategoryBadges(g.vehicleCategories);
-                      return Container(
-                        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
-                        ),
+                      final pinId = _garagePinId(g);
+                      final isSelected = _selectedGarageId == pinId;
+                      return GestureDetector(
+                        key: _cardKeys.putIfAbsent(pinId, () => GlobalKey()),
+                        onTap: () {
+                          setState(() => _selectedGarageId = pinId);
+                          if (g.latitude != null &&
+                              g.longitude != null &&
+                              g.latitude != 0 &&
+                              g.longitude != 0) {
+                            try {
+                              final z = _mapController.camera.zoom;
+                              _mapController.move(
+                                LatLng(g.latitude!, g.longitude!),
+                                z < 14.0 ? 14.5 : z,
+                              );
+                            } catch (_) {}
+                          }
+                        },
+                        child: Container(
+                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isSelected
+                                  ? const Color(0xFF0038A8)
+                                  : const Color(0xFFE5E7EB),
+                              width: isSelected ? 1.6 : 1.0,
+                            ),
+                          ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -684,11 +769,15 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                             ),
                           ],
                         ),
+                      ),
                       );
                     }),
                 ],
               ),
             ),
+            ),
+          ],
+        ),
     );
   }
 }

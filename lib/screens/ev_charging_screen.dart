@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../services/ev_charging_service.dart';
 import '../services/garage_finder_service.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_split_pin_map.dart';
 
 class EvChargingScreen extends StatefulWidget {
   const EvChargingScreen({super.key});
@@ -36,7 +39,11 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   String _selectedNetwork = 'All Networks';
   _IndiaEvCity? _selectedCity;
   String? _expandedStationKey;
+  String? _selectedStationKey;
   String? _loadingStationKey;
+  final MapController _mapController = MapController();
+  final ScrollController _listScrollController = ScrollController();
+  final Map<String, GlobalKey> _cardKeys = {};
   final Map<String, EvStationDetail> _stationDetailsCache = {};
   final Map<String, String> _stationDetailErrors = {};
 
@@ -81,6 +88,8 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _mapController.dispose();
+    _listScrollController.dispose();
     super.dispose();
   }
 
@@ -686,6 +695,32 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     );
   }
 
+  Color _pinColorForStation(EvChargingStation station) {
+    if (station.source == 'community' || station.source == 'verified_pin') {
+      return const Color(0xFF0D9488);
+    }
+    final text = '${station.operatorName} ${station.name}'.toLowerCase();
+    if (text.contains('statiq')) return const Color(0xFF059669);
+    if (text.contains('ather')) return const Color(0xFF111827);
+    if (text.contains('tata')) return const Color(0xFF0038A8);
+    if (text.contains('zeon')) return const Color(0xFFD97706);
+    if (text.contains('shell')) return const Color(0xFFDC2626);
+    return const Color(0xFF0038A8);
+  }
+
+  void _onMapPinTap(TorqxMapPinItem item) {
+    setState(() => _selectedStationKey = item.id);
+    final ctx = _cardKeys[item.id]?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        alignment: 0.08,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final stations = _filteredStations();
@@ -694,6 +729,21 @@ class _EvChargingScreenState extends State<EvChargingScreen>
         _result != null &&
         !_result!.usedGps &&
         !_result!.hasError;
+    final userLat = _result?.userLat;
+    final userLng = _result?.userLng;
+    final mapPins = stations
+        .where((s) => s.latitude != 0 && s.longitude != 0)
+        .map(
+          (s) => TorqxMapPinItem(
+            id: _stationKey(s),
+            latitude: s.latitude,
+            longitude: s.longitude,
+            color: _pinColorForStation(s),
+            icon: Icons.bolt_rounded,
+            label: s.name,
+          ),
+        )
+        .toList();
 
     return Scaffold(
       appBar: TorqXBrandHeader(
@@ -829,7 +879,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                         const SizedBox(height: 14),
                         Text(
                           _selectedCity == null
-                              ? 'Getting your live GPS location...'
+                              ? 'Detecting your current GPS location...'
                               : 'Loading EV chargers in ${_selectedCity!.name}...',
                           style: const TextStyle(
                             fontSize: 13.5,
@@ -842,10 +892,24 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                   )
                 : needsGpsGate
                     ? _buildGpsRequiredCard()
-                    : RefreshIndicator(
-                    onRefresh: _loadStations,
-                    child: ListView(
-                      padding: const EdgeInsets.only(top: 6, bottom: 16),
+                    : Column(
+                        children: [
+                          if (userLat != null && userLng != null)
+                            TorqxSplitPinMap(
+                              userLat: userLat,
+                              userLng: userLng,
+                              pins: mapPins,
+                              selectedId: _selectedStationKey,
+                              onPinTap: _onMapPinTap,
+                              mapController: _mapController,
+                            ),
+                          Expanded(
+                            child: RefreshIndicator(
+                              onRefresh: _loadStations,
+                              child: ListView(
+                                controller: _listScrollController,
+                                padding:
+                                    const EdgeInsets.only(top: 6, bottom: 16),
                       children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
@@ -910,9 +974,12 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                           )
                         else
                           ...stations.map(_buildStationCard),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
           ),
         ],
       ),
@@ -1525,6 +1592,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   Widget _buildStationCard(EvChargingStation station) {
     final key = _stationKey(station);
     final isExpanded = _expandedStationKey == key;
+    final isSelected = _selectedStationKey == key;
     final cachedDetail = _stationDetailsCache[key];
     final detailAddr = (cachedDetail?.address ?? '').trim();
     final displayAddress = detailAddr.isNotEmpty ? detailAddr : station.address;
@@ -1533,16 +1601,32 @@ class _EvChargingScreenState extends State<EvChargingScreen>
         : 'Type 2 AC';
 
     return Container(
+      key: _cardKeys.putIfAbsent(key, () => GlobalKey()),
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isExpanded ? const Color(0xFF93C5FD) : const Color(0xFFE5E7EB),
+          color: isSelected
+              ? const Color(0xFF0038A8)
+              : (isExpanded ? const Color(0xFF93C5FD) : const Color(0xFFE5E7EB)),
+          width: isSelected ? 1.6 : 1.0,
         ),
       ),
       child: InkWell(
-        onTap: () => _toggleStationAccordion(station),
+        onTap: () {
+          setState(() => _selectedStationKey = key);
+          if (station.latitude != 0 && station.longitude != 0) {
+            try {
+              final z = _mapController.camera.zoom;
+              _mapController.move(
+                LatLng(station.latitude, station.longitude),
+                z < 14.0 ? 14.5 : z,
+              );
+            } catch (_) {}
+          }
+          _toggleStationAccordion(station);
+        },
         borderRadius: BorderRadius.circular(18),
         child: Padding(
           padding: const EdgeInsets.all(16),
