@@ -274,9 +274,7 @@ class EvChargingService {
   }
 
   Future<({GarageLocationStatus status, Position? lastKnown, Position? fresh})>
-      _resolveLocation({
-    void Function(Position pos)? onInstantLastKnown,
-  }) async {
+      _resolveLocation() async {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled()
           .timeout(const Duration(seconds: 6));
@@ -309,24 +307,23 @@ class EvChargingService {
         );
       }
 
-      Position? lastKnown;
-      try {
-        lastKnown = await Geolocator.getLastKnownPosition()
-            .timeout(const Duration(seconds: 3));
-        if (lastKnown != null && onInstantLastKnown != null) {
-          onInstantLastKnown(lastKnown);
-        }
-      } catch (_) {}
-
       Position? fresh;
       try {
         fresh = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 8),
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 10),
           ),
-        ).timeout(const Duration(seconds: 8));
+        ).timeout(const Duration(seconds: 10));
       } catch (_) {}
+
+      Position? lastKnown;
+      if (fresh == null) {
+        try {
+          lastKnown = await Geolocator.getLastKnownPosition()
+              .timeout(const Duration(seconds: 3));
+        } catch (_) {}
+      }
 
       final best = fresh ?? lastKnown;
       return (
@@ -412,7 +409,7 @@ class EvChargingService {
               'https://router.project-osrm.org/table/v1/driving/${pos.longitude},${pos.latitude};$destCoords?sources=0&annotations=distance',
             );
             final resp =
-                await http.get(uri).timeout(const Duration(seconds: 6));
+                await http.get(uri).timeout(const Duration(seconds: 4));
             if (resp.statusCode == 200) {
               final decoded = jsonDecode(resp.body);
               if (decoded is Map<String, dynamic> &&
@@ -500,7 +497,6 @@ class EvChargingService {
     double? customLat,
     double? customLng,
     String? customLabel,
-    void Function(EvChargingResult preliminary)? onPreliminaryResult,
   }) async {
     if (customLat != null && customLng != null) {
       final customPos = Position(
@@ -538,50 +534,13 @@ class EvChargingService {
       );
     }
 
-    EvChargingResult? prelimResult;
-    Future<void>? prelimFetch;
-
-    final loc = await _resolveLocation(
-      onInstantLastKnown: (pos) {
-        if (onPreliminaryResult == null) return;
-        prelimFetch = () async {
-          final res = await _fetchFromBackend(pos, radiusKm);
-          if (res.stations != null) {
-            prelimResult = EvChargingResult(
-              stations: res.stations!,
-              usedGps: true,
-              locationStatus: GarageLocationStatus.ready,
-              locationNote:
-                  'Showing EV chargers within ${radiusKm.toInt()} km of My Location',
-            );
-            onPreliminaryResult(prelimResult!);
-          }
-        }();
-      },
-    );
-
-    if (prelimFetch != null) {
-      await prelimFetch;
-    }
-
+    final loc = await _resolveLocation();
     final position = loc.fresh ?? loc.lastKnown;
     if (position == null) {
       return EvChargingResult(
         stations: const [],
         usedGps: false,
         locationStatus: loc.status,
-      );
-    }
-
-    if (prelimResult != null) {
-      final recalc = _recalculateDistances(prelimResult!.stations, position);
-      final withRoad = await _applyOsrmRoadDistances(recalc, position);
-      return EvChargingResult(
-        stations: withRoad,
-        usedGps: true,
-        locationStatus: GarageLocationStatus.ready,
-        locationNote:
-            'Showing EV chargers within ${radiusKm.toInt()} km of My Location',
       );
     }
 

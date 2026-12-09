@@ -114,9 +114,7 @@ class GarageFinderService {
   static final GarageFinderService instance = GarageFinderService._();
 
   Future<({GarageLocationStatus status, Position? lastKnown, Position? fresh})>
-      _resolveLocation({
-    void Function(Position pos)? onInstantLastKnown,
-  }) async {
+      _resolveLocation() async {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled()
           .timeout(const Duration(seconds: 6));
@@ -149,24 +147,23 @@ class GarageFinderService {
         );
       }
 
-      Position? lastKnown;
-      try {
-        lastKnown = await Geolocator.getLastKnownPosition()
-            .timeout(const Duration(seconds: 3));
-        if (lastKnown != null && onInstantLastKnown != null) {
-          onInstantLastKnown(lastKnown);
-        }
-      } catch (_) {}
-
       Position? fresh;
       try {
         fresh = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 8),
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 10),
           ),
-        ).timeout(const Duration(seconds: 8));
+        ).timeout(const Duration(seconds: 10));
       } catch (_) {}
+
+      Position? lastKnown;
+      if (fresh == null) {
+        try {
+          lastKnown = await Geolocator.getLastKnownPosition()
+              .timeout(const Duration(seconds: 3));
+        } catch (_) {}
+      }
 
       final best = fresh ?? lastKnown;
       return (
@@ -235,100 +232,153 @@ class GarageFinderService {
     return updated;
   }
 
-  Future<GarageSearchResult> findNearbyGarages({
-    double radiusKm = 15,
-    void Function(GarageSearchResult preliminary)? onPreliminaryResult,
-  }) async {
-    GarageSearchResult? prelimResult;
-    Future<void>? prelimFetch;
+  NearbyGarage _withDistance(NearbyGarage g, double? distanceKm) {
+    return NearbyGarage(
+      id: g.id,
+      name: g.name,
+      address: g.address,
+      phone: g.phone,
+      latitude: g.latitude,
+      longitude: g.longitude,
+      distanceKm: distanceKm,
+      vehicleCategories: g.vehicleCategories,
+      serviceSpecializations: g.serviceSpecializations,
+      isVerified: g.isVerified,
+    );
+  }
 
-    final loc = await _resolveLocation(
-      onInstantLastKnown: (pos) {
-        if (onPreliminaryResult == null) return;
-        prelimFetch = () async {
-          try {
-            final uri = Uri.parse(
-              '${ApiConfig.baseUrl}/garages/nearby?lat=${pos.latitude}&lng=${pos.longitude}&radius=$radiusKm',
-            );
-            final resp =
-                await http.get(uri).timeout(const Duration(seconds: 20));
-            if (resp.statusCode == 200) {
-              final parsed = _parseGaragesPayload(resp.body, pos);
-              if (parsed.isNotEmpty) {
-                prelimResult = GarageSearchResult(
-                  garages: parsed,
-                  usedGps: true,
-                  locationStatus: GarageLocationStatus.ready,
-                  locationNote:
-                      'Showing garages sorted by nearest GPS location',
-                );
-                onPreliminaryResult(prelimResult!);
+  Future<List<NearbyGarage>> _applyOsrmRoadDistances(
+    List<NearbyGarage> garages,
+    Position pos,
+  ) async {
+    final withCoords = garages
+        .where(
+          (g) =>
+              g.latitude != null &&
+              g.longitude != null &&
+              g.latitude != 0 &&
+              g.longitude != 0,
+        )
+        .toList();
+    if (withCoords.isEmpty) return garages;
+
+    final topCount = withCoords.length > 40 ? 40 : withCoords.length;
+    final top = withCoords.sublist(0, topCount);
+
+    final roadMap = <int, double>{};
+    const batchSize = 30;
+    final futures = <Future<void>>[];
+
+    for (var start = 0; start < top.length; start += batchSize) {
+      final end =
+          (start + batchSize) > top.length ? top.length : (start + batchSize);
+      final slice = top.sublist(start, end);
+      futures.add(() async {
+        try {
+          final destCoords =
+              slice.map((g) => '${g.longitude},${g.latitude}').join(';');
+          final uri = Uri.parse(
+            'https://router.project-osrm.org/table/v1/driving/${pos.longitude},${pos.latitude};$destCoords?sources=0&annotations=distance',
+          );
+          final resp = await http.get(uri).timeout(const Duration(seconds: 4));
+          if (resp.statusCode == 200) {
+            final decoded = jsonDecode(resp.body);
+            if (decoded is Map<String, dynamic> &&
+                decoded['distances'] is List &&
+                (decoded['distances'] as List).isNotEmpty) {
+              final row = (decoded['distances'] as List).first;
+              if (row is List) {
+                for (var i = 0;
+                    i < slice.length && (i + 1) < row.length;
+                    i++) {
+                  final val = row[i + 1];
+                  if (val is num && val.isFinite && val > 0) {
+                    roadMap[slice[i].id] = double.parse(
+                      (val.toDouble() / 1000.0).toStringAsFixed(1),
+                    );
+                  }
+                }
               }
             }
-          } catch (_) {}
-        }();
-      },
-    );
-
-    if (prelimFetch != null) {
-      await prelimFetch;
-    }
-
-    final position = loc.fresh ?? loc.lastKnown;
-    if (prelimResult != null && position != null) {
-      return GarageSearchResult(
-        garages: recalculateDistances(prelimResult!.garages, position),
-        usedGps: true,
-        locationStatus: GarageLocationStatus.ready,
-        locationNote: 'Showing garages sorted by nearest GPS location',
-      );
-    }
-
-    if (position != null) {
-      final nearbyUri = Uri.parse(
-        '${ApiConfig.baseUrl}/garages/nearby?lat=${position.latitude}&lng=${position.longitude}&radius=$radiusKm',
-      );
-      try {
-        final resp =
-            await http.get(nearbyUri).timeout(const Duration(seconds: 20));
-        if (resp.statusCode == 200) {
-          final parsed = _parseGaragesPayload(resp.body, position);
-          if (parsed.isNotEmpty) {
-            return GarageSearchResult(
-              garages: parsed,
-              usedGps: true,
-              locationStatus: GarageLocationStatus.ready,
-              locationNote:
-                  'Showing garages sorted by nearest GPS location',
-            );
           }
+        } catch (_) {
+          // Fall back gracefully to straight-line Haversine distances
         }
-      } catch (_) {}
+      }());
     }
 
-    // Fallback to general garages directory endpoint
+    await Future.wait(futures);
+    if (roadMap.isEmpty) return garages;
+
+    final updated = garages.map((g) {
+      final roadKm = roadMap[g.id];
+      return roadKm != null ? _withDistance(g, roadKm) : g;
+    }).toList();
+
+    updated.sort((a, b) {
+      final da = a.distanceKm ?? 99999;
+      final db = b.distanceKm ?? 99999;
+      return da.compareTo(db);
+    });
+    return updated;
+  }
+
+  Future<GarageSearchResult> findNearbyGarages({
+    double radiusKm = 15,
+  }) async {
+    final loc = await _resolveLocation();
+    final position = loc.fresh ?? loc.lastKnown;
+
+    if (position == null) {
+      return GarageSearchResult(
+        garages: const [],
+        usedGps: false,
+        locationStatus: loc.status,
+      );
+    }
+
+    final nearbyUri = Uri.parse(
+      '${ApiConfig.baseUrl}/garages/nearby?lat=${position.latitude}&lng=${position.longitude}&radius=$radiusKm',
+    );
+    try {
+      final resp =
+          await http.get(nearbyUri).timeout(const Duration(seconds: 20));
+      if (resp.statusCode == 200) {
+        final parsed = _parseGaragesPayload(resp.body, position);
+        if (parsed.isNotEmpty) {
+          final withRoad = await _applyOsrmRoadDistances(parsed, position);
+          return GarageSearchResult(
+            garages: withRoad,
+            usedGps: true,
+            locationStatus: GarageLocationStatus.ready,
+            locationNote: 'Showing garages sorted by nearest GPS location',
+          );
+        }
+      }
+    } catch (_) {}
+
+    // Fallback to general garages directory endpoint using live GPS coordinates
     try {
       final fallbackUri = Uri.parse('${ApiConfig.baseUrl}/garages');
       final resp =
           await http.get(fallbackUri).timeout(const Duration(seconds: 20));
       if (resp.statusCode == 200) {
         final parsed = _parseGaragesPayload(resp.body, position);
+        final withRoad = await _applyOsrmRoadDistances(parsed, position);
         return GarageSearchResult(
-          garages: parsed,
-          usedGps: position != null,
-          locationStatus: loc.status,
-          locationNote: position != null
-              ? 'Showing garages sorted by nearest GPS location'
-              : null,
+          garages: withRoad,
+          usedGps: true,
+          locationStatus: GarageLocationStatus.ready,
+          locationNote: 'Showing garages sorted by nearest GPS location',
         );
       }
     } catch (_) {}
 
     return GarageSearchResult(
       garages: const [],
-      usedGps: position != null,
+      usedGps: true,
       hasError: true,
-      locationStatus: loc.status,
+      locationStatus: GarageLocationStatus.ready,
       locationNote:
           'Could not reach server. Check your internet connection and retry.',
     );

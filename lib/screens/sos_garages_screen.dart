@@ -45,15 +45,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
 
   Future<void> _loadGarages() async {
     setState(() => _loading = true);
-    final res = await GarageFinderService.instance.findNearbyGarages(
-      onPreliminaryResult: (prelim) {
-        if (!mounted) return;
-        setState(() {
-          _result = prelim;
-          _loading = false;
-        });
-      },
-    );
+    final res = await GarageFinderService.instance.findNearbyGarages();
     if (!mounted) return;
     setState(() {
       _result = res;
@@ -287,11 +279,160 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
     );
   }
 
+  Widget _buildGpsRequiredCard() {
+    final status = _result?.locationStatus ?? GarageLocationStatus.unavailable;
+    final IconData icon;
+    final String title;
+    final String message;
+    final String buttonLabel;
+    final VoidCallback onPrimary;
+    final bool showSecondaryRetry;
+
+    switch (status) {
+      case GarageLocationStatus.serviceDisabled:
+        icon = Icons.location_off_rounded;
+        title = 'Turn On GPS';
+        message =
+            'Turn on GPS to find nearby SOS garages and calculate exact road distances.';
+        buttonLabel = 'Turn On GPS';
+        onPrimary = () async {
+          await Geolocator.openLocationSettings();
+        };
+        showSecondaryRetry = true;
+        break;
+      case GarageLocationStatus.permissionDeniedForever:
+        icon = Icons.lock_outline_rounded;
+        title = 'Grant Location Permission';
+        message =
+            'Location permission is required to find nearby SOS garages and calculate exact distances.';
+        buttonLabel = 'Open App Settings';
+        onPrimary = () async {
+          await Geolocator.openAppSettings();
+        };
+        showSecondaryRetry = true;
+        break;
+      case GarageLocationStatus.permissionDenied:
+        icon = Icons.my_location_rounded;
+        title = 'Grant Location Permission';
+        message =
+            'Allow location access to find nearby SOS garages and calculate exact distances.';
+        buttonLabel = 'Grant Location Permission';
+        onPrimary = _loadGarages;
+        showSecondaryRetry = false;
+        break;
+      default:
+        icon = Icons.gps_not_fixed_rounded;
+        title = 'GPS Location Unavailable';
+        message =
+            'Could not detect your current GPS location. Ensure GPS is enabled and try again.';
+        buttonLabel = 'Retry GPS';
+        onPrimary = _loadGarages;
+        showSecondaryRetry = false;
+        break;
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFFDE68A)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFFBEB),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: 32,
+                  color: const Color(0xFFB45309),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: Color(0xFF4B5563),
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onPrimary,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0038A8),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.my_location_rounded, size: 18),
+                  label: Text(
+                    buttonLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              if (showSecondaryRetry) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: _loadGarages,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatDistanceLabel(double distanceKm) {
+    if (distanceKm < 1.0) {
+      final meters = (distanceKm * 1000).round();
+      return '~$meters m away';
+    }
+    return '~${distanceKm.toStringAsFixed(1)} km away';
+  }
+
   @override
   Widget build(BuildContext context) {
     final garages = _result?.garages ?? const <NearbyGarage>[];
     final hasError = _result?.hasError ?? false;
     final usedGps = _result?.usedGps ?? false;
+    final needsGpsGate =
+        !_loading && _result != null && !usedGps && !hasError;
 
     return Scaffold(
       appBar: TorqXBrandHeader(
@@ -304,8 +445,26 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+          ? const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 14),
+                  Text(
+                    'Detecting your current GPS location...',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF4B5563),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : needsGpsGate
+              ? _buildGpsRequiredCard()
+              : RefreshIndicator(
               onRefresh: _loadGarages,
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 16),
@@ -427,7 +586,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                         ),
                                         const SizedBox(width: 3),
                                         Text(
-                                          '~${g.distanceKm!.toStringAsFixed(1)} km away',
+                                          _formatDistanceLabel(g.distanceKm!),
                                           style: const TextStyle(
                                             color: Color(0xFF0038A8),
                                             fontWeight: FontWeight.w700,

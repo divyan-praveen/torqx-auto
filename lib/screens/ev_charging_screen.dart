@@ -74,6 +74,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _selectedCity = null;
     _loadStations();
   }
 
@@ -86,6 +87,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
+        _selectedCity == null &&
         _result?.locationStatus != GarageLocationStatus.ready) {
       _loadStations();
     }
@@ -98,15 +100,6 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       customLat: city?.lat,
       customLng: city?.lng,
       customLabel: city?.name,
-      onPreliminaryResult: city != null
-          ? null
-          : (prelim) {
-              if (!mounted) return;
-              setState(() {
-                _result = prelim;
-                _loading = false;
-              });
-            },
     );
     if (!mounted) return;
     setState(() {
@@ -554,9 +547,153 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     );
   }
 
+  Widget _buildGpsRequiredCard() {
+    final status = _result?.locationStatus ?? GarageLocationStatus.unavailable;
+    final IconData icon;
+    final String title;
+    final String message;
+    final String buttonLabel;
+    final VoidCallback onPrimary;
+    final bool showSecondaryRetry;
+
+    switch (status) {
+      case GarageLocationStatus.serviceDisabled:
+        icon = Icons.location_off_rounded;
+        title = 'Turn On GPS';
+        message =
+            'Turn on GPS to find nearby EV chargers and calculate exact distances';
+        buttonLabel = 'Turn On GPS';
+        onPrimary = () async {
+          await Geolocator.openLocationSettings();
+        };
+        showSecondaryRetry = true;
+        break;
+      case GarageLocationStatus.permissionDeniedForever:
+        icon = Icons.lock_outline_rounded;
+        title = 'Grant Location Permission';
+        message =
+            'Location permission is required to find nearby EV chargers and calculate exact distances.';
+        buttonLabel = 'Open App Settings';
+        onPrimary = () async {
+          await Geolocator.openAppSettings();
+        };
+        showSecondaryRetry = true;
+        break;
+      case GarageLocationStatus.permissionDenied:
+        icon = Icons.my_location_rounded;
+        title = 'Grant Location Permission';
+        message =
+            'Allow location access to find nearby EV chargers and calculate exact distances.';
+        buttonLabel = 'Grant Location Permission';
+        onPrimary = _loadStations;
+        showSecondaryRetry = false;
+        break;
+      default:
+        icon = Icons.gps_not_fixed_rounded;
+        title = 'GPS Location Unavailable';
+        message =
+            'Could not detect your current GPS location. Ensure GPS is enabled and try again.';
+        buttonLabel = 'Retry GPS';
+        onPrimary = _loadStations;
+        showSecondaryRetry = false;
+        break;
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFFDE68A)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFFBEB),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: 32,
+                  color: const Color(0xFFB45309),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: Color(0xFF4B5563),
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onPrimary,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0038A8),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.my_location_rounded, size: 18),
+                  label: Text(
+                    buttonLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              if (showSecondaryRetry) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: _loadStations,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final stations = _filteredStations();
+    final needsGpsGate = !_loading &&
+        _selectedCity == null &&
+        _result != null &&
+        !_result!.usedGps &&
+        !_result!.hasError;
 
     return Scaffold(
       appBar: TorqXBrandHeader(
@@ -684,8 +821,28 @@ class _EvChargingScreenState extends State<EvChargingScreen>
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(),
+                        const SizedBox(height: 14),
+                        Text(
+                          _selectedCity == null
+                              ? 'Detecting your current GPS location...'
+                              : 'Loading EV chargers in ${_selectedCity!.name}...',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF4B5563),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : needsGpsGate
+                    ? _buildGpsRequiredCard()
+                    : RefreshIndicator(
                     onRefresh: _loadStations,
                     child: ListView(
                       padding: const EdgeInsets.only(top: 6, bottom: 16),
