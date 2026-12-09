@@ -421,7 +421,7 @@ class _TeardropPin extends StatelessWidget {
       effectiveIcon = Icons.warning_amber_rounded;
     } else if (status == 'charging') {
       effectiveColor = const Color(0xFFD97706);
-      effectiveIcon = Icons.ev_station_outlined;
+      effectiveIcon = Icons.bolt_rounded;
     } else {
       effectiveColor = color;
       effectiveIcon = icon;

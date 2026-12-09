@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/ev_socket_icon.dart';
 import '../widgets/torqx_brand_header.dart';
 import 'brand_explorer_screen.dart';
 import 'compare_screen.dart';
@@ -358,10 +359,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         borderRadius: BorderRadius.circular(9),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.ev_station_rounded,
+                      child: const EvSocketIcon(
+                        size: 20,
                         color: Colors.white,
-                        size: 17,
                       ),
                     ),
                     const SizedBox(width: 9),

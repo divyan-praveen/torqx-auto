@@ -296,15 +296,21 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                     : const Color(0xFFE5E7EB),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Icon(
-                                net == 'All Networks'
-                                    ? Icons.ev_station_rounded
-                                    : Icons.bolt_rounded,
-                                size: 18,
-                                color: selected
-                                    ? Colors.white
-                                    : const Color(0xFF4B5563),
-                              ),
+                              alignment: Alignment.center,
+                              child: net == 'All Networks'
+                                  ? EvSocketIcon(
+                                      size: 18,
+                                      color: selected
+                                          ? Colors.white
+                                          : const Color(0xFF4B5563),
+                                    )
+                                  : Icon(
+                                      Icons.bolt_rounded,
+                                      size: 18,
+                                      color: selected
+                                          ? Colors.white
+                                          : const Color(0xFF4B5563),
+                                    ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -544,13 +550,16 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       ),
       child: Row(
         children: [
-          Icon(
-            _isMapPannedAway
-                ? Icons.explore_rounded
-                : Icons.ev_station_rounded,
-            color: const Color(0xFF059669),
-            size: 20,
-          ),
+          _isMapPannedAway
+              ? const Icon(
+                  Icons.explore_rounded,
+                  color: Color(0xFF059669),
+                  size: 20,
+                )
+              : const EvSocketIcon(
+                  size: 20,
+                  color: Color(0xFF059669),
+                ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -969,8 +978,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                             padding: const EdgeInsets.symmetric(vertical: 40),
                             child: Column(
                               children: [
-                                Icon(
-                                  Icons.ev_station_outlined,
+                                EvSocketIcon(
                                   size: 44,
                                   color: Colors.grey.shade400,
                                 ),
