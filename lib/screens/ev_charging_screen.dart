@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../services/ev_charging_service.dart';
 import '../services/garage_finder_service.dart';
+import '../services/route_service.dart';
 import '../widgets/torqx_brand_header.dart';
 import '../widgets/torqx_split_pin_map.dart';
 
@@ -46,6 +47,8 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   final Map<String, GlobalKey> _cardKeys = {};
   final Map<String, EvStationDetail> _stationDetailsCache = {};
   final Map<String, String> _stationDetailErrors = {};
+  final Map<String, String> _stationLiveStatus = {};
+  List<LatLng> _activeRoutePoints = const [];
 
   static const List<_IndiaEvCity> _panIndiaCities = [
     _IndiaEvCity('Bengaluru', 'Karnataka', 12.9716, 77.5946),
@@ -103,7 +106,11 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   }
 
   Future<void> _loadStations() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _activeRoutePoints = const [];
+      _selectedStationKey = null;
+    });
     final city = _selectedCity;
     final res = await EvChargingService.instance.findNearbyStations(
       customLat: city?.lat,
@@ -115,6 +122,82 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       _result = res;
       _loading = false;
     });
+    if (res.stations.isNotEmpty) {
+      _prefetchTopStationStatuses(res.stations);
+    }
+  }
+
+  String _deriveStationStatus(EvStationDetail detail) {
+    final connectors = detail.chargers.expand((c) => c.connectors).toList();
+    if (connectors.isEmpty) return 'available';
+    if (connectors.any((c) {
+      final st = c.status.toLowerCase();
+      return c.availability ||
+          (st.contains('available') && !st.contains('unavailable'));
+    })) {
+      return 'available';
+    }
+    if (connectors.any((c) => c.status.toLowerCase().contains('charging'))) {
+      return 'charging';
+    }
+    if (connectors.any((c) {
+      final st = c.status.toLowerCase();
+      return st.contains('fault') || st.contains('unavailable');
+    })) {
+      return 'faulted';
+    }
+    return 'available';
+  }
+
+  Future<void> _prefetchTopStationStatuses(
+    List<EvChargingStation> stations,
+  ) async {
+    final targets = stations
+        .where(
+          (s) =>
+              s.numericId != null &&
+              s.numericId! > 0 &&
+              !_stationLiveStatus.containsKey(s.id),
+        )
+        .take(8)
+        .toList();
+    if (targets.isEmpty) return;
+
+    await Future.wait(
+      targets.map((s) async {
+        try {
+          final detail = await EvChargingService.instance
+              .fetchStationDetails(s.numericId!);
+          if (!mounted) return;
+          final key = _stationKey(s);
+          final status = _deriveStationStatus(detail);
+          setState(() {
+            _stationDetailsCache[key] = detail;
+            _stationLiveStatus[s.id] = status;
+          });
+        } catch (_) {}
+      }),
+    );
+  }
+
+  Future<void> _loadRouteToStation(EvChargingStation station) async {
+    final userLat = _result?.userLat;
+    final userLng = _result?.userLng;
+    if (userLat == null ||
+        userLng == null ||
+        station.latitude == 0 ||
+        station.longitude == 0) {
+      return;
+    }
+    final targetKey = _stationKey(station);
+    final pts = await RouteService.instance.fetchDrivingRoute(
+      userLat,
+      userLng,
+      station.latitude,
+      station.longitude,
+    );
+    if (!mounted || _selectedStationKey != targetKey) return;
+    setState(() => _activeRoutePoints = pts);
   }
 
   Future<void> _showCityPickerSheet() async {
@@ -710,6 +793,12 @@ class _EvChargingScreenState extends State<EvChargingScreen>
 
   void _onMapPinTap(TorqxMapPinItem item) {
     setState(() => _selectedStationKey = item.id);
+    final match = _filteredStations()
+        .where((s) => _stationKey(s) == item.id)
+        .firstOrNull;
+    if (match != null) {
+      _loadRouteToStation(match);
+    }
     final ctx = _cardKeys[item.id]?.currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
@@ -741,6 +830,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             color: _pinColorForStation(s),
             icon: Icons.bolt_rounded,
             label: s.name,
+            operationalStatus: _stationLiveStatus[s.id],
           ),
         )
         .toList();
@@ -902,6 +992,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                               selectedId: _selectedStationKey,
                               onPinTap: _onMapPinTap,
                               mapController: _mapController,
+                              routePoints: _activeRoutePoints,
                             ),
                           Expanded(
                             child: RefreshIndicator(
@@ -1311,8 +1402,10 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     try {
       final detail = await EvChargingService.instance.fetchStationDetails(numericId);
       if (!mounted) return;
+      final status = _deriveStationStatus(detail);
       setState(() {
         _stationDetailsCache[key] = detail;
+        _stationLiveStatus[station.id] = status;
         if (_loadingStationKey == key) _loadingStationKey = null;
       });
     } catch (_) {
@@ -1616,6 +1709,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       child: InkWell(
         onTap: () {
           setState(() => _selectedStationKey = key);
+          _loadRouteToStation(station);
           if (station.latitude != 0 && station.longitude != 0) {
             try {
               final z = _mapController.camera.zoom;
@@ -1679,6 +1773,66 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
                                     color: Color(0xFF0D9488),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (_stationLiveStatus[station.id] == 'faulted')
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 12,
+                                  color: Color(0xFFDC2626),
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Faulted',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (_stationLiveStatus[station.id] == 'charging')
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.ev_station_rounded,
+                                  size: 12,
+                                  color: Color(0xFFD97706),
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Charging',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFD97706),
                                   ),
                                 ),
                               ],

@@ -12,7 +12,9 @@ import 'used_chats_inbox_screen.dart';
 import 'used_vehicle_detail_screen.dart';
 
 class UsedMarketplaceScreen extends StatefulWidget {
-  const UsedMarketplaceScreen({super.key});
+  final String category; // 'car' | 'bike'
+
+  const UsedMarketplaceScreen({super.key, this.category = 'car'});
 
   @override
   State<UsedMarketplaceScreen> createState() => UsedMarketplaceScreenState();
@@ -22,39 +24,24 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   final _searchCtrl = TextEditingController();
   Timer? _debounce;
 
-  String _category = 'all'; // all | car | bike
-  String _city = 'All India';
-  String _sellerType = 'all'; // all | individual | dealer
-  String _sort = 'newest'; // newest | price_asc | km_asc
-  String? _fuelType;
-  String? _transmission;
-  int? _maxPrice;
-  int? _minYear;
-
   bool _loading = true;
   String? _error;
   List<UsedVehicleListing> _listings = [];
   int _unreadCount = 0;
-
-  static const _cities = [
-    'All India',
-    'Bengaluru',
-    'Mumbai',
-    'Delhi',
-    'Hyderabad',
-    'Chennai',
-    'Pune',
-    'Kolkata',
-    'Ahmedabad',
-    'Jaipur',
-    'Kochi',
-  ];
 
   @override
   void initState() {
     super.initState();
     _load();
     _loadUnreadCount();
+  }
+
+  @override
+  void didUpdateWidget(covariant UsedMarketplaceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.category != widget.category) {
+      _load();
+    }
   }
 
   @override
@@ -86,15 +73,8 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     });
     try {
       final items = await UsedMarketplaceService.instance.fetchListings(
-        category: _category,
-        city: _city,
-        sellerType: _sellerType,
-        fuelType: _fuelType,
-        transmission: _transmission,
-        maxPrice: _maxPrice,
-        minYear: _minYear,
+        category: widget.category,
         search: _searchCtrl.text,
-        sort: _sort,
       );
       if (mounted) {
         setState(() {
@@ -134,203 +114,26 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     if (!await AuthService.instance.ensureSignedIn(context)) return;
     if (!mounted) return;
     final posted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const SellUsedVehicleScreen()),
+      MaterialPageRoute(
+        builder: (_) => SellUsedVehicleScreen(initialCategory: widget.category),
+      ),
     );
     if (posted == true) {
       _load();
     }
   }
 
-  void _pickCity() {
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => ListView(
-        shrinkWrap: true,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              'Select City',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-          ),
-          ..._cities.map(
-            (c) => ListTile(
-              title: Text(c),
-              trailing: c == _city ? const Icon(Icons.check, color: Color(0xFF0038A8)) : null,
-              onTap: () {
-                Navigator.of(context).pop();
-                setState(() => _city = c);
-                _load();
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _openAdvancedFilters() {
-    String? tempFuel = _fuelType;
-    String? tempTrans = _transmission;
-    int? tempMaxPrice = _maxPrice;
-    int? tempMinYear = _minYear;
-    String tempSort = _sort;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Filter & Sort',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 14),
-                const Text('Sort By', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Newest'),
-                      selected: tempSort == 'newest',
-                      onSelected: (_) => setModalState(() => tempSort = 'newest'),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Price: Low to High'),
-                      selected: tempSort == 'price_asc',
-                      onSelected: (_) => setModalState(() => tempSort = 'price_asc'),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Lowest KM'),
-                      selected: tempSort == 'km_asc',
-                      onSelected: (_) => setModalState(() => tempSort = 'km_asc'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text('Max Budget', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final entry in const {
-                      null: 'Any',
-                      200000: 'Under ₹2L',
-                      500000: 'Under ₹5L',
-                      1000000: 'Under ₹10L',
-                      2000000: 'Under ₹20L',
-                    }.entries)
-                      ChoiceChip(
-                        label: Text(entry.value),
-                        selected: tempMaxPrice == entry.key,
-                        onSelected: (_) => setModalState(() => tempMaxPrice = entry.key),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text('Fuel Type', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final f in const [null, 'Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'])
-                      ChoiceChip(
-                        label: Text(f ?? 'Any'),
-                        selected: tempFuel == f,
-                        onSelected: (_) => setModalState(() => tempFuel = f),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text('Transmission', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final t in const [null, 'Manual', 'Automatic'])
-                      ChoiceChip(
-                        label: Text(t ?? 'Any'),
-                        selected: tempTrans == t,
-                        onSelected: (_) => setModalState(() => tempTrans = t),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text('Minimum Year', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final y in const [null, 2016, 2019, 2021, 2023])
-                      ChoiceChip(
-                        label: Text(y == null ? 'Any' : '$y+'),
-                        selected: tempMinYear == y,
-                        onSelected: (_) => setModalState(() => tempMinYear = y),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          setState(() {
-                            _fuelType = null;
-                            _transmission = null;
-                            _maxPrice = null;
-                            _minYear = null;
-                            _sort = 'newest';
-                          });
-                          _load();
-                        },
-                        child: const Text('Reset'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          setState(() {
-                            _fuelType = tempFuel;
-                            _transmission = tempTrans;
-                            _maxPrice = tempMaxPrice;
-                            _minYear = tempMinYear;
-                            _sort = tempSort;
-                          });
-                          _load();
-                        },
-                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
-                        child: const Text('Apply'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final isBike = widget.category == 'bike';
+    final headerTitle = isBike ? 'Used Bikes' : 'Used Cars';
+    final fabLabel = isBike ? 'Sell Bike' : 'Sell Car';
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Used Marketplace',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+        title: Text(
+          headerTitle,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
         ),
         actions: [
           IconButton(
@@ -355,109 +158,36 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
         backgroundColor: const Color(0xFF0038A8),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'Sell Vehicle',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        label: Text(
+          fabLabel,
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onChanged: (_) {
-                      _debounce?.cancel();
-                      _debounce = Timer(const Duration(milliseconds: 350), _load);
-                    },
-                    decoration: InputDecoration(
-                      hintText: 'Search brand, model, city...',
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      isDense: true,
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: _pickCity,
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (_) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 350), _load);
+              },
+              decoration: InputDecoration(
+                hintText: isBike
+                    ? 'Search bike brand, model, city...'
+                    : 'Search car brand, model, city...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF0038A8)),
-                        const SizedBox(width: 4),
-                        Text(
-                          _city,
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
+                  borderSide: BorderSide.none,
                 ),
-              ],
+              ),
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                for (final entry in const {
-                  'all': 'All',
-                  'car': 'Cars',
-                  'bike': 'Bikes',
-                }.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(entry.value),
-                      selected: _category == entry.key,
-                      onSelected: (_) {
-                        setState(() => _category = entry.key);
-                        _load();
-                      },
-                    ),
-                  ),
-                const SizedBox(width: 4),
-                for (final entry in const {
-                  'all': 'All Sellers',
-                  'individual': 'Direct Owner',
-                  'dealer': 'Verified Dealer',
-                }.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(entry.value),
-                      selected: _sellerType == entry.key,
-                      onSelected: (_) {
-                        setState(() => _sellerType = entry.key);
-                        _load();
-                      },
-                    ),
-                  ),
-                ActionChip(
-                  avatar: const Icon(Icons.tune_rounded, size: 16),
-                  label: const Text('Filters & Sort'),
-                  onPressed: _openAdvancedFilters,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
@@ -480,21 +210,31 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                         )
                       : _listings.isEmpty
                           ? ListView(
-                              children: const [
+                              children: [
                                 Padding(
-                                  padding: EdgeInsets.all(40),
+                                  padding: const EdgeInsets.all(40),
                                   child: Column(
                                     children: [
-                                      Icon(Icons.directions_car_outlined, size: 52, color: Color(0xFF9CA3AF)),
-                                      SizedBox(height: 12),
-                                      Text(
-                                        'No used vehicles match your filters',
-                                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                      Icon(
+                                        isBike
+                                            ? Icons.two_wheeler_rounded
+                                            : Icons.directions_car_outlined,
+                                        size: 52,
+                                        color: const Color(0xFF9CA3AF),
                                       ),
-                                      SizedBox(height: 4),
+                                      const SizedBox(height: 12),
                                       Text(
-                                        'Try clearing filters or be the first to list your vehicle.',
-                                        style: TextStyle(color: Color(0xFF6B7280)),
+                                        isBike
+                                            ? 'No used bikes listed yet'
+                                            : 'No used cars listed yet',
+                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        isBike
+                                            ? 'Be the first to list your used bike for free.'
+                                            : 'Be the first to list your used car for free.',
+                                        style: const TextStyle(color: Color(0xFF6B7280)),
                                         textAlign: TextAlign.center,
                                       ),
                                     ],

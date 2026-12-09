@@ -11,6 +11,7 @@ class TorqxMapPinItem {
   final Color color;
   final IconData icon;
   final String? label;
+  final String? operationalStatus;
 
   const TorqxMapPinItem({
     required this.id,
@@ -19,6 +20,7 @@ class TorqxMapPinItem {
     required this.color,
     required this.icon,
     this.label,
+    this.operationalStatus,
   });
 }
 
@@ -29,6 +31,7 @@ class TorqxSplitPinMap extends StatefulWidget {
   final String? selectedId;
   final void Function(TorqxMapPinItem item) onPinTap;
   final MapController? mapController;
+  final List<LatLng> routePoints;
 
   const TorqxSplitPinMap({
     super.key,
@@ -38,6 +41,7 @@ class TorqxSplitPinMap extends StatefulWidget {
     required this.onPinTap,
     this.selectedId,
     this.mapController,
+    this.routePoints = const [],
   });
 
   @override
@@ -62,10 +66,30 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
     )..repeat(reverse: true);
   }
 
+  bool _routesEqual(List<LatLng> a, List<LatLng> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    if (a.isEmpty) return true;
+    return a.first == b.first && a.last == b.last;
+  }
+
   @override
   void didUpdateWidget(covariant TorqxSplitPinMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userLat != widget.userLat ||
+    if (widget.routePoints.length >= 2 &&
+        !_routesEqual(oldWidget.routePoints, widget.routePoints)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        try {
+          _controller.fitCamera(
+            CameraFit.bounds(
+              bounds: LatLngBounds.fromPoints(widget.routePoints),
+              padding: const EdgeInsets.all(42),
+            ),
+          );
+        } catch (_) {}
+      });
+    } else if (oldWidget.userLat != widget.userLat ||
         oldWidget.userLng != widget.userLng) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -146,6 +170,18 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.torqx.consumer',
               ),
+              if (widget.routePoints.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: widget.routePoints,
+                      color: const Color(0xFF0038A8),
+                      strokeWidth: 4.5,
+                      borderColor: Colors.white,
+                      borderStrokeWidth: 1.5,
+                    ),
+                  ],
+                ),
               MarkerLayer(
                 markers: [
                   Marker(
@@ -198,8 +234,8 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                     final isSelected = item.id == widget.selectedId;
                     return Marker(
                       point: LatLng(item.latitude, item.longitude),
-                      width: 46,
-                      height: 54,
+                      width: 50,
+                      height: 56,
                       alignment: Alignment.bottomCenter,
                       child: GestureDetector(
                         onTap: () => _focusPin(item),
@@ -211,6 +247,8 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                             color: item.color,
                             icon: item.icon,
                             selected: isSelected,
+                            operationalStatus: item.operationalStatus,
+                            pulseAnimation: _pulseController,
                           ),
                         ),
                       ),
@@ -313,23 +351,65 @@ class _TeardropPin extends StatelessWidget {
   final Color color;
   final IconData icon;
   final bool selected;
+  final String? operationalStatus;
+  final Animation<double>? pulseAnimation;
 
   const _TeardropPin({
     required this.color,
     required this.icon,
     required this.selected,
+    this.operationalStatus,
+    this.pulseAnimation,
   });
 
   @override
   Widget build(BuildContext context) {
+    final status = operationalStatus?.toLowerCase();
+    final Color effectiveColor;
+    final IconData effectiveIcon;
+    if (status == 'faulted') {
+      effectiveColor = const Color(0xFFDC2626);
+      effectiveIcon = Icons.warning_amber_rounded;
+    } else if (status == 'charging') {
+      effectiveColor = const Color(0xFFD97706);
+      effectiveIcon = Icons.ev_station_rounded;
+    } else {
+      effectiveColor = color;
+      effectiveIcon = icon;
+    }
+
     return SizedBox(
-      width: 38,
-      height: 46,
+      width: 44,
+      height: 48,
       child: Stack(
         alignment: Alignment.topCenter,
         children: [
+          if (status == 'charging' && pulseAnimation != null)
+            Positioned(
+              top: 0,
+              child: AnimatedBuilder(
+                animation: pulseAnimation!,
+                builder: (_, _) {
+                  final t = pulseAnimation!.value;
+                  final ringSize = 32 + (t * 8);
+                  return Container(
+                    width: ringSize,
+                    height: ringSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFD97706).withValues(
+                          alpha: 0.7 - (t * 0.45),
+                        ),
+                        width: 2.2,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           Positioned(
-            top: 2,
+            top: 4,
             child: Container(
               width: 30,
               height: 30,
@@ -345,28 +425,31 @@ class _TeardropPin extends StatelessWidget {
               ),
             ),
           ),
-          Transform.rotate(
-            angle: -math.pi / 4,
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(15),
-                  topRight: Radius.circular(15),
-                  bottomRight: Radius.circular(15),
-                  bottomLeft: Radius.circular(3),
-                ),
-                border: Border.all(
-                  color: Colors.white,
-                  width: selected ? 2.8 : 2.0,
+          Positioned(
+            top: 2,
+            child: Transform.rotate(
+              angle: -math.pi / 4,
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: effectiveColor,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(15),
+                    topRight: Radius.circular(15),
+                    bottomRight: Radius.circular(15),
+                    bottomLeft: Radius.circular(3),
+                  ),
+                  border: Border.all(
+                    color: Colors.white,
+                    width: selected ? 2.8 : 2.0,
+                  ),
                 ),
               ),
             ),
           ),
           Positioned(
-            top: 5.5,
+            top: 7.5,
             child: Container(
               width: 19,
               height: 19,
@@ -375,12 +458,36 @@ class _TeardropPin extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                icon,
+                effectiveIcon,
                 size: 13,
-                color: color,
+                color: effectiveColor,
               ),
             ),
           ),
+          if (status == 'faulted')
+            Positioned(
+              top: 0,
+              right: 2,
+              child: Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDC2626),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  '!',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    height: 1.0,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

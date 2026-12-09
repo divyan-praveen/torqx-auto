@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../services/garage_finder_service.dart';
+import '../services/route_service.dart';
 import '../widgets/torqx_brand_header.dart';
 import '../widgets/torqx_split_pin_map.dart';
 
@@ -19,6 +20,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
   GarageSearchResult? _result;
   bool _loading = true;
   String? _selectedGarageId;
+  List<LatLng> _activeRoutePoints = const [];
   final MapController _mapController = MapController();
   final ScrollController _listScrollController = ScrollController();
   final Map<String, GlobalKey> _cardKeys = {};
@@ -53,13 +55,41 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
   }
 
   Future<void> _loadGarages() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _activeRoutePoints = const [];
+      _selectedGarageId = null;
+    });
     final res = await GarageFinderService.instance.findNearbyGarages();
     if (!mounted) return;
     setState(() {
       _result = res;
       _loading = false;
     });
+  }
+
+  Future<void> _loadRouteToGarage(NearbyGarage g) async {
+    final userLat = _result?.userLat;
+    final userLng = _result?.userLng;
+    final gLat = g.latitude;
+    final gLng = g.longitude;
+    if (userLat == null ||
+        userLng == null ||
+        gLat == null ||
+        gLng == null ||
+        gLat == 0 ||
+        gLng == 0) {
+      return;
+    }
+    final targetId = _garagePinId(g);
+    final pts = await RouteService.instance.fetchDrivingRoute(
+      userLat,
+      userLng,
+      gLat,
+      gLng,
+    );
+    if (!mounted || _selectedGarageId != targetId) return;
+    setState(() => _activeRoutePoints = pts);
   }
 
   List<({IconData icon, String label})> _parseVehicleCategoryBadges(String raw) {
@@ -440,6 +470,11 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
 
   void _onMapPinTap(TorqxMapPinItem item) {
     setState(() => _selectedGarageId = item.id);
+    final garages = _result?.garages ?? const <NearbyGarage>[];
+    final match = garages.where((g) => _garagePinId(g) == item.id).firstOrNull;
+    if (match != null) {
+      _loadRouteToGarage(match);
+    }
     final ctx = _cardKeys[item.id]?.currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
@@ -522,6 +557,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                         selectedId: _selectedGarageId,
                         onPinTap: _onMapPinTap,
                         mapController: _mapController,
+                        routePoints: _activeRoutePoints,
                       ),
                     Expanded(
                       child: RefreshIndicator(
@@ -569,6 +605,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                         key: _cardKeys.putIfAbsent(pinId, () => GlobalKey()),
                         onTap: () {
                           setState(() => _selectedGarageId = pinId);
+                          _loadRouteToGarage(g);
                           if (g.latitude != null &&
                               g.longitude != null &&
                               g.latitude != 0 &&

@@ -10,7 +10,9 @@ import 'dealer_portal_screen.dart';
 import 'my_used_listings_screen.dart';
 
 class SellUsedVehicleScreen extends StatefulWidget {
-  const SellUsedVehicleScreen({super.key});
+  final String initialCategory;
+
+  const SellUsedVehicleScreen({super.key, this.initialCategory = 'car'});
 
   @override
   State<SellUsedVehicleScreen> createState() => _SellUsedVehicleScreenState();
@@ -27,7 +29,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   int? _selectedBranchId;
 
   // Vehicle fields
-  String _category = 'car';
+  late String _category;
   final _plateCtrl = TextEditingController();
   final _brandCtrl = TextEditingController();
   final _modelCtrl = TextEditingController();
@@ -52,6 +54,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   @override
   void initState() {
     super.initState();
+    _category = widget.initialCategory == 'bike' ? 'bike' : 'car';
     _loadDealershipAndUser();
   }
 

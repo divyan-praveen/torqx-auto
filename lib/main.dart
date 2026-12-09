@@ -80,24 +80,19 @@ class _MainShellState extends State<MainShell> {
     _sosKey.currentState?.refreshIfEmpty();
   }
 
-  void _openUsedTab() {
-    setState(() => _currentIndex = 1);
-  }
-
   @override
   Widget build(BuildContext context) {
     final pages = [
       HomeScreen(
         key: _homeKey,
         onOpenSosTab: _openSosTab,
-        onOpenUsedTab: _openUsedTab,
         onCategoryChanged: (cat) {
           if (_activeCategory != cat) {
             setState(() => _activeCategory = cat);
           }
         },
       ),
-      const UsedMarketplaceScreen(),
+      UsedMarketplaceScreen(category: _activeCategory),
       CompareScreen(category: _activeCategory),
       SosGaragesScreen(key: _sosKey),
     ];
