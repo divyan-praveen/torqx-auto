@@ -266,11 +266,14 @@ class UsedMarketplaceService {
     }
   }
 
-  Future<void> updateListingStatus(int id, String status) async {
+  Future<void> updateListingStatus(int id, String status, {String? soldVia}) async {
     final res = await http.put(
       Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id/status'),
       headers: await AuthService.instance.authHeaders(),
-      body: jsonEncode({'status': status}),
+      body: jsonEncode({
+        'status': status,
+        'sold_via': ?soldVia,
+      }),
     );
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
