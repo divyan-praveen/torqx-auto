@@ -70,15 +70,15 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
 
   void _openFullscreenGallery(List<String> photos, int initialIndex) {
     final item = _listing;
-    final title = item != null
-        ? '${item.mfgYear} ${item.brand} ${item.modelName}'.trim()
-        : 'Vehicle Photos';
+    if (item == null || photos.isEmpty) return;
+    final title = '${item.mfgYear} ${item.brand} ${item.modelName}'.trim();
     Navigator.of(context).push(
       PageRouteBuilder<void>(
         opaque: true,
         transitionDuration: const Duration(milliseconds: 240),
         reverseTransitionDuration: const Duration(milliseconds: 200),
         pageBuilder: (_, _, _) => _UsedVehicleFullScreenGallery(
+          listing: item,
           photoUrls: photos,
           initialIndex: initialIndex,
           vehicleTitle: title,
@@ -285,7 +285,11 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                           ),
                         );
                       }
-                      return _buildSummarySlide(item, photos.first);
+                      return _FrostedSummarySlideCard(
+                        listing: item,
+                        coverPhotoUrl: photos.first,
+                        isFullScreen: false,
+                      );
                     },
                   )
                 else
@@ -602,11 +606,34 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
       ],
     );
   }
-  Widget _buildSummarySlide(UsedVehicleListing item, String coverUrl) {
-    final hasFeatures = item.features.isNotEmpty;
-    final top = item.features.take(10).toList();
+}
+
+class _FrostedSummarySlideCard extends StatelessWidget {
+  final UsedVehicleListing listing;
+  final String coverPhotoUrl;
+  final bool isFullScreen;
+
+  const _FrostedSummarySlideCard({
+    required this.listing,
+    required this.coverPhotoUrl,
+    this.isFullScreen = false,
+  });
+
+  String _ownerLabel(int n) {
+    if (n == 1) return '1st Owner';
+    if (n == 2) return '2nd Owner';
+    if (n == 3) return '3rd Owner';
+    return '${n}th Owner';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasFeatures = listing.features.isNotEmpty;
+    final top = listing.features.take(10).toList();
     final colorText =
-        (item.color != null && item.color!.trim().isNotEmpty) ? item.color!.trim() : 'Standard';
+        (listing.color != null && listing.color!.trim().isNotEmpty)
+            ? listing.color!.trim()
+            : 'Standard';
 
     return Stack(
       fit: StackFit.expand,
@@ -615,7 +642,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
           child: ImageFiltered(
             imageFilter: ImageFilter.blur(sigmaX: 3.5, sigmaY: 3.5),
             child: CachedNetworkImage(
-              imageUrl: coverUrl,
+              imageUrl: coverPhotoUrl,
               fit: BoxFit.cover,
               width: double.infinity,
               height: double.infinity,
@@ -632,18 +659,20 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
+          padding: isFullScreen
+              ? const EdgeInsets.all(22)
+              : const EdgeInsets.fromLTRB(18, 16, 18, 36),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 hasFeatures ? 'Top Features' : 'Key Highlights',
-                style: const TextStyle(
+                style: TextStyle(
                   color: Colors.white,
-                  fontSize: 18,
+                  fontSize: isFullScreen ? 20 : 18,
                   fontWeight: FontWeight.w800,
-                  shadows: [
+                  shadows: const [
                     Shadow(
                       color: Colors.black45,
                       blurRadius: 4,
@@ -671,15 +700,20 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
               else ...[
                 Row(
                   children: [
-                    Expanded(child: _summaryHighlightCell('Year', '${item.mfgYear}')),
+                    Expanded(child: _summaryHighlightCell('Year', '${listing.mfgYear}')),
                     const SizedBox(width: 16),
-                    Expanded(child: _summaryHighlightCell('Fuel Type', item.fuelType)),
+                    Expanded(child: _summaryHighlightCell('Fuel Type', listing.fuelType)),
                   ],
                 ),
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Expanded(child: _summaryHighlightCell('Ownership', _ownerLabel(item.ownerNumber))),
+                    Expanded(
+                      child: _summaryHighlightCell(
+                        'Ownership',
+                        _ownerLabel(listing.ownerNumber),
+                      ),
+                    ),
                     const SizedBox(width: 16),
                     Expanded(child: _summaryHighlightCell('Color', colorText)),
                   ],
@@ -782,11 +816,13 @@ class _SpecCell extends StatelessWidget {
 }
 
 class _UsedVehicleFullScreenGallery extends StatefulWidget {
+  final UsedVehicleListing listing;
   final List<String> photoUrls;
   final int initialIndex;
   final String vehicleTitle;
 
   const _UsedVehicleFullScreenGallery({
+    required this.listing,
     required this.photoUrls,
     required this.initialIndex,
     required this.vehicleTitle,
@@ -873,6 +909,10 @@ class _UsedVehicleFullScreenGalleryState
 
   @override
   Widget build(BuildContext context) {
+    final totalItems = widget.photoUrls.isNotEmpty ? widget.photoUrls.length + 1 : 0;
+    final isOnSummary =
+        widget.photoUrls.isNotEmpty && _activeIndex == widget.photoUrls.length;
+
     return Scaffold(
       backgroundColor: const Color(0xFF090D16),
       body: Stack(
@@ -882,7 +922,7 @@ class _UsedVehicleFullScreenGalleryState
             physics: _isZoomed
                 ? const NeverScrollableScrollPhysics()
                 : const BouncingScrollPhysics(),
-            itemCount: widget.photoUrls.length,
+            itemCount: totalItems,
             onPageChanged: (idx) {
               _transformCtrl.value = Matrix4.identity();
               setState(() {
@@ -891,6 +931,24 @@ class _UsedVehicleFullScreenGalleryState
               });
             },
             itemBuilder: (_, idx) {
+              if (idx == widget.photoUrls.length) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: AspectRatio(
+                        aspectRatio: 4 / 3,
+                        child: _FrostedSummarySlideCard(
+                          listing: widget.listing,
+                          coverPhotoUrl: widget.photoUrls.first,
+                          isFullScreen: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }
               return GestureDetector(
                 onDoubleTapDown: (d) => _doubleTapDetails = d,
                 onDoubleTap: _handleDoubleTap,
@@ -979,7 +1037,7 @@ class _UsedVehicleFullScreenGalleryState
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          '${_activeIndex + 1} / ${widget.photoUrls.length}',
+                          '${_activeIndex + 1} / $totalItems',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12.5,
@@ -1047,12 +1105,12 @@ class _UsedVehicleFullScreenGalleryState
                             ),
                           ),
                         )
-                      else
+                      else if (!isOnSummary)
                         const Text(
                           'Pinch or double-tap to zoom',
                           style: TextStyle(color: Colors.white60, fontSize: 12),
                         ),
-                      if (widget.photoUrls.length > 1) ...[
+                      if (totalItems > 1) ...[
                         const SizedBox(height: 12),
                         SizedBox(
                           height: 62,
@@ -1061,10 +1119,11 @@ class _UsedVehicleFullScreenGalleryState
                               shrinkWrap: true,
                               scrollDirection: Axis.horizontal,
                               padding: const EdgeInsets.symmetric(horizontal: 14),
-                              itemCount: widget.photoUrls.length,
+                              itemCount: totalItems,
                               separatorBuilder: (_, _) => const SizedBox(width: 8),
                               itemBuilder: (_, i) {
                                 final active = i == _activeIndex;
+                                final isSummaryThumb = i == widget.photoUrls.length;
                                 return GestureDetector(
                                   onTap: () {
                                     _resetZoom();
@@ -1091,10 +1150,37 @@ class _UsedVehicleFullScreenGalleryState
                                       ),
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(10),
-                                        child: CachedNetworkImage(
-                                          imageUrl: widget.photoUrls[i],
-                                          fit: BoxFit.cover,
-                                        ),
+                                        child: isSummaryThumb
+                                            ? Stack(
+                                                fit: StackFit.expand,
+                                                children: [
+                                                  ImageFiltered(
+                                                    imageFilter: ImageFilter.blur(
+                                                      sigmaX: 2.5,
+                                                      sigmaY: 2.5,
+                                                    ),
+                                                    child: CachedNetworkImage(
+                                                      imageUrl: widget.photoUrls.first,
+                                                      fit: BoxFit.cover,
+                                                    ),
+                                                  ),
+                                                  Container(
+                                                    color: const Color(0xAA0038A8),
+                                                    alignment: Alignment.center,
+                                                    child: Icon(
+                                                      widget.listing.features.isNotEmpty
+                                                          ? Icons.checklist_rounded
+                                                          : Icons.info_outline_rounded,
+                                                      color: Colors.white,
+                                                      size: 22,
+                                                    ),
+                                                  ),
+                                                ],
+                                              )
+                                            : CachedNetworkImage(
+                                                imageUrl: widget.photoUrls[i],
+                                                fit: BoxFit.cover,
+                                              ),
                                       ),
                                     ),
                                   ),
