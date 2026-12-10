@@ -178,7 +178,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
           final item = items[i];
           final days = item.daysRemaining ?? 0;
           return Card(
-            margin: const EdgeInsets.only(bottom: 12),
+            margin: const EdgeInsets.only(bottom: 10),
             color: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -246,38 +246,114 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                   ),
                   if (item.status != 'sold') ...[
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (item.status == 'active')
-                          OutlinedButton.icon(
-                            onPressed: () async {
-                              final updated = await Navigator.of(context).push<bool>(
-                                MaterialPageRoute(
-                                  builder: (_) => SellUsedVehicleScreen(existingListing: item),
+                    SizedBox(
+                      height: 36,
+                      child: Row(
+                        children: [
+                          if (item.status == 'active') ...[
+                            Flexible(
+                              child: SizedBox(
+                                height: 36,
+                                child: OutlinedButton.icon(
+                                  onPressed: () async {
+                                    final updated = await Navigator.of(context).push<bool>(
+                                      MaterialPageRoute(
+                                        builder: (_) => SellUsedVehicleScreen(existingListing: item),
+                                      ),
+                                    );
+                                    if (updated == true) _load();
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.edit_outlined, size: 14),
+                                  label: const Text(
+                                    'Edit',
+                                    style: TextStyle(fontSize: 12),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              );
-                              if (updated == true) _load();
-                            },
-                            icon: const Icon(Icons.edit_outlined, size: 15),
-                            label: const Text('Edit', style: TextStyle(fontSize: 12)),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: SizedBox(
+                              height: 36,
+                              child: OutlinedButton.icon(
+                                onPressed: () => _renew(item),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.refresh_rounded, size: 14),
+                                label: const Text(
+                                  'Renew +30d',
+                                  style: TextStyle(fontSize: 12),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
                           ),
-                        OutlinedButton(
-                          onPressed: () => _renew(item),
-                          child: const Text('+30 Days Renew', style: TextStyle(fontSize: 12)),
-                        ),
-                        FilledButton.tonal(
-                          onPressed: () => _updateStatus(item, 'sold'),
-                          child: const Text('Mark as Sold', style: TextStyle(fontSize: 12)),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete Listing',
-                          onPressed: () => _updateStatus(item, 'deleted'),
-                          icon: const Icon(Icons.delete_outline, color: Color(0xFFDC2626)),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: SizedBox(
+                              height: 36,
+                              child: FilledButton.tonal(
+                                onPressed: () => _updateStatus(item, 'sold'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFFE0E7FF),
+                                  foregroundColor: const Color(0xFF1E3A8A),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Mark Sold',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Tooltip(
+                            message: 'Delete Listing',
+                            child: Material(
+                              color: const Color(0xFFFEF2F2),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                side: const BorderSide(color: Color(0xFFFECACA)),
+                              ),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => _updateStatus(item, 'deleted'),
+                                child: const SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ],
