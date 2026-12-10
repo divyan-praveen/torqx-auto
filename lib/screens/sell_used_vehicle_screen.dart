@@ -10,7 +10,9 @@ import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/used_marketplace_service.dart';
+import '../services/used_valuation_service.dart';
 import '../widgets/location_picker_map_sheet.dart';
+import '../widgets/used_valuation_card.dart';
 import 'dealer_portal_screen.dart';
 import 'my_used_listings_screen.dart';
 
@@ -86,6 +88,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   final _modelCtrl = TextEditingController();
   final _variantCtrl = TextEditingController();
   CatalogModel? _selectedModel;
+  CatalogVariant? _selectedVariant;
   int _selectedYear = 2021;
   String _fuelType = 'Petrol';
   String _transmission = 'Manual';
@@ -140,11 +143,47 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       _selectedFeatures.addAll(existing.features);
       _postAsDealer = existing.isDealer;
       _selectedBranchId = existing.branchId;
+      _resolveCatalogForExisting(existing);
     } else {
       _category = widget.initialCategory == 'bike' ? 'bike' : 'car';
       _captureCurrentGps(silent: true);
     }
     _loadDealershipAndUser();
+  }
+
+  Future<void> _resolveCatalogForExisting(UsedVehicleListing existing) async {
+    try {
+      final models = await CatalogDbService.instance.getModelsByBrand(
+        existing.brand,
+        category: _category,
+      );
+      if (!mounted) return;
+      CatalogModel? matchedModel;
+      final targetModel = existing.modelName.trim().toLowerCase();
+      for (final m in models) {
+        if (m.modelName.trim().toLowerCase() == targetModel) {
+          matchedModel = m;
+          break;
+        }
+      }
+      if (matchedModel == null) return;
+      CatalogVariant? matchedVariant;
+      final targetVar = (existing.variantName ?? '').trim().toLowerCase();
+      if (targetVar.isNotEmpty) {
+        final variants = await CatalogDbService.instance.getVariantsForModel(matchedModel.id);
+        for (final v in variants) {
+          if (v.variantName.trim().toLowerCase() == targetVar) {
+            matchedVariant = v;
+            break;
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _selectedModel = matchedModel;
+        _selectedVariant = matchedVariant;
+      });
+    } catch (_) {}
   }
 
   @override
@@ -350,6 +389,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
             _modelCtrl.text = rawModel;
           }
           _variantCtrl.clear();
+          _selectedVariant = null;
 
           final parsedYear = int.tryParse((v['year'] ?? '').toString());
           if (parsedYear != null && _mfgYears.contains(parsedYear)) {
@@ -525,6 +565,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         _modelCtrl.clear();
         _variantCtrl.clear();
         _selectedModel = null;
+        _selectedVariant = null;
       }
     });
     fieldState.didChange(chosen);
@@ -648,6 +689,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       if (manual == null || !mounted) return;
       setState(() {
         _selectedModel = null;
+        _selectedVariant = null;
         _modelCtrl.text = manual;
         _variantCtrl.clear();
       });
@@ -658,6 +700,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     final model = result as CatalogModel;
     setState(() {
       _selectedModel = model;
+      _selectedVariant = null;
       _modelCtrl.text = model.modelName;
       _variantCtrl.clear();
       if (model.fuelTypes.isNotEmpty) {
@@ -793,6 +836,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
 
     final variant = result as CatalogVariant;
     setState(() {
+      _selectedVariant = variant;
       _variantCtrl.text = variant.variantName;
       _fuelType = _normalizeFuel(variant.fuelType);
       _transmission = _normalizeTransmission(variant.transmission);
@@ -1834,6 +1878,42 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               title: 'PRICE, LOCATION & PRIVACY',
               child: Column(
                 children: [
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _kmCtrl,
+                    builder: (_, kmVal, _) {
+                      final exShowroomLakh = (_selectedVariant != null &&
+                              _selectedVariant!.exShowroomPriceLakh > 0)
+                          ? _selectedVariant!.exShowroomPriceLakh
+                          : (_selectedModel?.startingPriceLakh ?? 0.0);
+                      final kmDriven = _parseDigitsInt(kmVal.text) ?? 0;
+                      if (exShowroomLakh <= 0 || kmDriven <= 0) {
+                        return const SizedBox.shrink();
+                      }
+                      final valuation = UsedValuationService.calculate(
+                        category: _category,
+                        exShowroomLakh: exShowroomLakh,
+                        mfgYear: _selectedYear,
+                        kmDriven: kmDriven,
+                        ownerNumber: _ownerNumber,
+                        fuelType: _fuelType,
+                        selectedFeatures: _selectedFeatures.toList(),
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: UsedValuationCard(
+                          result: valuation,
+                          onUseRecommendedPrice: () {
+                            setState(() {
+                              _priceCtrl.text =
+                                  (valuation.fairPriceLakh * 100000)
+                                      .round()
+                                      .toString();
+                            });
+                          },
+                        ),
+                      );
+                    },
+                  ),
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _priceCtrl,
                     builder: (_, val, _) {

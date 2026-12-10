@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../services/used_valuation_service.dart';
+import '../widgets/used_valuation_card.dart';
 
 class UsedValuationScreen extends StatefulWidget {
   const UsedValuationScreen({super.key});
@@ -324,58 +325,46 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
           // Live Result Showcase Card
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF0038A8), Color(0xFF0A235C)],
-              ),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0038A8).withValues(alpha: 0.22),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
+          if (hasPrice)
+            UsedValuationCard(result: result)
+          else
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF0038A8), Color(0xFF0A235C)],
                 ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: const Text(
-                        'ESTIMATED FAIR MARKET VALUE',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                        ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0038A8).withValues(alpha: 0.22),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: const Text(
+                      'ESTIMATED FAIR MARKET VALUE',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
                       ),
                     ),
-                    const Spacer(),
-                    if (hasPrice)
-                      Text(
-                        '-${result.depreciationPct.toStringAsFixed(0)}% dep.',
-                        style: const TextStyle(
-                          color: Color(0xFFBFDBFE),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (!hasPrice)
+                  ),
+                  const SizedBox(height: 12),
                   const Text(
                     'Select a vehicle or enter Ex-Showroom price below to calculate fair market value.',
                     style: TextStyle(
@@ -384,77 +373,10 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                       fontWeight: FontWeight.w500,
                       height: 1.4,
                     ),
-                  )
-                else ...[
-                  Text(
-                    'Rs. ${result.minPriceLakh.toStringAsFixed(2)} Lakh – Rs. ${result.maxPriceLakh.toStringAsFixed(2)} Lakh',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Recommended Asking Price',
-                          style: TextStyle(
-                            color: Color(0xFF374151),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          'Rs. ${result.fairPriceLakh.toStringAsFixed(2)} Lakh',
-                          style: const TextStyle(
-                            color: Color(0xFF0038A8),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _ImpactStat(
-                        label: 'Ex-Showroom',
-                        value: 'Rs. ${result.originalExShowroomLakh.toStringAsFixed(2)}L',
-                      ),
-                      _ImpactStat(
-                        label: 'KM Impact',
-                        value: _pctString(result.kmAdjustment),
-                      ),
-                      _ImpactStat(
-                        label: 'Owner Impact',
-                        value: _pctString(result.ownerAdjustment),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    result.summaryNote,
-                    style: const TextStyle(
-                      color: Color(0xFFBFDBFE),
-                      fontSize: 11.5,
-                      height: 1.35,
-                    ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
 
           const SizedBox(height: 12),
 
@@ -798,12 +720,6 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
       ),
     );
   }
-
-  String _pctString(double val) {
-    final pct = (val * 100).round();
-    if (pct == 0) return '0%';
-    return pct > 0 ? '+$pct%' : '$pct%';
-  }
 }
 
 class _SectionCard extends StatelessWidget {
@@ -952,41 +868,6 @@ class _SelectorTile extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ImpactStat extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _ImpactStat({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFF93C5FD),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
       ),
     );
   }
