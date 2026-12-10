@@ -35494,7 +35494,7 @@ else n=p==="electric"&&d>4?-0.05:0
 m=B.d.bX(a5.length*0.005,0,0.03)
 l=B.d.bX(c+s+r+n+m,0.1,0.96)
 k=a0>0?a0:0
-j=A.pl(B.d.a7(k*l,2))
+j=A.pl(B.d.a7(k*l*0.9,2))
 i=A.pl(B.d.a7(j*0.96,2))
 h=A.pl(B.d.a7(j*1.04,2))
 g=k<=0?0:A.pl(B.d.a7(B.d.bX((k-j)/k*100,0,99),1))

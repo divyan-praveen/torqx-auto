@@ -81,8 +81,9 @@ class UsedValuationService {
         .clamp(0.10, 0.96);
 
     final double basePrice = exShowroomLakh > 0 ? exShowroomLakh : 0.0;
+    final double rawFairPriceLakh = basePrice * multiplier;
     final double fairPriceLakh =
-        double.parse((basePrice * multiplier).toStringAsFixed(2));
+        double.parse((rawFairPriceLakh * 0.90).toStringAsFixed(2));
     final double minPriceLakh =
         double.parse((fairPriceLakh * 0.96).toStringAsFixed(2));
     final double maxPriceLakh =
