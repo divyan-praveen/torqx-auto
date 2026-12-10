@@ -124181,7 +124181,7 @@ case 2:o=b.gdv()
 n=A.t($.bko())
 p.a=!1
 s=3
-return A.f(A.bzL(o+n+"torqx_auto_catalog.db",new A.ads(q),new A.adt(p,q),14),$async$zX)
+return A.f(A.bzL(o+n+"torqx_auto_catalog.db",new A.ads(q),new A.adt(p,q),15),$async$zX)
 case 3:return A.p(null,r)}})
 return A.q($async$zX,r)},
 m9(a){return this.apl(a)},
@@ -124921,7 +124921,7 @@ A.adt.prototype={
 $3(a,b,c){return this.adz(a,b,c)},
 adz(a,b,c){var s=0,r=A.r(t.H),q=this
 var $async$$3=A.n(function(d,e){if(d===1)return A.o(e,r)
-for(;;)switch(s){case 0:s=b.aV8(0,14)?2:3
+for(;;)switch(s){case 0:s=b.aV8(0,15)?2:3
 break
 case 2:s=4
 return A.f(a.o8("DROP TABLE IF EXISTS variants"),$async$$3)
