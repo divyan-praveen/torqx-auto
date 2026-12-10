@@ -230,8 +230,9 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
       ),
       body: ListView(
         children: [
-          SizedBox(
+          Container(
             height: 260,
+            color: const Color(0xFFF1F5F9),
             child: Stack(
               children: [
                 if (photos.isNotEmpty)
@@ -248,20 +249,18 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                     ),
                   )
                 else
-                  Container(
-                    color: const Color(0xFFE5E7EB),
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.directions_car, size: 64, color: Color(0xFF9CA3AF)),
+                  const Center(
+                    child: Icon(Icons.directions_car, size: 64, color: Color(0xFF9CA3AF)),
                   ),
                 if (photos.isNotEmpty)
                   Positioned(
-                    bottom: 10,
+                    bottom: 12,
                     right: 12,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(99),
                       ),
                       child: Text(
                         '${_photoIndex + 1} / ${photos.length} • Tap to zoom',

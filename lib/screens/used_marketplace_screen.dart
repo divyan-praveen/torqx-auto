@@ -312,83 +312,94 @@ class _UsedListingCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       color: Colors.white,
       elevation: 0.5,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              height: 190,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (hasPhotos)
-                    PageView.builder(
-                      itemCount: listing.photoUrls.length,
-                      itemBuilder: (_, idx) => CachedNetworkImage(
-                        imageUrl: listing.photoUrls[idx],
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              child: SizedBox(
+                height: 190,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (hasPhotos)
+                      CachedNetworkImage(
+                        imageUrl: listing.photoUrls.first,
                         fit: BoxFit.cover,
-                        placeholder: (_, _) => Container(color: const Color(0xFFE5E7EB)),
+                        placeholder: (_, _) => Container(color: const Color(0xFFF1F5F9)),
                         errorWidget: (_, _, _) => Container(
-                          color: const Color(0xFFE5E7EB),
+                          color: const Color(0xFFF1F5F9),
                           child: const Icon(Icons.directions_car, size: 48, color: Color(0xFF9CA3AF)),
                         ),
-                      ),
-                    )
-                  else
-                    Container(
-                      color: const Color(0xFFE5E7EB),
-                      child: Icon(
-                        listing.vehicleCategory == 'bike'
-                            ? Icons.two_wheeler_rounded
-                            : Icons.directions_car_rounded,
-                        size: 56,
-                        color: const Color(0xFF9CA3AF),
-                      ),
-                    ),
-                  if (listing.isPlateVerified)
-                    Positioned(
-                      top: 10,
-                      left: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.verified_rounded, size: 14, color: Color(0xFF34D399)),
-                            SizedBox(width: 4),
-                            Text(
-                              'Verified Plate',
-                              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
-                            ),
-                          ],
+                      )
+                    else
+                      Container(
+                        color: const Color(0xFFF1F5F9),
+                        child: Icon(
+                          listing.vehicleCategory == 'bike'
+                              ? Icons.two_wheeler_rounded
+                              : Icons.directions_car_rounded,
+                          size: 56,
+                          color: const Color(0xFF9CA3AF),
                         ),
                       ),
-                    ),
-                  if (listing.photoUrls.length > 1)
-                    Positioned(
-                      bottom: 8,
-                      right: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '${listing.photoUrls.length} photos',
-                          style: const TextStyle(color: Colors.white, fontSize: 11),
+                    if (listing.isPlateVerified)
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF065F46).withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.verified_rounded, size: 14, color: Color(0xFF6EE7B7)),
+                              SizedBox(width: 4),
+                              Text(
+                                'Verified Plate',
+                                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                    if (listing.photoUrls.length > 1)
+                      Positioned(
+                        bottom: 10,
+                        right: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.68),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.photo_library_outlined, size: 12.5, color: Colors.white),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${listing.photoUrls.length} photos',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
             Padding(
