@@ -770,18 +770,48 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     final remaining = 8 - _pickedPhotos.length;
     if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 8 photos allowed.')),
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          content: const Text('Maximum 8 photos allowed. Remove a photo to add another.'),
+        ),
       );
       return;
     }
+    if (remaining == 1) {
+      final single = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (single != null && mounted) {
+        setState(() {
+          _pickedPhotos.add(File(single.path));
+        });
+      }
+      return;
+    }
     final picked = await _picker.pickMultiImage(
-      maxWidth: 1280,
-      imageQuality: 82,
+      imageQuality: 85,
+      maxWidth: 1600,
+      limit: remaining,
     );
     if (picked.isNotEmpty && mounted) {
+      final capped = picked.take(remaining).map((x) => File(x.path));
       setState(() {
-        _pickedPhotos.addAll(picked.take(remaining).map((x) => File(x.path)));
+        _pickedPhotos.addAll(capped);
       });
+      if (picked.length > remaining) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            content: const Text(
+              'Maximum 8 photos allowed. Only the first 8 selected photos were added.',
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -1126,7 +1156,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
             ),
 
             const SizedBox(height: 16),
-            const Text('3. Photos (1 to 8)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            Text('3. Photos (${_pickedPhotos.length} of 8)', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
