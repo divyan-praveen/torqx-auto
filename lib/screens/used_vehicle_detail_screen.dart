@@ -189,9 +189,8 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
 
     final item = _listing!;
     final photos = item.photoUrls;
-    final hasFeaturesSlide = item.features.isNotEmpty;
-    final totalSlides = photos.length + (hasFeaturesSlide ? 1 : 0);
-    final isFeaturesSlide = hasFeaturesSlide && _photoIndex == photos.length;
+    final totalSlides = photos.isNotEmpty ? photos.length + 1 : 0;
+    final isSummarySlide = photos.isNotEmpty && _photoIndex == photos.length;
 
     final specItems = <Widget>[
       _SpecCell(label: 'Year', value: '${item.mfgYear}'),
@@ -266,10 +265,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                           ),
                         );
                       }
-                      return _buildTopFeaturesSlide(
-                        photos.isNotEmpty ? photos.first : null,
-                        item.features,
-                      );
+                      return _buildSummarySlide(item, photos.first);
                     },
                   )
                 else
@@ -287,7 +283,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: Text(
-                        isFeaturesSlide
+                        isSummarySlide
                             ? '${_photoIndex + 1} / $totalSlides'
                             : '${_photoIndex + 1} / $totalSlides • Tap to zoom',
                         style: const TextStyle(color: Colors.white, fontSize: 11.5),
@@ -560,23 +556,26 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
       ],
     );
   }
-  Widget _buildTopFeaturesSlide(String? coverUrl, List<String> features) {
-    final top = features.take(10).toList();
+  Widget _buildSummarySlide(UsedVehicleListing item, String coverUrl) {
+    final hasFeatures = item.features.isNotEmpty;
+    final top = item.features.take(10).toList();
+    final colorText =
+        (item.color != null && item.color!.trim().isNotEmpty) ? item.color!.trim() : 'Standard';
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (coverUrl != null && coverUrl.isNotEmpty)
-          ClipRect(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: CachedNetworkImage(
-                imageUrl: coverUrl,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-              ),
+        ClipRect(
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            child: CachedNetworkImage(
+              imageUrl: coverUrl,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
             ),
           ),
+        ),
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
@@ -592,30 +591,76 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text(
-                'Top Features',
-                style: TextStyle(
+              Text(
+                hasFeatures ? 'Top Features' : 'Key Highlights',
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 12),
-              for (int i = 0; i < top.length; i += 2) ...[
-                if (i > 0) const SizedBox(height: 8),
+              if (hasFeatures)
+                for (int i = 0; i < top.length; i += 2) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: _featureCheckItem(top[i])),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: i + 1 < top.length
+                            ? _featureCheckItem(top[i + 1])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ]
+              else ...[
                 Row(
                   children: [
-                    Expanded(child: _featureCheckItem(top[i])),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: i + 1 < top.length
-                          ? _featureCheckItem(top[i + 1])
-                          : const SizedBox.shrink(),
-                    ),
+                    Expanded(child: _summaryHighlightCell('Year', '${item.mfgYear}')),
+                    const SizedBox(width: 16),
+                    Expanded(child: _summaryHighlightCell('Fuel Type', item.fuelType)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(child: _summaryHighlightCell('Ownership', _ownerLabel(item.ownerNumber))),
+                    const SizedBox(width: 16),
+                    Expanded(child: _summaryHighlightCell('Color', colorText)),
                   ],
                 ),
               ],
             ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _summaryHighlightCell(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFFBFDBFE),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ],
