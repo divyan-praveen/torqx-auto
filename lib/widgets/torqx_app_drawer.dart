@@ -8,6 +8,7 @@ import '../screens/my_used_listings_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/sos_garages_screen.dart';
 import '../screens/used_chats_inbox_screen.dart';
+import '../screens/used_valuation_screen.dart';
 import '../services/auth_service.dart';
 
 class TorqXAppDrawer extends StatelessWidget {
@@ -392,6 +393,11 @@ class TorqXAppDrawer extends StatelessWidget {
                       icon: Icons.calculate_outlined,
                       label: 'EMI Calculator',
                       onTap: () => _showEmiCalculator(context),
+                    ),
+                    _DrawerItem(
+                      icon: Icons.price_check_rounded,
+                      label: 'Used Vehicle Valuation',
+                      onTap: () => _pushPage(context, const UsedValuationScreen()),
                     ),
                     if (user != null) ...[
                       const Padding(
