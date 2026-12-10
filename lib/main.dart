@@ -6,10 +6,12 @@ import 'screens/home_screen.dart';
 import 'screens/sos_garages_screen.dart';
 import 'screens/used_marketplace_screen.dart';
 import 'services/auth_service.dart';
+import 'services/push_notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AuthService.instance.init();
+  await PushNotificationService.init();
   runApp(const TorqXAutoApp());
 }
 
@@ -23,6 +25,7 @@ class TorqXAutoApp extends StatelessWidget {
     const surface = Color(0xFFF2F3F5);
 
     return MaterialApp(
+      navigatorKey: PushNotificationService.navigatorKey,
       title: 'TorqX Auto',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(

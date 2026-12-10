@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
+import 'push_notification_service.dart';
 
 class AuthUser {
   final int id;
@@ -104,6 +105,7 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
     await prefs.setString(_userKey, jsonEncode(user.toJson()));
+    PushNotificationService.syncTokenWithBackend();
   }
 
   Future<void> signOut() async {

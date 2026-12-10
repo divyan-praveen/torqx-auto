@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
+import '../services/push_notification_service.dart';
 import '../services/used_marketplace_service.dart';
 
 class UsedChatThreadScreen extends StatefulWidget {
@@ -50,11 +51,15 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
   @override
   void initState() {
     super.initState();
+    PushNotificationService.activeChatId = widget.chatId;
     _init();
   }
 
   @override
   void dispose() {
+    if (PushNotificationService.activeChatId == widget.chatId) {
+      PushNotificationService.activeChatId = null;
+    }
     _pollTimer?.cancel();
     _msgCtrl.dispose();
     _scrollCtrl.dispose();

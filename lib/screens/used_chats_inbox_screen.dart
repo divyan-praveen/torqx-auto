@@ -5,6 +5,13 @@ import '../models/used_marketplace_models.dart';
 import '../services/used_marketplace_service.dart';
 import 'used_chat_thread_screen.dart';
 
+class _UnifiedThreadEntry {
+  final UsedChatThread thread;
+  final bool isSeller;
+
+  const _UnifiedThreadEntry({required this.thread, required this.isSeller});
+}
+
 class UsedChatsInboxScreen extends StatefulWidget {
   const UsedChatsInboxScreen({super.key});
 
@@ -12,27 +19,17 @@ class UsedChatsInboxScreen extends StatefulWidget {
   State<UsedChatsInboxScreen> createState() => _UsedChatsInboxScreenState();
 }
 
-class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
   bool _loading = true;
   String? _error;
-  List<UsedChatThread> _buying = [];
-  List<UsedChatThread> _selling = [];
+  List<_UnifiedThreadEntry> _threads = [];
   List<DealerBranch> _branches = [];
   int? _selectedBranchId;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
     _load();
-  }
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -41,7 +38,9 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
       _error = null;
     });
     try {
-      final res = await UsedMarketplaceService.instance.fetchChats(branchId: _selectedBranchId);
+      final res = await UsedMarketplaceService.instance.fetchChats(
+        branchId: _selectedBranchId,
+      );
       List<DealerBranch> branches = _branches;
       if (branches.isEmpty) {
         try {
@@ -49,10 +48,27 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
           branches = [...d.branches, ...d.managedBranches];
         } catch (_) {}
       }
+
+      final byId = <int, _UnifiedThreadEntry>{};
+      for (final c in res.buying) {
+        byId[c.id] = _UnifiedThreadEntry(thread: c, isSeller: false);
+      }
+      for (final c in res.selling) {
+        byId[c.id] = _UnifiedThreadEntry(thread: c, isSeller: true);
+      }
+
+      final merged = byId.values.toList()
+        ..sort((a, b) {
+          final da = DateTime.tryParse(a.thread.lastMessageAt ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          final db = DateTime.tryParse(b.thread.lastMessageAt ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          return db.compareTo(da);
+        });
+
       if (mounted) {
         setState(() {
-          _buying = res.buying;
-          _selling = res.selling;
+          _threads = merged;
           _branches = branches;
           _loading = false;
         });
@@ -70,17 +86,11 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        title: const Text('Marketplace Inbox', style: TextStyle(fontWeight: FontWeight.w800)),
-        bottom: TabBar(
-          controller: _tabs,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
-          tabs: [
-            Tab(text: 'Buying (${_buying.length})'),
-            Tab(text: 'Selling (${_selling.length})'),
-          ],
+        title: const Text(
+          'Marketplace Inbox',
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: _loading
@@ -96,63 +106,64 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
                     ],
                   ),
                 )
-              : TabBarView(
-                  controller: _tabs,
+              : Column(
                   children: [
-                    _buildThreadList(_buying, isSeller: false),
-                    Column(
-                      children: [
-                        if (_branches.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-                            child: DropdownButtonFormField<int?>(
-                              initialValue: _selectedBranchId,
-                              decoration: const InputDecoration(
-                                labelText: 'Filter by Branch',
-                                isDense: true,
-                                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(14)),
-                ),
-                              ),
-                              items: [
-                                const DropdownMenuItem<int?>(
-                                  value: null,
-                                  child: Text('All Branches'),
-                                ),
-                                ..._branches.map(
-                                  (b) => DropdownMenuItem<int?>(
-                                    value: b.id,
-                                    child: Text('${b.branchName} (${b.city})'),
-                                  ),
-                                ),
-                              ],
-                              onChanged: (v) {
-                                setState(() => _selectedBranchId = v);
-                                _load();
-                              },
+                    if (_branches.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                        child: DropdownButtonFormField<int?>(
+                          initialValue: _selectedBranchId,
+                          decoration: const InputDecoration(
+                            labelText: 'Filter by Branch',
+                            isDense: true,
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.all(Radius.circular(14)),
                             ),
                           ),
-                        Expanded(child: _buildThreadList(_selling, isSeller: true)),
-                      ],
-                    ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('All Branches'),
+                            ),
+                            ..._branches.map(
+                              (b) => DropdownMenuItem<int?>(
+                                value: b.id,
+                                child: Text('${b.branchName} (${b.city})'),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            setState(() => _selectedBranchId = v);
+                            _load();
+                          },
+                        ),
+                      ),
+                    Expanded(child: _buildThreadList()),
                   ],
                 ),
     );
   }
 
-  Widget _buildThreadList(List<UsedChatThread> threads, {required bool isSeller}) {
-    if (threads.isEmpty) {
+  Widget _buildThreadList() {
+    if (_threads.isEmpty) {
       return const Center(
-        child: Text('No conversations yet.', style: TextStyle(color: Color(0xFF6B7280))),
+        child: Text(
+          'No conversations yet.',
+          style: TextStyle(color: Color(0xFF6B7280)),
+        ),
       );
     }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
         padding: const EdgeInsets.all(12),
-        itemCount: threads.length,
+        itemCount: _threads.length,
         itemBuilder: (_, i) {
-          final t = threads[i];
+          final entry = _threads[i];
+          final t = entry.thread;
+          final isSeller = entry.isSeller;
           final unread = isSeller ? t.sellerUnreadCount : t.buyerUnreadCount;
           final otherName = isSeller
               ? (t.buyerName ?? 'Buyer')
@@ -162,7 +173,7 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
             margin: const EdgeInsets.only(bottom: 10),
             color: Colors.white,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: ListTile(
               onTap: () async {
                 await Navigator.of(context).push(
@@ -178,7 +189,7 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
                 _load();
               },
               leading: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 child: t.photoUrls.isNotEmpty
                     ? CachedNetworkImage(
                         imageUrl: t.photoUrls.first,
@@ -203,26 +214,62 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  const SizedBox(width: 6),
                   Text(
                     formatUsedRupees(t.askingPrice),
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0038A8)),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0038A8),
+                    ),
                   ),
                 ],
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    t.branchName != null ? '$otherName • ${t.branchName}' : otherName,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isSeller
+                              ? const Color(0xFFE0E7FF)
+                              : const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          isSeller ? 'Selling' : 'Buying',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: isSeller
+                                ? const Color(0xFF1E3A8A)
+                                : const Color(0xFF166534),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          t.branchName != null ? '$otherName • ${t.branchName}' : otherName,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                  if (t.lastMessageText != null && t.lastMessageText!.isNotEmpty)
+                  if (t.lastMessageText != null && t.lastMessageText!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
                     Text(
                       t.lastMessageText!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
                     ),
+                  ],
                 ],
               ),
               trailing: unread > 0
@@ -231,7 +278,11 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
                       backgroundColor: const Color(0xFF0038A8),
                       child: Text(
                         '$unread',
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     )
                   : null,
