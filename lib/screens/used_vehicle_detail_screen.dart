@@ -23,6 +23,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
   bool _loading = true;
   String? _error;
   UsedVehicleListing? _listing;
+  PageController? _carouselController;
   int _photoIndex = 0;
   bool _phoneRevealed = false;
   bool _actionBusy = false;
@@ -33,6 +34,12 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _carouselController?.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -41,8 +48,13 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     try {
       final item = await UsedMarketplaceService.instance.fetchListingDetail(widget.listingId);
       if (mounted) {
+        final totalSlides = item.photoUrls.isNotEmpty ? item.photoUrls.length + 1 : 0;
+        if (totalSlides > 1 && _carouselController == null) {
+          _carouselController = PageController(initialPage: totalSlides * 1000);
+        }
         setState(() {
           _listing = item;
+          _photoIndex = 0;
           _loading = false;
         });
       }
@@ -252,14 +264,17 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
               children: [
                 if (totalSlides > 0)
                   PageView.builder(
-                    itemCount: totalSlides,
-                    onPageChanged: (i) => setState(() => _photoIndex = i),
-                    itemBuilder: (_, idx) {
-                      if (idx < photos.length) {
+                    controller: _carouselController,
+                    itemCount: totalSlides > 1 ? null : totalSlides,
+                    onPageChanged: (pageIndex) =>
+                        setState(() => _photoIndex = pageIndex % totalSlides),
+                    itemBuilder: (_, pageIndex) {
+                      final slideIndex = pageIndex % totalSlides;
+                      if (slideIndex < photos.length) {
                         return GestureDetector(
-                          onTap: () => _openFullscreenGallery(photos, idx),
+                          onTap: () => _openFullscreenGallery(photos, slideIndex),
                           child: CachedNetworkImage(
-                            imageUrl: photos[idx],
+                            imageUrl: photos[slideIndex],
                             fit: BoxFit.cover,
                             width: double.infinity,
                           ),
@@ -271,6 +286,32 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                 else
                   const Center(
                     child: Icon(Icons.directions_car, size: 64, color: Color(0xFF9CA3AF)),
+                  ),
+                if (totalSlides > 1)
+                  Positioned(
+                    bottom: 14,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(totalSlides, (i) {
+                          final active = i == _photoIndex;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: active ? 16 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
                   ),
                 if (totalSlides > 0)
                   Positioned(
@@ -567,7 +608,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
       children: [
         ClipRect(
           child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            imageFilter: ImageFilter.blur(sigmaX: 3.5, sigmaY: 3.5),
             child: CachedNetworkImage(
               imageUrl: coverUrl,
               fit: BoxFit.cover,
@@ -581,7 +622,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xD90038A8), Color(0xEB0A235C)],
+              colors: [Color(0x880038A8), Color(0xAA0A235C)],
             ),
           ),
         ),
@@ -597,6 +638,13 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   color: Colors.white,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
+                  shadows: [
+                    Shadow(
+                      color: Colors.black45,
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -661,6 +709,13 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             color: Colors.white,
             fontSize: 15,
             fontWeight: FontWeight.w800,
+            shadows: [
+              Shadow(
+                color: Colors.black45,
+                blurRadius: 4,
+                offset: Offset(0, 1),
+              ),
+            ],
           ),
         ),
       ],
@@ -679,6 +734,13 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
               color: Colors.white,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
+              shadows: [
+                Shadow(
+                  color: Colors.black45,
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
