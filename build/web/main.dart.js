@@ -119839,17 +119839,18 @@ break
 case 1:return A.r(q,r)}})
 return A.t($async$CC,r)},
 xR(a,b,c,d){return this.aec(a,b,c,d)},
-aec(a,b,c,d){var s=0,r=A.u(t.u5),q,p=this,o,n,m,l,k,j,i
+aec(a,b,c,d){var s=0,r=A.u(t.u5),q,p=this,o,n,m,l,k,j,i,h
 var $async$xR=A.p(function(e,f){if(e===1)return A.q(f,r)
 for(;;)switch(s){case 0:l=A.bU("https://torqx-backend.onrender.com/api/auth/signup",0,null)
 k=t.N
 j=A.ay(["Content-Type","application/json"],k,k)
+i=B.c.ad(b)
 s=3
-return A.h(A.mT(l,B.L.eL(A.ay(["fullName",B.c.ad(b),"email",B.c.ad(a),"phone",B.c.ad(d),"password",c,"role","customer"],k,k),null),j),$async$xR)
-case 3:i=f
+return A.h(A.mT(l,B.L.eL(A.ay(["full_name",i,"fullName",i,"email",B.c.ad(a),"phone",B.c.ad(d),"password",c,"role","customer"],k,k),null),j),$async$xR)
+case 3:h=f
 j=t.P
-o=j.a(B.L.cS(A.dA(A.dz(i.e)).cp(i.w),null))
-l=i.b
+o=j.a(B.L.cS(A.dA(A.dz(h.e)).cp(h.w),null))
+l=h.b
 if(l<200||l>=300||!J.c(o.h(0,"success"),!0)){l=o.h(0,"message")
 throw A.i(A.c5(l==null?"Sign up failed":l))}l=o.h(0,"token")
 n=J.a0(l==null?"":l)

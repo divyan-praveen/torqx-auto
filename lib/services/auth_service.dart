@@ -145,6 +145,7 @@ class AuthService {
       Uri.parse('${ApiConfig.baseUrl}/auth/signup'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
+        'full_name': fullName.trim(),
         'fullName': fullName.trim(),
         'email': email.trim(),
         'phone': phone.trim(),
