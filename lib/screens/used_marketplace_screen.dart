@@ -433,27 +433,22 @@ class _UsedListingCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: listing.isDealer
-                              ? const Color(0xFFEFF6FF)
-                              : const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          listing.isDealer
-                              ? 'Verified Dealer • ${listing.dealershipName ?? ''}${listing.branchCity != null ? ' (${listing.branchCity})' : ''}'
-                              : 'Direct Owner',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: listing.isDealer
-                                ? const Color(0xFF1D4ED8)
-                                : const Color(0xFF047857),
+                      if (listing.isDealer)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Verified Dealer • ${listing.dealershipName ?? ''}${listing.branchCity != null ? ' (${listing.branchCity})' : ''}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1D4ED8),
+                            ),
                           ),
                         ),
-                      ),
                       const Spacer(),
                       const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF6B7280)),
                       const SizedBox(width: 2),

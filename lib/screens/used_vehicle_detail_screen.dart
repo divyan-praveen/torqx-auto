@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -187,6 +189,20 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
 
     final item = _listing!;
     final photos = item.photoUrls;
+    final hasFeaturesSlide = item.features.isNotEmpty;
+    final totalSlides = photos.length + (hasFeaturesSlide ? 1 : 0);
+    final isFeaturesSlide = hasFeaturesSlide && _photoIndex == photos.length;
+
+    final specItems = <Widget>[
+      _SpecCell(label: 'Year', value: '${item.mfgYear}'),
+      _SpecCell(label: 'KM Driven', value: formatKmDriven(item.kmDriven)),
+      _SpecCell(label: 'Fuel Type', value: item.fuelType),
+      _SpecCell(label: 'Transmission', value: item.transmission),
+      _SpecCell(label: 'Ownership', value: _ownerLabel(item.ownerNumber)),
+      _SpecCell(label: 'RTO', value: item.maskedPlate ?? item.registrationRto ?? 'N/A'),
+      if (item.color != null && item.color!.trim().isNotEmpty)
+        _SpecCell(label: 'Color', value: item.color!.trim()),
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -235,24 +251,32 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             color: const Color(0xFFF1F5F9),
             child: Stack(
               children: [
-                if (photos.isNotEmpty)
+                if (totalSlides > 0)
                   PageView.builder(
-                    itemCount: photos.length,
+                    itemCount: totalSlides,
                     onPageChanged: (i) => setState(() => _photoIndex = i),
-                    itemBuilder: (_, idx) => GestureDetector(
-                      onTap: () => _openFullscreenGallery(photos, idx),
-                      child: CachedNetworkImage(
-                        imageUrl: photos[idx],
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                      ),
-                    ),
+                    itemBuilder: (_, idx) {
+                      if (idx < photos.length) {
+                        return GestureDetector(
+                          onTap: () => _openFullscreenGallery(photos, idx),
+                          child: CachedNetworkImage(
+                            imageUrl: photos[idx],
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                          ),
+                        );
+                      }
+                      return _buildTopFeaturesSlide(
+                        photos.isNotEmpty ? photos.first : null,
+                        item.features,
+                      );
+                    },
                   )
                 else
                   const Center(
                     child: Icon(Icons.directions_car, size: 64, color: Color(0xFF9CA3AF)),
                   ),
-                if (photos.isNotEmpty)
+                if (totalSlides > 0)
                   Positioned(
                     bottom: 12,
                     right: 12,
@@ -263,7 +287,9 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: Text(
-                        '${_photoIndex + 1} / ${photos.length} • Tap to zoom',
+                        isFeaturesSlide
+                            ? '${_photoIndex + 1} / $totalSlides'
+                            : '${_photoIndex + 1} / $totalSlides • Tap to zoom',
                         style: const TextStyle(color: Colors.white, fontSize: 11.5),
                       ),
                     ),
@@ -272,7 +298,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -306,7 +332,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   '${item.mfgYear} ${item.displayTitle}',
                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
@@ -320,7 +346,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                     color: Color(0xFF0038A8),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Card(
                   margin: EdgeInsets.zero,
                   color: Colors.white,
@@ -328,28 +354,29 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      childAspectRatio: 3.4,
-                      mainAxisSpacing: 4,
-                      crossAxisSpacing: 8,
+                    child: Column(
                       children: [
-                        _SpecCell(label: 'Year', value: '${item.mfgYear}'),
-                        _SpecCell(label: 'KM Driven', value: formatKmDriven(item.kmDriven)),
-                        _SpecCell(label: 'Fuel Type', value: item.fuelType),
-                        _SpecCell(label: 'Transmission', value: item.transmission),
-                        _SpecCell(label: 'Ownership', value: _ownerLabel(item.ownerNumber)),
-                        _SpecCell(label: 'RTO', value: item.maskedPlate ?? item.registrationRto ?? 'N/A'),
-                        if (item.color != null && item.color!.trim().isNotEmpty)
-                          _SpecCell(label: 'Color', value: item.color!.trim()),
+                        for (int i = 0; i < specItems.length; i += 2) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: specItems[i]),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: i + 1 < specItems.length
+                                    ? specItems[i + 1]
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ),
-                if (item.features.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                if (item.features.length > 10) ...[
+                  const SizedBox(height: 8),
                   Card(
                     margin: EdgeInsets.zero,
                     color: Colors.white,
@@ -361,7 +388,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Features & Highlights',
+                            'Top Features',
                             style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 8),
@@ -403,12 +430,12 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   ),
                 ],
                 if (item.description != null && item.description!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   const Text('Seller Description', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
                   Text(item.description!, style: const TextStyle(fontSize: 14, color: Color(0xFF374151), height: 1.45)),
                 ],
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Card(
                   margin: EdgeInsets.zero,
                   color: Colors.white,
@@ -439,18 +466,9 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.sellerName ?? 'Vehicle Owner',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                  ),
-                  const Text(
-                    'Direct Owner',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF047857)),
-                  ),
-                ],
+              child: Text(
+                item.sellerName ?? 'Vehicle Owner',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -542,6 +560,88 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
       ],
     );
   }
+  Widget _buildTopFeaturesSlide(String? coverUrl, List<String> features) {
+    final top = features.take(10).toList();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (coverUrl != null && coverUrl.isNotEmpty)
+          ClipRect(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: CachedNetworkImage(
+                imageUrl: coverUrl,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+              ),
+            ),
+          ),
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xD90038A8), Color(0xEB0A235C)],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'Top Features',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              for (int i = 0; i < top.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: _featureCheckItem(top[i])),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: i + 1 < top.length
+                          ? _featureCheckItem(top[i + 1])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _featureCheckItem(String label) {
+    return Row(
+      children: [
+        const Icon(Icons.check_rounded, color: Color(0xFF93C5FD), size: 16),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _SpecCell extends StatelessWidget {
@@ -554,9 +654,10 @@ class _SpecCell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFF6B7280))),
+        const SizedBox(height: 4),
         Text(
           value,
           maxLines: 1,
