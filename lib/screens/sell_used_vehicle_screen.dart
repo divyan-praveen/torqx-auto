@@ -1343,7 +1343,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Publish Listing (30 Days Free)', style: TextStyle(fontWeight: FontWeight.w700)),
+                    : const Text('Publish Listing', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
             const SizedBox(height: 24),
