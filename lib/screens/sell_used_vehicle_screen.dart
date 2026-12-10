@@ -1,11 +1,16 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../models/catalog_models.dart';
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
+import '../services/catalog_db_service.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/location_picker_map_sheet.dart';
 import 'dealer_portal_screen.dart';
 import 'my_used_listings_screen.dart';
 
@@ -22,6 +27,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   final _formKey = GlobalKey<FormState>();
   final _picker = ImagePicker();
 
+  static const List<int> _mfgYears = [
+    2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016,
+    2015, 2014, 2013, 2012, 2011, 2010, 2009, 2008, 2007, 2006, 2005,
+    2004, 2003, 2002, 2001, 2000, 1999, 1998, 1997, 1996, 1995,
+  ];
+
   // Dealership state
   DealerProfile? _dealer;
   List<DealerBranch> _allBranches = [];
@@ -34,7 +45,8 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   final _brandCtrl = TextEditingController();
   final _modelCtrl = TextEditingController();
   final _variantCtrl = TextEditingController();
-  final _yearCtrl = TextEditingController(text: '2021');
+  CatalogModel? _selectedModel;
+  int _selectedYear = 2021;
   String _fuelType = 'Petrol';
   String _transmission = 'Manual';
   final _kmCtrl = TextEditingController();
@@ -47,6 +59,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   final _phoneCtrl = TextEditingController();
   bool _allowPhoneView = false;
 
+  // Geolocation state
+  double? _latitude;
+  double? _longitude;
+  bool _capturingLocation = false;
+  bool _locationError = false;
+
   final List<File> _pickedPhotos = [];
   bool _lookingUpPlate = false;
   bool _submitting = false;
@@ -56,6 +74,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     super.initState();
     _category = widget.initialCategory == 'bike' ? 'bike' : 'car';
     _loadDealershipAndUser();
+    _captureCurrentGps(silent: true);
   }
 
   @override
@@ -64,7 +83,6 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     _brandCtrl.dispose();
     _modelCtrl.dispose();
     _variantCtrl.dispose();
-    _yearCtrl.dispose();
     _kmCtrl.dispose();
     _colorCtrl.dispose();
     _priceCtrl.dispose();
@@ -95,6 +113,106 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     } catch (_) {}
   }
 
+  Future<void> _captureCurrentGps({bool silent = false}) async {
+    if (_capturingLocation) return;
+    setState(() => _capturingLocation = true);
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) {
+        if (!silent && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please enable device GPS or use Pick on Map.')),
+          );
+        }
+        return;
+      }
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        if (!silent && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Location permission denied. Use Pick on Map instead.')),
+          );
+        }
+        return;
+      }
+
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+
+      final geo = await LocationPickerMapSheet.reverseGeocode(
+        pos.latitude,
+        pos.longitude,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _latitude = pos.latitude;
+        _longitude = pos.longitude;
+        _locationError = false;
+        if (geo.city.isNotEmpty) _cityCtrl.text = geo.city;
+        if (geo.locality.isNotEmpty) _localityCtrl.text = geo.locality;
+      });
+    } catch (_) {
+      if (!silent && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not fetch GPS. Try Pick on Map.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _capturingLocation = false);
+    }
+  }
+
+  Future<void> _openMapPicker() async {
+    final picked = await LocationPickerMapSheet.show(
+      context,
+      initialLat: _latitude,
+      initialLng: _longitude,
+      initialCity: _cityCtrl.text,
+      initialLocality: _localityCtrl.text,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _latitude = picked.latitude;
+        _longitude = picked.longitude;
+        _locationError = false;
+        if (picked.city.isNotEmpty) _cityCtrl.text = picked.city;
+        _localityCtrl.text = picked.locality;
+      });
+    }
+  }
+
+  String _normalizeFuel(String raw) {
+    final lower = raw.trim().toLowerCase();
+    if (lower.contains('diesel')) return 'Diesel';
+    if (lower.contains('cng')) return 'CNG';
+    if (lower.contains('electric') || lower.contains('ev')) return 'Electric';
+    if (lower.contains('hybrid')) return 'Hybrid';
+    return 'Petrol';
+  }
+
+  String _normalizeTransmission(String raw) {
+    final lower = raw.trim().toLowerCase();
+    if (lower.contains('auto') ||
+        lower.contains('amt') ||
+        lower.contains('cvt') ||
+        lower.contains('dct') ||
+        lower.contains('dsg') ||
+        lower.contains('ivt') ||
+        lower.contains('at')) {
+      return 'Automatic';
+    }
+    return 'Manual';
+  }
+
   Future<void> _autoFillFromPlate() async {
     final plate = _plateCtrl.text.trim();
     if (plate.length < 6) {
@@ -112,18 +230,67 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
           const SnackBar(content: Text('Plate details not found — please fill manually.')),
         );
       } else {
-        setState(() {
-          if ((v['make'] ?? '').toString().isNotEmpty) _brandCtrl.text = v['make'].toString();
-          if ((v['model'] ?? '').toString().isNotEmpty) _modelCtrl.text = v['model'].toString();
-          if ((v['year'] ?? '').toString().isNotEmpty) _yearCtrl.text = v['year'].toString();
-          if ((v['color'] ?? '').toString().isNotEmpty) _colorCtrl.text = v['color'].toString();
-          final fuel = (v['fuel_type'] ?? '').toString();
-          if (['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'].contains(fuel)) {
-            _fuelType = fuel;
+        final vType = (v['vehicle_type'] ?? '').toString().toLowerCase();
+        var nextCategory = _category;
+        if (vType.contains('2') || vType.contains('bike') || vType.contains('scooter')) {
+          nextCategory = 'bike';
+        }
+
+        final rawMake = (v['make'] ?? '').toString().trim();
+        final rawModel = (v['model'] ?? '').toString().trim();
+
+        String matchedBrand = rawMake;
+        CatalogModel? matchedModel;
+
+        if (rawMake.isNotEmpty) {
+          final brands = await CatalogDbService.instance.getBrands(category: nextCategory);
+          final makeLower = rawMake.toLowerCase();
+          for (final b in brands) {
+            final bLower = b.brand.toLowerCase();
+            if (bLower == makeLower || bLower.contains(makeLower) || makeLower.contains(bLower)) {
+              matchedBrand = b.brand;
+              break;
+            }
           }
-          final vType = (v['vehicle_type'] ?? '').toString().toLowerCase();
-          if (vType.contains('2') || vType.contains('bike') || vType.contains('scooter')) {
-            _category = 'bike';
+          if (rawModel.isNotEmpty) {
+            final models = await CatalogDbService.instance.getModelsByBrand(
+              matchedBrand,
+              category: nextCategory,
+            );
+            final modelLower = rawModel.toLowerCase();
+            for (final m in models) {
+              final mLower = m.modelName.toLowerCase();
+              if (mLower == modelLower || mLower.contains(modelLower) || modelLower.contains(mLower)) {
+                matchedModel = m;
+                break;
+              }
+            }
+          }
+        }
+
+        if (!mounted) return;
+        setState(() {
+          _category = nextCategory;
+          if (matchedBrand.isNotEmpty) _brandCtrl.text = matchedBrand;
+          if (matchedModel != null) {
+            _selectedModel = matchedModel;
+            _modelCtrl.text = matchedModel.modelName;
+          } else if (rawModel.isNotEmpty) {
+            _selectedModel = null;
+            _modelCtrl.text = rawModel;
+          }
+          _variantCtrl.clear();
+
+          final parsedYear = int.tryParse((v['year'] ?? '').toString());
+          if (parsedYear != null && _mfgYears.contains(parsedYear)) {
+            _selectedYear = parsedYear;
+          }
+          if ((v['color'] ?? '').toString().isNotEmpty) {
+            _colorCtrl.text = v['color'].toString();
+          }
+          final fuel = (v['fuel_type'] ?? '').toString();
+          if (fuel.isNotEmpty) {
+            _fuelType = _normalizeFuel(fuel);
           }
         });
         ScaffoldMessenger.of(context).showSnackBar(
@@ -133,6 +300,470 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     } finally {
       if (mounted) setState(() => _lookingUpPlate = false);
     }
+  }
+
+  Future<String?> _promptManualEntry(String title, String hint, String initial) async {
+    final ctrl = TextEditingController(text: initial);
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            hintText: hint,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF0038A8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    return (res != null && res.isNotEmpty) ? res : null;
+  }
+
+  Future<void> _pickBrand(FormFieldState<String> fieldState) async {
+    final brands = await CatalogDbService.instance.getBrands(category: _category);
+    if (!mounted) return;
+
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final filtered = query.isEmpty
+                ? brands
+                : brands
+                    .where((b) => b.brand.toLowerCase().contains(query.toLowerCase()))
+                    .toList();
+            return FractionallySizedBox(
+              heightFactor: 0.78,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _category == 'bike' ? 'Select Bike Brand' : 'Select Car Brand',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      onChanged: (v) => setModalState(() => query = v),
+                      decoration: InputDecoration(
+                        hintText: 'Search brand...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        isDense: true,
+                        filled: true,
+                        fillColor: const Color(0xFFF3F4F6),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: filtered.length + 1,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        if (i == filtered.length) {
+                          return ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: Color(0xFFEFF6FF),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
+                            ),
+                            title: const Text(
+                              'Other (Enter manually)',
+                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0038A8)),
+                            ),
+                            onTap: () => Navigator.of(ctx).pop('__OTHER__'),
+                          );
+                        }
+                        final b = filtered[i];
+                        return ListTile(
+                          leading: b.logoUrl.isNotEmpty
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: CachedNetworkImage(
+                                    imageUrl: b.logoUrl,
+                                    width: 34,
+                                    height: 34,
+                                    fit: BoxFit.contain,
+                                    errorWidget: (_, _, _) =>
+                                        const Icon(Icons.directions_car_outlined, size: 22),
+                                  ),
+                                )
+                              : const Icon(Icons.directions_car_outlined, size: 22),
+                          title: Text(b.brand, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          onTap: () => Navigator.of(ctx).pop(b.brand),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result == null || !mounted) return;
+    String chosen = result;
+    if (result == '__OTHER__') {
+      final manual = await _promptManualEntry('Enter Brand Name', 'e.g. Maruti Suzuki', _brandCtrl.text);
+      if (manual == null || !mounted) return;
+      chosen = manual;
+    }
+
+    setState(() {
+      if (_brandCtrl.text.trim() != chosen) {
+        _brandCtrl.text = chosen;
+        _modelCtrl.clear();
+        _variantCtrl.clear();
+        _selectedModel = null;
+      }
+    });
+    fieldState.didChange(chosen);
+  }
+
+  Future<void> _pickModel(FormFieldState<String> fieldState) async {
+    final brand = _brandCtrl.text.trim();
+    if (brand.isEmpty) return;
+
+    final models = await CatalogDbService.instance.getModelsByBrand(
+      brand,
+      category: _category,
+    );
+    if (!mounted) return;
+
+    final result = await showModalBottomSheet<dynamic>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final filtered = query.isEmpty
+                ? models
+                : models
+                    .where((m) => m.modelName.toLowerCase().contains(query.toLowerCase()))
+                    .toList();
+            return FractionallySizedBox(
+              heightFactor: 0.78,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Select $brand Model',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      onChanged: (v) => setModalState(() => query = v),
+                      decoration: InputDecoration(
+                        hintText: 'Search model...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        isDense: true,
+                        filled: true,
+                        fillColor: const Color(0xFFF3F4F6),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: filtered.length + 1,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        if (i == filtered.length) {
+                          return ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: Color(0xFFEFF6FF),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
+                            ),
+                            title: const Text(
+                              'Other (Enter manually)',
+                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0038A8)),
+                            ),
+                            onTap: () => Navigator.of(ctx).pop('__OTHER__'),
+                          );
+                        }
+                        final m = filtered[i];
+                        return ListTile(
+                          title: Text(m.modelName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: m.isDiscontinued
+                              ? Text(
+                                  m.discontinuedLabel,
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF6B7280)),
+                                )
+                              : null,
+                          trailing: m.fuelTypes.isNotEmpty
+                              ? Text(
+                                  m.fuelTypes.first,
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF6B7280)),
+                                )
+                              : null,
+                          onTap: () => Navigator.of(ctx).pop(m),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result == null || !mounted) return;
+    if (result == '__OTHER__') {
+      final manual = await _promptManualEntry('Enter Model Name', 'e.g. Swift', _modelCtrl.text);
+      if (manual == null || !mounted) return;
+      setState(() {
+        _selectedModel = null;
+        _modelCtrl.text = manual;
+        _variantCtrl.clear();
+      });
+      fieldState.didChange(manual);
+      return;
+    }
+
+    final model = result as CatalogModel;
+    setState(() {
+      _selectedModel = model;
+      _modelCtrl.text = model.modelName;
+      _variantCtrl.clear();
+      if (model.fuelTypes.isNotEmpty) {
+        _fuelType = _normalizeFuel(model.fuelTypes.first);
+      }
+    });
+    fieldState.didChange(model.modelName);
+  }
+
+  Future<void> _pickVariant() async {
+    if (_selectedModel == null) {
+      if (_modelCtrl.text.trim().isEmpty) return;
+      final manual = await _promptManualEntry(
+        'Enter Variant (Optional)',
+        'e.g. VXi / ZXi+',
+        _variantCtrl.text,
+      );
+      if (manual != null && mounted) {
+        setState(() => _variantCtrl.text = manual);
+      }
+      return;
+    }
+
+    final variants = await CatalogDbService.instance.getVariantsForModel(_selectedModel!.id);
+    if (!mounted) return;
+
+    final result = await showModalBottomSheet<dynamic>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final filtered = query.isEmpty
+                ? variants
+                : variants
+                    .where((v) => v.variantName.toLowerCase().contains(query.toLowerCase()))
+                    .toList();
+            return FractionallySizedBox(
+              heightFactor: 0.72,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Select ${_selectedModel!.modelName} Variant',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      onChanged: (v) => setModalState(() => query = v),
+                      decoration: InputDecoration(
+                        hintText: 'Search variant...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        isDense: true,
+                        filled: true,
+                        fillColor: const Color(0xFFF3F4F6),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: filtered.length + 1,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        if (i == filtered.length) {
+                          return ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: Color(0xFFEFF6FF),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
+                            ),
+                            title: const Text(
+                              'Other (Enter manually)',
+                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0038A8)),
+                            ),
+                            onTap: () => Navigator.of(ctx).pop('__OTHER__'),
+                          );
+                        }
+                        final v = filtered[i];
+                        return ListTile(
+                          title: Text(v.variantName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text(
+                            '${v.fuelType} • ${v.transmission}',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                          ),
+                          onTap: () => Navigator.of(ctx).pop(v),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result == null || !mounted) return;
+    if (result == '__OTHER__') {
+      final manual = await _promptManualEntry(
+        'Enter Variant (Optional)',
+        'e.g. VXi / ZXi+',
+        _variantCtrl.text,
+      );
+      if (manual != null && mounted) {
+        setState(() => _variantCtrl.text = manual);
+      }
+      return;
+    }
+
+    final variant = result as CatalogVariant;
+    setState(() {
+      _variantCtrl.text = variant.variantName;
+      _fuelType = _normalizeFuel(variant.fuelType);
+      _transmission = _normalizeTransmission(variant.transmission);
+    });
+  }
+
+  Widget _buildSelectorTile({
+    required String label,
+    required String value,
+    required String placeholder,
+    required bool enabled,
+    required VoidCallback onTap,
+    String? errorText,
+  }) {
+    final hasValue = value.trim().isNotEmpty;
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(14),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          enabled: enabled,
+          errorText: errorText,
+          suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
+          border: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+          ),
+        ),
+        child: Text(
+          hasValue ? value : placeholder,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14.5,
+            color: !enabled
+                ? const Color(0xFF9CA3AF)
+                : (hasValue ? const Color(0xFF111827) : const Color(0xFF6B7280)),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _pickImages() async {
@@ -156,6 +787,15 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_latitude == null || _longitude == null) {
+      setState(() => _locationError = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please capture vehicle location using Use Current GPS or Pick on Map.'),
+        ),
+      );
+      return;
+    }
     if (_pickedPhotos.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please add at least 1 photo of your vehicle.')),
@@ -176,10 +816,11 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         'seller_type': _postAsDealer ? 'dealer' : 'individual',
         if (_postAsDealer) 'branch_id': _selectedBranchId,
         'vehicle_category': _category,
+        if (_selectedModel != null) 'catalog_model_id': _selectedModel!.id,
         'brand': _brandCtrl.text.trim(),
         'model_name': _modelCtrl.text.trim(),
         if (_variantCtrl.text.trim().isNotEmpty) 'variant_name': _variantCtrl.text.trim(),
-        'mfg_year': int.parse(_yearCtrl.text.trim()),
+        'mfg_year': _selectedYear,
         'fuel_type': _fuelType,
         'transmission': _transmission,
         'km_driven': int.parse(_kmCtrl.text.trim()),
@@ -189,6 +830,8 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         if (_plateCtrl.text.trim().isNotEmpty) 'registration_number': _plateCtrl.text.trim(),
         'city': _cityCtrl.text.trim(),
         if (_localityCtrl.text.trim().isNotEmpty) 'locality': _localityCtrl.text.trim(),
+        'latitude': _latitude,
+        'longitude': _longitude,
         if (_descCtrl.text.trim().isNotEmpty) 'description': _descCtrl.text.trim(),
         'photo_urls': urls,
         'show_phone_to_logged_in': _allowPhoneView,
@@ -216,6 +859,11 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   @override
   Widget build(BuildContext context) {
     final hasDealerAccess = _dealer != null || _allBranches.isNotEmpty;
+    final hasGps = _latitude != null && _longitude != null;
+    final locationLabel = [
+      if (_localityCtrl.text.trim().isNotEmpty) _localityCtrl.text.trim(),
+      if (_cityCtrl.text.trim().isNotEmpty) _cityCtrl.text.trim(),
+    ].join(', ');
 
     return Scaffold(
       appBar: AppBar(
@@ -281,12 +929,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                   );
                   _loadDealershipAndUser();
                 },
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: const Color(0xFFBFDBFE)),
                   ),
                   child: const Row(
@@ -315,7 +963,18 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 ButtonSegment(value: 'bike', icon: Icon(Icons.two_wheeler), label: Text('Bike')),
               ],
               selected: {_category},
-              onSelectionChanged: (s) => setState(() => _category = s.first),
+              onSelectionChanged: (s) {
+                final next = s.first;
+                if (next != _category) {
+                  setState(() {
+                    _category = next;
+                    _brandCtrl.clear();
+                    _modelCtrl.clear();
+                    _variantCtrl.clear();
+                    _selectedModel = null;
+                  });
+                }
+              },
             ),
             const SizedBox(height: 10),
             Row(
@@ -345,40 +1004,64 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
             const Text('2. Vehicle Specs', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: TextFormField(
-                    controller: _brandCtrl,
-                    decoration: const InputDecoration(labelText: 'Brand *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  child: FormField<String>(
+                    initialValue: _brandCtrl.text,
+                    validator: (_) => _brandCtrl.text.trim().isEmpty ? 'Required' : null,
+                    builder: (fieldState) => _buildSelectorTile(
+                      label: 'Brand *',
+                      value: _brandCtrl.text,
+                      placeholder: 'Select Brand',
+                      enabled: true,
+                      errorText: fieldState.errorText,
+                      onTap: () => _pickBrand(fieldState),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: TextFormField(
-                    controller: _modelCtrl,
-                    decoration: const InputDecoration(labelText: 'Model *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  child: FormField<String>(
+                    initialValue: _modelCtrl.text,
+                    validator: (_) => _modelCtrl.text.trim().isEmpty ? 'Required' : null,
+                    builder: (fieldState) => _buildSelectorTile(
+                      label: 'Model *',
+                      value: _modelCtrl.text,
+                      placeholder: _brandCtrl.text.trim().isEmpty ? 'Pick Brand first' : 'Select Model',
+                      enabled: _brandCtrl.text.trim().isNotEmpty,
+                      errorText: fieldState.errorText,
+                      onTap: () => _pickModel(fieldState),
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: TextFormField(
-                    controller: _variantCtrl,
-                    decoration: const InputDecoration(labelText: 'Variant (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
+                  child: _buildSelectorTile(
+                    label: 'Variant (Optional)',
+                    value: _variantCtrl.text,
+                    placeholder: _modelCtrl.text.trim().isEmpty ? 'Pick Model first' : 'Select Variant',
+                    enabled: _modelCtrl.text.trim().isNotEmpty,
+                    onTap: _pickVariant,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: TextFormField(
-                    controller: _yearCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Mfg Year *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    validator: (v) => (int.tryParse(v ?? '') == null) ? 'Valid year' : null,
+                  child: DropdownButtonFormField<int>(
+                    initialValue: _selectedYear,
+                    decoration: const InputDecoration(
+                      labelText: 'Mfg Year *',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                    ),
+                    items: _mfgYears
+                        .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedYear = v ?? 2021),
                   ),
                 ),
               ],
@@ -505,6 +1188,92 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               validator: (v) => (int.tryParse(v ?? '') == null) ? 'Valid price required' : null,
             ),
             const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: hasGps
+                    ? const Color(0xFFECFDF5)
+                    : (_locationError ? const Color(0xFFFEF2F2) : Colors.white),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: hasGps
+                      ? const Color(0xFF6EE7B7)
+                      : (_locationError ? const Color(0xFFEF4444) : const Color(0xFFD1D5DB)),
+                  width: _locationError && !hasGps ? 1.5 : 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        hasGps ? Icons.location_on_rounded : Icons.location_off_outlined,
+                        size: 18,
+                        color: hasGps
+                            ? const Color(0xFF059669)
+                            : (_locationError ? const Color(0xFFDC2626) : const Color(0xFF6B7280)),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _capturingLocation
+                              ? 'Capturing current GPS location...'
+                              : (hasGps
+                                  ? '📍 Location Captured: ${locationLabel.isNotEmpty ? locationLabel : '${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)}'}'
+                                  : 'Vehicle GPS location is required — tap Use Current GPS or Pick on Map'),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: hasGps
+                                ? const Color(0xFF065F46)
+                                : (_locationError ? const Color(0xFFB91C1C) : const Color(0xFF374151)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _capturingLocation ? null : () => _captureCurrentGps(),
+                          icon: _capturingLocation
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.my_location_rounded, size: 16),
+                          label: const Text('Use Current GPS', style: TextStyle(fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: _openMapPicker,
+                          icon: const Icon(Icons.map_outlined, size: 16),
+                          label: const Text('Pick on Map', style: TextStyle(fontSize: 12)),
+                          style: FilledButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -558,19 +1327,24 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               ),
             ],
             const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0038A8),
-                padding: const EdgeInsets.symmetric(vertical: 15),
+            SizedBox(
+              height: 48,
+              child: FilledButton(
+                onPressed: _submitting ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0038A8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: _submitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Publish Listing (30 Days Free)', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
-              child: _submitting
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Text('Publish Listing (30 Days Free)', style: TextStyle(fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 24),
           ],
