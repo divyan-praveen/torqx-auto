@@ -44,8 +44,10 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
   ];
 
   static const _dealerChips = [
-    'Available at our showroom for test drive',
-    'EMI & exchange available',
+    'Yes, it\'s still available',
+    'Slightly negotiable after inspection',
+    'You can inspect / test drive today',
+    'Service records are available',
   ];
 
   @override
