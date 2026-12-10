@@ -326,7 +326,7 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                                             decoration: BoxDecoration(
                                               color: Colors.grey.shade200,
                                               borderRadius:
-                                                  BorderRadius.circular(6),
+                                                  BorderRadius.circular(99),
                                             ),
                                             child: Text(
                                               m.discontinuedLabel,

@@ -297,7 +297,9 @@ class _CompareScreenState extends State<CompareScreen> {
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search),
                         hintText: 'Search model to compare...',
-                        border: OutlineInputBorder(),
+                        border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                ),
                       ),
                       onChanged: (q) async {
                         final list = await CatalogDbService.instance

@@ -1595,7 +1595,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: Colors.grey.shade200,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(99),
                       ),
                       child: Text(
                         m.discontinuedLabel,

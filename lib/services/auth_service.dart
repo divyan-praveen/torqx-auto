@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,6 +53,16 @@ class AuthService {
   AuthUser? _cachedUser;
   final ValueNotifier<AuthUser?> currentUserNotifier = ValueNotifier<AuthUser?>(null);
 
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: ['email', 'profile'],
+    clientId: kIsWeb
+        ? '42709903902-ad8t0dp5aefflc2j3171a82e6a26qahp.apps.googleusercontent.com'
+        : null,
+    serverClientId: kIsWeb
+        ? null
+        : '42709903902-ad8t0dp5aefflc2j3171a82e6a26qahp.apps.googleusercontent.com',
+  );
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _cachedToken = prefs.getString(_tokenKey);
@@ -94,6 +106,11 @@ class AuthService {
     _cachedToken = null;
     _cachedUser = null;
     currentUserNotifier.value = null;
+    try {
+      if (await _googleSignIn.isSignedIn()) {
+        await _googleSignIn.signOut();
+      }
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);
@@ -163,34 +180,61 @@ class AuthService {
     return user;
   }
 
-  /// Ensures user is signed in; opens a clean Sign In / Sign Up bottom sheet if not.
+  Future<AuthUser?> signInWithGoogle() async {
+    if (await _googleSignIn.isSignedIn()) {
+      await _googleSignIn.signOut();
+    }
+    final account = await _googleSignIn.signIn();
+    if (account == null) return null;
+    final auth = await account.authentication;
+    final idToken = auth.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw Exception('Google sign-in did not return an ID token.');
+    }
+    final res = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/google'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'idToken': idToken,
+        'role': 'customer',
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+      throw Exception(data['message'] ?? 'Google sign-in failed');
+    }
+    final token = (data['token'] ?? '').toString();
+    final user = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+    await _saveSession(token, user);
+    return user;
+  }
+
+  /// Ensures user is signed in; opens a centered curved Sign In / Sign Up dialog if not.
   Future<bool> ensureSignedIn(BuildContext context) async {
     if (await isSignedIn()) return true;
     if (!context.mounted) return false;
-    final ok = await showModalBottomSheet<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => const _AuthBottomSheet(),
+      barrierDismissible: true,
+      barrierColor: Colors.black54,
+      builder: (_) => const _AuthDialog(),
     );
     return ok == true;
   }
 }
 
-class _AuthBottomSheet extends StatefulWidget {
-  const _AuthBottomSheet();
+class _AuthDialog extends StatefulWidget {
+  const _AuthDialog();
 
   @override
-  State<_AuthBottomSheet> createState() => _AuthBottomSheetState();
+  State<_AuthDialog> createState() => _AuthDialogState();
 }
 
-class _AuthBottomSheetState extends State<_AuthBottomSheet> {
+class _AuthDialogState extends State<_AuthDialog> {
   bool _isSignUp = false;
   bool _otpSent = false;
   bool _busy = false;
+  bool _googleBusy = false;
   bool _obscurePassword = true;
   String? _error;
 
@@ -208,6 +252,57 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
     _phoneCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
+  }
+
+  InputDecoration _curvedInputDecoration({
+    required String label,
+    Widget? suffixIcon,
+  }) {
+    final radius = BorderRadius.circular(14);
+    return InputDecoration(
+      labelText: label,
+      suffixIcon: suffixIcon,
+      border: OutlineInputBorder(borderRadius: radius),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFEF4444)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+      ),
+    );
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    setState(() {
+      _googleBusy = true;
+      _error = null;
+    });
+    try {
+      final user = await AuthService.instance.signInWithGoogle();
+      if (user != null && mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -242,43 +337,122 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
+    final anyBusy = _busy || _googleBusy;
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD1D5DB),
-                  borderRadius: BorderRadius.circular(4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    _isSignUp ? 'Create TorqX Account' : 'Sign in to TorqX Auto',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Material(
+                  color: const Color(0xFFF3F4F6),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: anyBusy ? null : () => Navigator.of(context).pop(false),
+                    child: const SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              _isSignUp ? 'Create TorqX Account' : 'Sign in to TorqX Auto',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               _isSignUp
                   ? 'Buy, sell vehicles & chat safely with verified sellers.'
-                  : 'Sign in with your email OTP to buy, sell & chat.',
+                  : 'Sign in with Google or email OTP to buy, sell & chat.',
               style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
             ),
             const SizedBox(height: 16),
+            SizedBox(
+              height: 48,
+              child: OutlinedButton(
+                onPressed: anyBusy ? null : _handleGoogleSignIn,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF111827),
+                  side: const BorderSide(color: Color(0xFFD1D5DB), width: 1.2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: _googleBusy
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF0038A8),
+                        ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          _GoogleGBadge(size: 20),
+                          SizedBox(width: 10),
+                          Text(
+                            'Continue with Google',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: const [
+                Expanded(child: Divider(color: Color(0xFFE5E7EB), height: 1)),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'OR',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF9CA3AF),
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: Color(0xFFE5E7EB), height: 1)),
+              ],
+            ),
+            const SizedBox(height: 14),
             if (_error != null) ...[
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: const Color(0xFFFCA5A5)),
                 ),
                 child: Text(
@@ -291,19 +465,13 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
             if (_isSignUp) ...[
               TextField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: _curvedInputDecoration(label: 'Full Name'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Phone Number',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: _curvedInputDecoration(label: 'Phone Number'),
               ),
               const SizedBox(height: 10),
             ],
@@ -311,19 +479,15 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
               enabled: !_otpSent || _isSignUp,
-              decoration: const InputDecoration(
-                labelText: 'Email Address',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _curvedInputDecoration(label: 'Email Address'),
             ),
             if (_isSignUp) ...[
               const SizedBox(height: 10),
               TextField(
                 controller: _passCtrl,
                 obscureText: _obscurePassword,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  border: const OutlineInputBorder(),
+                decoration: _curvedInputDecoration(
+                  label: 'Password',
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
@@ -345,34 +509,37 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
               TextField(
                 controller: _otpCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '6-Digit Email OTP',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: _curvedInputDecoration(label: '6-Digit Email OTP'),
               ),
             ],
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0038A8),
-                padding: const EdgeInsets.symmetric(vertical: 14),
+            SizedBox(
+              height: 48,
+              child: FilledButton(
+                onPressed: anyBusy ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0038A8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: _busy
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Text(
+                        _isSignUp
+                            ? 'Create Account'
+                            : (_otpSent ? 'Verify OTP & Sign In' : 'Send Login OTP'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
               ),
-              child: _busy
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : Text(
-                      _isSignUp
-                          ? 'Create Account'
-                          : (_otpSent ? 'Verify OTP & Sign In' : 'Send Login OTP'),
-                    ),
             ),
             const SizedBox(height: 8),
             TextButton(
-              onPressed: _busy
+              onPressed: anyBusy
                   ? null
                   : () => setState(() {
                         _isSignUp = !_isSignUp;
@@ -380,6 +547,11 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
                         _obscurePassword = true;
                         _error = null;
                       }),
+              style: TextButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               child: Text(
                 _isSignUp
                     ? 'Already have an account? Sign In'
@@ -391,4 +563,62 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
       ),
     );
   }
+}
+
+class _GoogleGBadge extends StatelessWidget {
+  final double size;
+  const _GoogleGBadge({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GoogleGPainter(),
+    );
+  }
+}
+
+class _GoogleGPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * 0.42;
+    final strokeWidth = size.width * 0.18;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.butt;
+
+    // Red top-left arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -2.55, 1.95, false, paint);
+
+    // Yellow bottom-left arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.55, 1.18, false, paint);
+
+    // Green bottom-right arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 0.52, 2.03, false, paint);
+
+    // Blue right arc
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.08, 0.65, false, paint);
+
+    // Blue horizontal crossbar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.butt;
+    canvas.drawLine(
+      Offset(center.dx, center.dy),
+      Offset(center.dx + radius + strokeWidth * 0.45, center.dy),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

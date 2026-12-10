@@ -376,7 +376,7 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(99),
                 border: Border.all(
                   color: Colors.black.withValues(alpha: 0.08),
                   width: 1,

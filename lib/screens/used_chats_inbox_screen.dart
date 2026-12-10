@@ -107,7 +107,9 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
                               decoration: const InputDecoration(
                                 labelText: 'Filter by Branch',
                                 isDense: true,
-                                border: OutlineInputBorder(),
+                                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                ),
                               ),
                               items: [
                                 const DropdownMenuItem<int?>(

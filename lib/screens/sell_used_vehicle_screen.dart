@@ -255,7 +255,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                           initialValue: _selectedBranchId,
                           decoration: const InputDecoration(
                             labelText: 'Select Showroom Branch',
-                            border: OutlineInputBorder(),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                           ),
                           items: _allBranches
                               .map(
@@ -327,7 +327,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Registration Number (Optional)',
                       hintText: 'e.g. KA04MN1254',
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                     ),
                   ),
                 ),
@@ -349,7 +349,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _brandCtrl,
-                    decoration: const InputDecoration(labelText: 'Brand *', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Brand *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                 ),
@@ -357,7 +357,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _modelCtrl,
-                    decoration: const InputDecoration(labelText: 'Model *', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Model *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                 ),
@@ -369,7 +369,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _variantCtrl,
-                    decoration: const InputDecoration(labelText: 'Variant (Optional)', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Variant (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -377,7 +377,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                   child: TextFormField(
                     controller: _yearCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Mfg Year *', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Mfg Year *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                     validator: (v) => (int.tryParse(v ?? '') == null) ? 'Valid year' : null,
                   ),
                 ),
@@ -389,7 +389,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _fuelType,
-                    decoration: const InputDecoration(labelText: 'Fuel', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Fuel', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                     items: const ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid']
                         .map((f) => DropdownMenuItem(value: f, child: Text(f)))
                         .toList(),
@@ -400,7 +400,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _transmission,
-                    decoration: const InputDecoration(labelText: 'Transmission', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Transmission', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                     items: const ['Manual', 'Automatic']
                         .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                         .toList(),
@@ -416,7 +416,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                   child: TextFormField(
                     controller: _kmCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'KM Driven *', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'KM Driven *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                     validator: (v) => (int.tryParse(v ?? '') == null) ? 'Valid KM' : null,
                   ),
                 ),
@@ -424,7 +424,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 Expanded(
                   child: DropdownButtonFormField<int>(
                     initialValue: _ownerNumber,
-                    decoration: const InputDecoration(labelText: 'Owner', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Owner', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                     items: const [
                       DropdownMenuItem(value: 1, child: Text('1st Owner')),
                       DropdownMenuItem(value: 2, child: Text('2nd Owner')),
@@ -439,7 +439,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _colorCtrl,
-              decoration: const InputDecoration(labelText: 'Color (Optional)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Color (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
             ),
 
             const SizedBox(height: 16),
@@ -501,7 +501,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
             TextFormField(
               controller: _priceCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Asking Price (₹) *', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Asking Price (₹) *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
               validator: (v) => (int.tryParse(v ?? '') == null) ? 'Valid price required' : null,
             ),
             const SizedBox(height: 10),
@@ -510,7 +510,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _cityCtrl,
-                    decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                 ),
@@ -518,7 +518,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _localityCtrl,
-                    decoration: const InputDecoration(labelText: 'Locality (Optional)', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: 'Locality (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                   ),
                 ),
               ],
@@ -529,7 +529,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               maxLines: 3,
               decoration: const InputDecoration(
                 labelText: 'Description (Service history, accessories, condition)',
-                border: OutlineInputBorder(),
+                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
               ),
             ),
             const SizedBox(height: 10),
@@ -553,7 +553,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Contact Phone Number',
-                  border: OutlineInputBorder(),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                 ),
               ),
             ],

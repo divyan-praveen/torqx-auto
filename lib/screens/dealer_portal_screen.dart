@@ -138,7 +138,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Branch Name *', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Branch Name *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -146,14 +146,14 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                     Expanded(
                       child: TextField(
                         controller: cityCtrl,
-                        decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
                         controller: stateCtrl,
-                        decoration: const InputDecoration(labelText: 'State', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'State', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                       ),
                     ),
                   ],
@@ -161,20 +161,20 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: addrCtrl,
-                  decoration: const InputDecoration(labelText: 'Address', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Address', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Branch Phone', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Branch Phone', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: mgrCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Assign Branch Manager (Phone or Email)',
-                    border: OutlineInputBorder(),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                   ),
                 ),
                 SwitchListTile(
@@ -267,20 +267,20 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
           const SizedBox(height: 16),
           TextFormField(
             controller: _dealerNameCtrl,
-            decoration: const InputDecoration(labelText: 'Dealership Name *', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Dealership Name *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
           ),
           const SizedBox(height: 10),
           TextFormField(
             controller: _gstinCtrl,
-            decoration: const InputDecoration(labelText: 'GSTIN (Optional)', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'GSTIN (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
           ),
           const SizedBox(height: 16),
           const Text('Initial Showroom Branch', style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           TextFormField(
             controller: _branchNameCtrl,
-            decoration: const InputDecoration(labelText: 'Branch Name * (e.g. Indiranagar HQ)', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Branch Name * (e.g. Indiranagar HQ)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
           ),
           const SizedBox(height: 10),
@@ -289,7 +289,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
               Expanded(
                 child: TextFormField(
                   controller: _cityCtrl,
-                  decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
               ),
@@ -297,7 +297,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
               Expanded(
                 child: TextFormField(
                   controller: _stateCtrl,
-                  decoration: const InputDecoration(labelText: 'State', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'State', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
                 ),
               ),
             ],
@@ -305,13 +305,13 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
           const SizedBox(height: 10),
           TextFormField(
             controller: _addressCtrl,
-            decoration: const InputDecoration(labelText: 'Branch Address', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Branch Address', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
           ),
           const SizedBox(height: 10),
           TextFormField(
             controller: _phoneCtrl,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Branch Phone', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Branch Phone', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

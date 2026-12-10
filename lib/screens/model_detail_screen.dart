@@ -960,7 +960,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFF3F4F6),
-                                        borderRadius: BorderRadius.circular(6),
+                                        borderRadius: BorderRadius.circular(99),
                                       ),
                                       child: const Text(
                                         'UT',

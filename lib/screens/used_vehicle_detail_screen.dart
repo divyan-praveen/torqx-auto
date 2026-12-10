@@ -129,7 +129,9 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
             labelText: 'Offer Price (₹)',
-            border: OutlineInputBorder(),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+            ),
           ),
         ),
         actions: [
@@ -283,7 +285,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(99),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
