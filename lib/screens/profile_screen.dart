@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../services/auth_service.dart';
-import '../services/used_marketplace_service.dart';
+import '../widgets/location_picker_map_sheet.dart';
 import '../widgets/torqx_brand_header.dart';
 import 'dealer_portal_screen.dart';
 import 'my_used_listings_screen.dart';
@@ -20,9 +21,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _cityCtrl = TextEditingController();
 
   AuthUser? _user;
-  String? _dealerStatus;
   bool _loading = true;
   bool _saving = false;
+  bool _detectingCity = false;
 
   @override
   void initState() {
@@ -49,19 +50,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _loading = false;
     });
 
+    if (_cityCtrl.text.trim().isEmpty) {
+      _detectCityFromGps(silent: true);
+    }
+  }
+
+  Future<void> _detectCityFromGps({bool silent = false}) async {
+    if (_detectingCity) return;
+    setState(() => _detectingCity = true);
     try {
-      final res = await UsedMarketplaceService.instance.fetchMyDealership();
-      if (!mounted) return;
-      if (res.dealer != null) {
-        setState(() {
-          _dealerStatus = 'Verified Dealer • ${res.dealer!.dealershipName}';
-        });
-      } else if (res.managedBranches.isNotEmpty) {
-        setState(() {
-          _dealerStatus = 'Branch Manager • ${res.managedBranches.first.branchName}';
-        });
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) {
+        if (!silent && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please enable device GPS to detect city.')),
+          );
+        }
+        return;
       }
-    } catch (_) {}
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        if (!silent && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Location permission denied.')),
+          );
+        }
+        return;
+      }
+
+      Position? pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low,
+            timeLimit: Duration(seconds: 10),
+          ),
+        );
+      } catch (_) {
+        pos = await Geolocator.getLastKnownPosition();
+      }
+      if (pos == null) return;
+
+      final geo = await LocationPickerMapSheet.reverseGeocode(
+        pos.latitude,
+        pos.longitude,
+      );
+      if (!mounted) return;
+      if (geo.city.isNotEmpty) {
+        setState(() => _cityCtrl.text = geo.city);
+      } else if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not resolve city name from GPS.')),
+        );
+      }
+    } catch (_) {
+      if (!silent && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to detect current city.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _detectingCity = false);
+    }
   }
 
   Future<void> _saveProfile() async {
@@ -202,15 +256,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _dealerStatus ?? 'Individual Buyer & Seller',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0038A8),
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),
@@ -271,6 +316,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               decoration: InputDecoration(
                                 labelText: 'City',
                                 prefixIcon: const Icon(Icons.location_city_outlined),
+                                suffixIcon: IconButton(
+                                  onPressed: _detectingCity ? null : () => _detectCityFromGps(),
+                                  tooltip: 'Detect current city',
+                                  icon: _detectingCity
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        )
+                                      : const Icon(
+                                          Icons.my_location_rounded,
+                                          color: Color(0xFF0038A8),
+                                        ),
+                                ),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),

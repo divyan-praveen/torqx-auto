@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
   final bool showBrandLogo;
+  final bool showDrawerButton;
   final String? title;
   final bool showBackButton;
   final VoidCallback? onBack;
@@ -11,6 +12,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
   const TorqXBrandHeader({
     super.key,
     this.showBrandLogo = false,
+    this.showDrawerButton = false,
     this.title,
     this.showBackButton = false,
     this.onBack,
@@ -55,23 +57,44 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                   ),
                   const SizedBox(width: 6),
                 ],
-                if (showBrandLogo) ...[
-                  Container(
-                    width: 36,
-                    height: 36,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.directions_car_filled_rounded,
-                      color: brandNavy,
-                      size: 22,
+                if (showDrawerButton) ...[
+                  Builder(
+                    builder: (btnCtx) => IconButton(
+                      onPressed: () => Scaffold.of(btnCtx).openDrawer(),
+                      icon: const Icon(
+                        Icons.menu_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 36,
+                      ),
+                      tooltip: 'Menu',
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
+                ],
+                if (showBrandLogo) ...[
+                  if (!showDrawerButton) ...[
+                    Container(
+                      width: 36,
+                      height: 36,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.directions_car_filled_rounded,
+                        color: brandNavy,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,

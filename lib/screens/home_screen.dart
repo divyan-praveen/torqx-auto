@@ -5,7 +5,7 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/ev_socket_icon.dart';
-import '../widgets/profile_avatar_button.dart';
+import '../widgets/torqx_app_drawer.dart';
 import '../widgets/torqx_brand_header.dart';
 import 'brand_explorer_screen.dart';
 import 'compare_screen.dart';
@@ -173,37 +173,32 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
+      drawer: TorqXAppDrawer(onOpenSosTab: widget.onOpenSosTab),
       appBar: TorqXBrandHeader(
         showBrandLogo: true,
+        showDrawerButton: true,
         showBackButton: false,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(22),
+        trailing: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _CategoryPill(
+                label: 'Cars',
+                selected: isCars,
+                onTap: () => _switchCategory('car'),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _CategoryPill(
-                    label: 'Cars',
-                    selected: isCars,
-                    onTap: () => _switchCategory('car'),
-                  ),
-                  _CategoryPill(
-                    label: 'Bikes',
-                    selected: !isCars,
-                    onTap: () => _switchCategory('bike'),
-                  ),
-                ],
+              _CategoryPill(
+                label: 'Bikes',
+                selected: !isCars,
+                onTap: () => _switchCategory('bike'),
               ),
-            ),
-            const SizedBox(width: 4),
-            const ProfileAvatarButton(),
-          ],
+            ],
+          ),
         ),
       ),
       body: Column(

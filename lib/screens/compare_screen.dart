@@ -6,7 +6,6 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
-import '../widgets/profile_avatar_button.dart';
 import '../widgets/torqx_brand_header.dart';
 
 class CompareScreen extends StatefulWidget {
@@ -737,21 +736,16 @@ class _CompareScreenState extends State<CompareScreen> {
       appBar: TorqXBrandHeader(
         title: 'Compare Vehicles',
         showBackButton: widget.showBackButton,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_selected.length >= 2)
-              IconButton(
+        trailing: _selected.length >= 2
+            ? IconButton(
                 onPressed: _swapSelected,
                 icon: const Icon(
                   Icons.swap_horiz_rounded,
                   color: Colors.white,
                 ),
                 tooltip: 'Swap vehicles',
-              ),
-            const ProfileAvatarButton(),
-          ],
-        ),
+              )
+            : null,
       ),
       body: _loadingInitial
           ? const Center(child: CircularProgressIndicator())
