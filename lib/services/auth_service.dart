@@ -190,6 +190,7 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
   bool _isSignUp = false;
   bool _otpSent = false;
   bool _busy = false;
+  bool _obscurePassword = true;
   String? _error;
 
   final _emailCtrl = TextEditingController();
@@ -318,10 +319,23 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
               const SizedBox(height: 10),
               TextField(
                 controller: _passCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
+                obscureText: _obscurePassword,
+                decoration: InputDecoration(
                   labelText: 'Password',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      color: const Color(0xFF64748B),
+                      size: 20,
+                    ),
+                    tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
                 ),
               ),
             ],
@@ -362,6 +376,7 @@ class _AuthBottomSheetState extends State<_AuthBottomSheet> {
                   : () => setState(() {
                         _isSignUp = !_isSignUp;
                         _otpSent = false;
+                        _obscurePassword = true;
                         _error = null;
                       }),
               child: Text(
