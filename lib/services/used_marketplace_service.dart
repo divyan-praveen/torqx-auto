@@ -205,13 +205,35 @@ class UsedMarketplaceService {
     return uploadedUrls;
   }
 
+  Map<String, dynamic> _decodeMapResponse(http.Response res) {
+    final trimmed = res.body.trim();
+    if (trimmed.isEmpty) {
+      throw Exception(
+        'Server returned empty response (HTTP ${res.statusCode}). Please try again.',
+      );
+    }
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      throw Exception('Unexpected server response (HTTP ${res.statusCode}).');
+    } on FormatException {
+      throw Exception(
+        'Invalid server response (HTTP ${res.statusCode}). Please try again.',
+      );
+    }
+  }
+
   Future<UsedVehicleListing> createListing(Map<String, dynamic> payload) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/used-vehicles'),
-      headers: await AuthService.instance.authHeaders(),
-      body: jsonEncode(payload),
-    );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/used-vehicles'),
+          headers: await AuthService.instance.authHeaders(),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 45));
+    final data = _decodeMapResponse(res);
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to publish listing');
     }
@@ -219,12 +241,14 @@ class UsedMarketplaceService {
   }
 
   Future<UsedVehicleListing> updateListing(int id, Map<String, dynamic> payload) async {
-    final res = await http.put(
-      Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id'),
-      headers: await AuthService.instance.authHeaders(),
-      body: jsonEncode(payload),
-    );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final res = await http
+        .put(
+          Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id'),
+          headers: await AuthService.instance.authHeaders(),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 45));
+    final data = _decodeMapResponse(res);
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to update listing');
     }
@@ -341,7 +365,7 @@ class UsedMarketplaceService {
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to start chat');
     }
-    return int.parse('${data['chat']['id']}');
+    return int.tryParse('${data['chat']?['id'] ?? ''}') ?? 0;
   }
 
   Future<({List<UsedChatThread> buying, List<UsedChatThread> selling})> fetchChats({

@@ -1043,8 +1043,32 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     }
   }
 
+  int? _parseDigitsInt(String raw) {
+    final digitsOnly = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsOnly.isEmpty) return null;
+    return int.tryParse(digitsOnly);
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final kmDriven = _parseDigitsInt(_kmCtrl.text);
+    if (kmDriven == null || kmDriven < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter valid KM driven')),
+      );
+      return;
+    }
+    final askingPrice = _parseDigitsInt(_priceCtrl.text);
+    if (askingPrice == null || askingPrice <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid asking price')),
+      );
+      return;
+    }
+    final mfgYear = int.tryParse(
+          _selectedYear.toString().replaceAll(RegExp(r'[^0-9]'), ''),
+        ) ??
+        DateTime.now().year;
     if (_latitude == null || _longitude == null) {
       setState(() => _locationError = true);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1101,13 +1125,13 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         'brand': _brandCtrl.text.trim(),
         'model_name': _modelCtrl.text.trim(),
         'variant_name': _variantCtrl.text.trim().isNotEmpty ? _variantCtrl.text.trim() : null,
-        'mfg_year': _selectedYear,
+        'mfg_year': mfgYear,
         'fuel_type': _fuelType,
         'transmission': _transmission,
-        'km_driven': int.parse(_kmCtrl.text.trim()),
+        'km_driven': kmDriven,
         'owner_number': _ownerNumber,
         'color': _colorCtrl.text.trim().isNotEmpty ? _colorCtrl.text.trim() : null,
-        'asking_price': int.parse(_priceCtrl.text.trim()),
+        'asking_price': askingPrice,
         'registration_number': _plateCtrl.text.trim().isNotEmpty ? _plateCtrl.text.trim() : null,
         'city': _cityCtrl.text.trim(),
         'locality': _localityCtrl.text.trim().isNotEmpty ? _localityCtrl.text.trim() : null,
@@ -1385,7 +1409,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                     controller: _kmCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: 'KM Driven *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    validator: (v) => (int.tryParse(v ?? '') == null) ? 'Valid KM' : null,
+                    validator: (v) => (_parseDigitsInt(v ?? '') == null) ? 'Valid KM' : null,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1540,7 +1564,10 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               controller: _priceCtrl,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Asking Price (₹) *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-              validator: (v) => (int.tryParse(v ?? '') == null) ? 'Valid price required' : null,
+              validator: (v) {
+                final parsed = _parseDigitsInt(v ?? '');
+                return (parsed == null || parsed <= 0) ? 'Valid price required' : null;
+              },
             ),
             const SizedBox(height: 10),
             Container(
