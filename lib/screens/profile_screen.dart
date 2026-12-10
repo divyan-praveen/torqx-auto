@@ -3,7 +3,6 @@ import 'package:geolocator/geolocator.dart';
 
 import '../services/auth_service.dart';
 import '../widgets/location_picker_map_sheet.dart';
-import '../widgets/torqx_brand_header.dart';
 import 'dealer_portal_screen.dart';
 import 'my_used_listings_screen.dart';
 
@@ -190,9 +189,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
-      appBar: const TorqXBrandHeader(
-        title: 'My Profile',
-        showBackButton: true,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0038A8),
+        title: const Text('My Profile'),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -200,236 +199,279 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ? const Center(child: Text('Not signed in.'))
               : Form(
                   key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 30,
-                              backgroundColor: const Color(0xFFE0E7FF),
-                              child: Text(
-                                initial,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Column(
+                            children: [
+                              CircleAvatar(
+                                radius: 34,
+                                backgroundColor: const Color(0xFFE0E7FF),
+                                child: Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0038A8),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 26,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                user.fullName,
                                 style: const TextStyle(
-                                  color: Color(0xFF0038A8),
+                                  fontSize: 18,
                                   fontWeight: FontWeight.w800,
-                                  fontSize: 24,
+                                  color: Color(0xFF111827),
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                [
+                                  user.email,
+                                  if ((user.phone ?? '').trim().isNotEmpty) '+91 ${user.phone}',
+                                ].join(' • '),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFF6B7280),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEEF2FF),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: const Text(
+                                  'TorqX Auto Member',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: Color(0xFF0038A8),
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    user.fullName,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF111827),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text(
+                                'ACCOUNT DETAILS',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.8,
+                                  color: Color(0xFF6B7280),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _nameCtrl,
+                                textCapitalization: TextCapitalization.words,
+                                decoration: _softProfileDecoration(
+                                  label: 'Full Name',
+                                  prefixIcon: const Icon(Icons.person_outline_rounded),
+                                ),
+                                validator: (v) => (v == null || v.trim().isEmpty)
+                                    ? 'Full Name is required'
+                                    : null,
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _phoneCtrl,
+                                keyboardType: TextInputType.phone,
+                                maxLength: 10,
+                                decoration: _softProfileDecoration(
+                                  label: 'Mobile Number',
+                                  prefixText: '+91 ',
+                                  prefixIcon: const Icon(Icons.phone_outlined),
+                                ).copyWith(counterText: ''),
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                initialValue: user.email,
+                                readOnly: true,
+                                decoration: _softProfileDecoration(
+                                  label: 'Email Address',
+                                  prefixIcon: const Icon(Icons.email_outlined),
+                                ),
+                                style: const TextStyle(color: Color(0xFF6B7280)),
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _cityCtrl,
+                                textCapitalization: TextCapitalization.words,
+                                decoration: _softProfileDecoration(
+                                  label: 'City',
+                                  prefixIcon: const Icon(Icons.location_city_outlined),
+                                  suffixIcon: IconButton(
+                                    onPressed:
+                                        _detectingCity ? null : () => _detectCityFromGps(),
+                                    tooltip: 'Detect current city',
+                                    icon: _detectingCity
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          )
+                                        : const Icon(
+                                            Icons.my_location_rounded,
+                                            color: Color(0xFF0038A8),
+                                          ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                height: 50,
+                                child: FilledButton(
+                                  onPressed: _saving ? null : _saveProfile,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0038A8),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF3F4F6),
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                    child: Text(
-                                      user.email,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF4B5563),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Text(
-                              'Account Details',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF111827),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            TextFormField(
-                              controller: _nameCtrl,
-                              textCapitalization: TextCapitalization.words,
-                              decoration: InputDecoration(
-                                labelText: 'Full Name',
-                                prefixIcon: const Icon(Icons.person_outline_rounded),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              validator: (v) =>
-                                  (v == null || v.trim().isEmpty) ? 'Full Name is required' : null,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _phoneCtrl,
-                              keyboardType: TextInputType.phone,
-                              maxLength: 10,
-                              decoration: InputDecoration(
-                                labelText: 'Mobile Number',
-                                prefixText: '+91 ',
-                                prefixIcon: const Icon(Icons.phone_outlined),
-                                counterText: '',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _cityCtrl,
-                              textCapitalization: TextCapitalization.words,
-                              decoration: InputDecoration(
-                                labelText: 'City',
-                                prefixIcon: const Icon(Icons.location_city_outlined),
-                                suffixIcon: IconButton(
-                                  onPressed: _detectingCity ? null : () => _detectCityFromGps(),
-                                  tooltip: 'Detect current city',
-                                  icon: _detectingCity
+                                  child: _saving
                                       ? const SizedBox(
                                           width: 18,
                                           height: 18,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
                                         )
-                                      : const Icon(
-                                          Icons.my_location_rounded,
-                                          color: Color(0xFF0038A8),
+                                      : const Text(
+                                          'Save Changes',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 15,
+                                          ),
                                         ),
                                 ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              height: 48,
-                              child: FilledButton(
-                                onPressed: _saving ? null : _saveProfile,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0038A8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                child: _saving
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : const Text(
-                                        'Save Profile',
-                                        style: TextStyle(fontWeight: FontWeight.w700),
-                                      ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Column(
-                          children: [
-                            ListTile(
-                              leading: const Icon(
-                                Icons.inventory_2_outlined,
-                                color: Color(0xFF0038A8),
-                              ),
-                              title: const Text(
-                                'My Used Car/Bike Listings',
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                              ),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const MyUsedListingsScreen(),
+                        const SizedBox(height: 12),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Column(
+                            children: [
+                              ListTile(
+                                leading: const Icon(
+                                  Icons.inventory_2_outlined,
+                                  color: Color(0xFF0038A8),
                                 ),
-                              ),
-                            ),
-                            const Divider(height: 1),
-                            ListTile(
-                              leading: const Icon(
-                                Icons.storefront_outlined,
-                                color: Color(0xFF0038A8),
-                              ),
-                              title: const Text(
-                                'Dealer & Branch Portal',
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                              ),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () async {
-                                await Navigator.of(context).push(
+                                title: const Text(
+                                  'My Used Car/Bike Listings',
+                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                ),
+                                trailing: const Icon(Icons.chevron_right_rounded),
+                                onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute(
-                                    builder: (_) => const DealerPortalScreen(),
+                                    builder: (_) => const MyUsedListingsScreen(),
                                   ),
-                                );
-                                _loadProfile();
-                              },
-                            ),
-                            const Divider(height: 1),
-                            ListTile(
-                              leading: const Icon(
-                                Icons.logout_rounded,
-                                color: Color(0xFFE11D48),
+                                ),
                               ),
-                              title: const Text(
-                                'Sign Out',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
+                              const Divider(height: 1),
+                              ListTile(
+                                leading: const Icon(
+                                  Icons.storefront_outlined,
+                                  color: Color(0xFF0038A8),
+                                ),
+                                title: const Text(
+                                  'Dealer & Branch Portal',
+                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                ),
+                                trailing: const Icon(Icons.chevron_right_rounded),
+                                onTap: () async {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const DealerPortalScreen(),
+                                    ),
+                                  );
+                                  _loadProfile();
+                                },
+                              ),
+                              const Divider(height: 1),
+                              ListTile(
+                                leading: const Icon(
+                                  Icons.logout_rounded,
                                   color: Color(0xFFE11D48),
                                 ),
+                                title: const Text(
+                                  'Sign Out',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                    color: Color(0xFFE11D48),
+                                  ),
+                                ),
+                                onTap: _confirmSignOut,
                               ),
-                              onTap: _confirmSignOut,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
+    );
+  }
+
+  InputDecoration _softProfileDecoration({
+    required String label,
+    Widget? prefixIcon,
+    String? prefixText,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      prefixText: prefixText,
+      prefixIcon: prefixIcon,
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: const Color(0xFFF8FAFC),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
+      ),
     );
   }
 }
