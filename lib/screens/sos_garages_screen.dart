@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../services/garage_finder_service.dart';
 import '../services/route_service.dart';
+import '../widgets/profile_avatar_button.dart';
 import '../widgets/torqx_brand_header.dart';
 import '../widgets/torqx_split_pin_map.dart';
 
@@ -532,10 +533,16 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
       appBar: TorqXBrandHeader(
         title: 'SOS Breakdown Garages',
         showBackButton: false,
-        trailing: IconButton(
-          onPressed: _loading ? null : _loadGarages,
-          icon: const Icon(Icons.my_location, color: Colors.white),
-          tooltip: 'Refresh GPS',
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              onPressed: _loading ? null : _loadGarages,
+              icon: const Icon(Icons.my_location, color: Colors.white),
+              tooltip: 'Refresh GPS',
+            ),
+            const ProfileAvatarButton(),
+          ],
         ),
       ),
       body: _loading

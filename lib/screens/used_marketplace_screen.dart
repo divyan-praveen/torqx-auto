@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/profile_avatar_button.dart';
 import 'my_used_listings_screen.dart';
 import 'sell_used_vehicle_screen.dart';
 import 'used_chats_inbox_screen.dart';
@@ -183,6 +184,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                             child: const Icon(Icons.chat_bubble_outline_rounded),
                           ),
                         ),
+                        ProfileAvatarButton(onAuthChanged: _loadUnreadCount),
                       ],
                     ),
                   ),

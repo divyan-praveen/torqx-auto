@@ -13,6 +13,7 @@ class AuthUser {
   final String fullName;
   final String email;
   final String? phone;
+  final String? city;
   final String role;
 
   const AuthUser({
@@ -20,6 +21,7 @@ class AuthUser {
     required this.fullName,
     required this.email,
     this.phone,
+    this.city,
     this.role = 'customer',
   });
 
@@ -29,6 +31,7 @@ class AuthUser {
       fullName: (json['full_name'] ?? json['fullName'] ?? 'TorqX User').toString(),
       email: (json['email'] ?? '').toString(),
       phone: json['phone']?.toString(),
+      city: json['city']?.toString(),
       role: (json['role'] ?? 'customer').toString(),
     );
   }
@@ -38,6 +41,7 @@ class AuthUser {
         'full_name': fullName,
         'email': email,
         'phone': phone,
+        'city': city,
         'role': role,
       };
 }
@@ -239,6 +243,34 @@ class AuthService {
     return user;
   }
 
+  Future<AuthUser> updateProfile({
+    String? fullName,
+    String? phone,
+    String? city,
+  }) async {
+    final res = await http
+        .put(
+          Uri.parse('${ApiConfig.baseUrl}/auth/profile'),
+          headers: await authHeaders(),
+          body: jsonEncode({
+            if (fullName != null) 'full_name': fullName.trim(),
+            if (phone != null) 'phone': phone.trim(),
+            if (city != null) 'city': city.trim(),
+          }),
+        )
+        .timeout(_httpTimeout);
+    final data = _decodeJsonResponse(res);
+    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+      throw Exception(data['message'] ?? 'Failed to update profile');
+    }
+    final updated = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+    _cachedUser = updated;
+    currentUserNotifier.value = updated;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+    return updated;
+  }
+
   /// Ensures user is signed in; opens a centered curved Sign In / Sign Up dialog if not.
   Future<bool> ensureSignedIn(BuildContext context) async {
     if (await isSignedIn()) return true;
@@ -249,7 +281,167 @@ class AuthService {
       barrierColor: Colors.black54,
       builder: (_) => const _AuthDialog(),
     );
+    if (ok == true && context.mounted) {
+      final user = await getUser();
+      if (user != null && (user.phone ?? '').trim().isEmpty && context.mounted) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          barrierColor: Colors.black54,
+          builder: (_) => _CompleteProfilePhoneDialog(user: user),
+        );
+      }
+    }
     return ok == true;
+  }
+}
+
+class _CompleteProfilePhoneDialog extends StatefulWidget {
+  final AuthUser user;
+  const _CompleteProfilePhoneDialog({required this.user});
+
+  @override
+  State<_CompleteProfilePhoneDialog> createState() =>
+      _CompleteProfilePhoneDialogState();
+}
+
+class _CompleteProfilePhoneDialogState
+    extends State<_CompleteProfilePhoneDialog> {
+  final _phoneCtrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final digits = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.length != 10) {
+      setState(() => _error = 'Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await AuthService.instance.updateProfile(
+        fullName: widget.user.fullName,
+        phone: digits,
+        city: widget.user.city,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e
+              .toString()
+              .replaceFirst(RegExp(r'^(Exception|FormatException|TimeoutException):\s*'), '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Complete Your Profile',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF111827),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Add your 10-digit mobile number so buyers and garages can reach you.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+            ),
+            const SizedBox(height: 16),
+            if (_error != null) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12.5),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              maxLength: 10,
+              decoration: InputDecoration(
+                labelText: 'Mobile Number',
+                prefixText: '+91 ',
+                counterText: '',
+                border: OutlineInputBorder(borderRadius: radius),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: radius,
+                  borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: radius,
+                  borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 48,
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0038A8),
+                  shape: RoundedRectangleBorder(borderRadius: radius),
+                ),
+                child: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text(
+                        'Save & Continue',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: _saving ? null : () => Navigator.of(context).pop(),
+              child: const Text(
+                'Skip for now',
+                style: TextStyle(color: Color(0xFF6B7280), fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

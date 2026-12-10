@@ -5,6 +5,7 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/ev_socket_icon.dart';
+import '../widgets/profile_avatar_button.dart';
 import '../widgets/torqx_brand_header.dart';
 import 'brand_explorer_screen.dart';
 import 'compare_screen.dart';
@@ -175,27 +176,34 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       appBar: TorqXBrandHeader(
         showBrandLogo: true,
         showBackButton: false,
-        trailing: Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _CategoryPill(
-                label: 'Cars',
-                selected: isCars,
-                onTap: () => _switchCategory('car'),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(22),
               ),
-              _CategoryPill(
-                label: 'Bikes',
-                selected: !isCars,
-                onTap: () => _switchCategory('bike'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CategoryPill(
+                    label: 'Cars',
+                    selected: isCars,
+                    onTap: () => _switchCategory('car'),
+                  ),
+                  _CategoryPill(
+                    label: 'Bikes',
+                    selected: !isCars,
+                    onTap: () => _switchCategory('bike'),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 4),
+            const ProfileAvatarButton(),
+          ],
         ),
       ),
       body: Column(
