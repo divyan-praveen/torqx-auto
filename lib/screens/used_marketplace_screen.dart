@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
@@ -129,65 +130,96 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     final headerTitle = isBike ? 'Used Bikes' : 'Used Cars';
     final fabLabel = isBike ? 'Sell Bike' : 'Sell Car';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          headerTitle,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'My Listings',
-            onPressed: _openMyListings,
-            icon: const Icon(Icons.inventory_2_outlined),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _openSellVehicle,
+          backgroundColor: const Color(0xFF0038A8),
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.add_rounded),
+          label: Text(
+            fabLabel,
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-          IconButton(
-            tooltip: 'Inbox',
-            onPressed: _openInbox,
-            icon: Badge(
-              isLabelVisible: _unreadCount > 0,
-              label: Text('$_unreadCount'),
-              child: const Icon(Icons.chat_bubble_outline_rounded),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openSellVehicle,
-        backgroundColor: const Color(0xFF0038A8),
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(
-          fabLabel,
-          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (_) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 350), _load);
-              },
-              decoration: InputDecoration(
-                hintText: isBike
-                    ? 'Search bike brand, model, city...'
-                    : 'Search car brand, model, city...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                isDense: true,
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+        body: Column(
+          children: [
+            Container(
+              color: const Color(0xFF0038A8),
+              child: SafeArea(
+                bottom: false,
+                child: SizedBox(
+                  height: 56,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            headerTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 19,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'My Listings',
+                          onPressed: _openMyListings,
+                          color: Colors.white,
+                          icon: const Icon(Icons.inventory_2_outlined),
+                        ),
+                        IconButton(
+                          tooltip: 'Inbox',
+                          onPressed: _openInbox,
+                          color: Colors.white,
+                          icon: Badge(
+                            isLabelVisible: _unreadCount > 0,
+                            label: Text('$_unreadCount'),
+                            backgroundColor: const Color(0xFFE11D48),
+                            textColor: Colors.white,
+                            child: const Icon(Icons.chat_bubble_outline_rounded),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (_) {
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 350), _load);
+                },
+                decoration: InputDecoration(
+                  hintText: isBike
+                      ? 'Search bike brand, model, city...'
+                      : 'Search car brand, model, city...',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  isDense: true,
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
+                  ),
+                ),
+              ),
+            ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
@@ -261,6 +293,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }

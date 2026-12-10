@@ -124,25 +124,51 @@ class AuthService {
     };
   }
 
+  static const Duration _httpTimeout = Duration(seconds: 45);
+
+  Map<String, dynamic> _decodeJsonResponse(http.Response res) {
+    final trimmed = res.body.trim();
+    if (trimmed.isEmpty) {
+      throw Exception(
+        'Server returned empty response (HTTP ${res.statusCode}). Please try again.',
+      );
+    }
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      throw Exception('Unexpected server response (HTTP ${res.statusCode}).');
+    } on FormatException {
+      throw Exception(
+        'Invalid server response (HTTP ${res.statusCode}). Please try again.',
+      );
+    }
+  }
+
   Future<void> sendLoginOtp(String email) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/auth/send-login-otp'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email.trim()}),
-    );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/auth/send-login-otp'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'email': email.trim()}),
+        )
+        .timeout(_httpTimeout);
+    final data = _decodeJsonResponse(res);
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to send OTP');
     }
   }
 
   Future<AuthUser> verifyLoginOtp(String email, String otp) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/auth/verify-login-otp'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email.trim(), 'otp': otp.trim()}),
-    );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/auth/verify-login-otp'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'email': email.trim(), 'otp': otp.trim()}),
+        )
+        .timeout(_httpTimeout);
+    final data = _decodeJsonResponse(res);
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Invalid or expired OTP');
     }
@@ -158,19 +184,21 @@ class AuthService {
     required String phone,
     required String password,
   }) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/auth/signup'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'full_name': fullName.trim(),
-        'fullName': fullName.trim(),
-        'email': email.trim(),
-        'phone': phone.trim(),
-        'password': password,
-        'role': 'customer',
-      }),
-    );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/auth/signup'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'full_name': fullName.trim(),
+            'fullName': fullName.trim(),
+            'email': email.trim(),
+            'phone': phone.trim(),
+            'password': password,
+            'role': 'customer',
+          }),
+        )
+        .timeout(_httpTimeout);
+    final data = _decodeJsonResponse(res);
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Sign up failed');
     }
@@ -191,15 +219,17 @@ class AuthService {
     if (idToken == null || idToken.isEmpty) {
       throw Exception('Google sign-in did not return an ID token.');
     }
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/auth/google'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'idToken': idToken,
-        'role': 'customer',
-      }),
-    );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/auth/google'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'idToken': idToken,
+            'role': 'customer',
+          }),
+        )
+        .timeout(_httpTimeout);
+    final data = _decodeJsonResponse(res);
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Google sign-in failed');
     }
@@ -286,6 +316,15 @@ class _AuthDialogState extends State<_AuthDialog> {
     );
   }
 
+  String _formatError(Object e) {
+    var msg = e.toString().trim();
+    msg = msg.replaceFirst(RegExp(r'^(Exception|FormatException|TimeoutException):\s*'), '');
+    if (msg.isEmpty || msg.contains('Future not completed')) {
+      return 'Server took too long to respond. Please try again.';
+    }
+    return msg;
+  }
+
   Future<void> _handleGoogleSignIn() async {
     setState(() {
       _googleBusy = true;
@@ -298,7 +337,7 @@ class _AuthDialogState extends State<_AuthDialog> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+        setState(() => _error = _formatError(e));
       }
     } finally {
       if (mounted) setState(() => _googleBusy = false);
@@ -328,7 +367,7 @@ class _AuthDialogState extends State<_AuthDialog> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+        setState(() => _error = _formatError(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
