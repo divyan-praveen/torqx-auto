@@ -236,10 +236,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        title: Text(
-          '${item.brand} ${item.modelName}',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
+        title: const SizedBox.shrink(),
         actions: [
           IconButton(
             tooltip: 'Share',
@@ -388,16 +385,6 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${item.mfgYear} ${item.brand} ${item.modelName}',
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF111827),
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
             locationText,
             style: const TextStyle(
               fontSize: 13.5,
@@ -405,7 +392,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
           // Main White 24px Vehicle Showcase Card
           Container(
@@ -518,20 +505,19 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  (item.variantName != null && item.variantName!.trim().isNotEmpty)
-                      ? item.variantName!.trim()
-                      : '${item.brand} ${item.modelName}',
+                  '${item.mfgYear} ${item.brand} ${item.modelName}',
                   style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
                     color: Color(0xFF111827),
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
-                  '${item.fuelType} • ${item.transmission} • $formattedKm',
+                  '${(item.variantName != null && item.variantName!.trim().isNotEmpty) ? "${item.variantName!.trim()} • " : ""}${item.fuelType} • ${item.transmission} • $formattedKm',
                   style: const TextStyle(
                     fontSize: 13,
+                    fontWeight: FontWeight.w500,
                     color: Color(0xFF6B7280),
                   ),
                 ),
