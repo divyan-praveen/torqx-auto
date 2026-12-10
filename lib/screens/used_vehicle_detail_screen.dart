@@ -236,7 +236,17 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        title: const SizedBox.shrink(),
+        centerTitle: false,
+        title: Text(
+          'Used ${item.brand} ${item.modelName}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           IconButton(
             tooltip: 'Share',
@@ -404,20 +414,6 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  (item.variantName != null && item.variantName!.trim().isNotEmpty)
-                      ? 'VARIANT: ${item.variantName!.trim().toUpperCase()}'
-                      : (totalSlides > 0
-                          ? 'PHOTOS: ${_photoIndex + 1} OF $totalSlides'
-                          : 'VEHICLE SHOWCASE'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: Color(0xFF6B7280),
-                  ),
-                ),
-                const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(18),
                   child: Container(
