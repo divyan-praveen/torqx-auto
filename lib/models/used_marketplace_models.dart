@@ -328,6 +328,7 @@ class UsedChatMessage {
   final String messageType; // 'text' | 'offer' | 'phone_card' | 'system'
   final String content;
   final String createdAt;
+  final String status; // 'sent' | 'delivered' | 'read'
 
   const UsedChatMessage({
     required this.id,
@@ -336,6 +337,7 @@ class UsedChatMessage {
     required this.messageType,
     required this.content,
     required this.createdAt,
+    this.status = 'sent',
   });
 
   factory UsedChatMessage.fromJson(Map<String, dynamic> json) {
@@ -346,6 +348,7 @@ class UsedChatMessage {
       messageType: (json['message_type'] ?? 'text').toString(),
       content: (json['content'] ?? '').toString(),
       createdAt: (json['created_at'] ?? '').toString(),
+      status: (json['status'] ?? 'sent').toString(),
     );
   }
 }

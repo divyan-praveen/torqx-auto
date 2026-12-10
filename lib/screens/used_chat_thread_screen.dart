@@ -31,11 +31,12 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
   final _scrollCtrl = ScrollController();
   Timer? _pollTimer;
 
+  final Map<int, UsedChatMessage> _messagesById = {};
   List<UsedChatMessage> _messages = [];
-  int _lastId = 0;
   int? _myUserId;
   bool _loading = true;
   bool _sending = false;
+  DateTime? _lastSendAt;
 
   static const _buyerChips = [
     'Is it still available?',
@@ -75,30 +76,62 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) => _fetchMessages());
   }
 
+  void _upsertMessages(List<UsedChatMessage> incoming, {int? removeTempId}) {
+    if (removeTempId != null) {
+      _messagesById.remove(removeTempId);
+    }
+    for (final msg in incoming) {
+      if (msg.id > 0) {
+        final matchingTempKeys = _messagesById.entries
+            .where((e) =>
+                e.key < 0 &&
+                e.value.messageType == msg.messageType &&
+                e.value.content.trim() == msg.content.trim())
+            .map((e) => e.key)
+            .toList();
+        for (final k in matchingTempKeys) {
+          _messagesById.remove(k);
+        }
+      }
+      _messagesById[msg.id] = msg;
+    }
+    final sorted = _messagesById.values.toList()
+      ..sort((a, b) {
+        if (a.id < 0 && b.id < 0) return b.id.compareTo(a.id);
+        if (a.id < 0) return 1;
+        if (b.id < 0) return -1;
+        return a.id.compareTo(b.id);
+      });
+    _messages = sorted;
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
   Future<void> _fetchMessages({bool initial = false}) async {
     try {
-      final newMsgs = await UsedMarketplaceService.instance.fetchChatMessages(
+      final serverMsgs = await UsedMarketplaceService.instance.fetchChatMessages(
         widget.chatId,
-        afterId: _lastId,
+        afterId: 0,
       );
       if (!mounted) return;
-      if (newMsgs.isNotEmpty) {
-        setState(() {
-          _messages = [..._messages, ...newMsgs];
-          _lastId = _messages.last.id;
-          _loading = false;
-        });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_scrollCtrl.hasClients) {
-            _scrollCtrl.animateTo(
-              _scrollCtrl.position.maxScrollExtent,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-            );
-          }
-        });
-      } else if (initial) {
-        setState(() => _loading = false);
+      final prevPositiveCount = _messagesById.keys.where((k) => k > 0).length;
+      setState(() {
+        _upsertMessages(serverMsgs);
+        _loading = false;
+      });
+      final newPositiveCount = _messagesById.keys.where((k) => k > 0).length;
+      if (initial || newPositiveCount > prevPositiveCount) {
+        _scrollToBottom();
       }
     } catch (_) {
       if (initial && mounted) setState(() => _loading = false);
@@ -107,18 +140,45 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
 
   Future<void> _send(String text, {String type = 'text'}) async {
     final clean = text.trim();
+    final now = DateTime.now();
     if (clean.isEmpty || _sending) return;
-    setState(() => _sending = true);
+    if (_lastSendAt != null &&
+        now.difference(_lastSendAt!) < const Duration(milliseconds: 800)) {
+      return;
+    }
+    _lastSendAt = now;
+    final tempId = -now.millisecondsSinceEpoch;
+    final tempMsg = UsedChatMessage(
+      id: tempId,
+      chatId: widget.chatId,
+      senderUserId: _myUserId ?? 0,
+      messageType: type,
+      content: clean,
+      createdAt: now.toIso8601String(),
+      status: 'sent',
+    );
+    setState(() {
+      _sending = true;
+      _upsertMessages([tempMsg]);
+    });
     _msgCtrl.clear();
+    _scrollToBottom();
     try {
-      await UsedMarketplaceService.instance.sendChatMessage(
+      final saved = await UsedMarketplaceService.instance.sendChatMessage(
         widget.chatId,
         content: clean,
         messageType: type,
       );
-      await _fetchMessages();
+      if (!mounted) return;
+      setState(() {
+        _upsertMessages([saved], removeTempId: tempId);
+      });
     } catch (e) {
       if (mounted) {
+        setState(() {
+          _messagesById.remove(tempId);
+          _upsertMessages(const []);
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
@@ -153,6 +213,26 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
+  }
+
+  String _formatMsgTime(String raw) {
+    final dt = DateTime.tryParse(raw)?.toLocal();
+    if (dt == null) return '';
+    final hour12 = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
+    final min = dt.minute.toString().padLeft(2, '0');
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$hour12:$min $period';
+  }
+
+  Widget _buildStatusIcon(String status, {bool isOffer = false}) {
+    if (status == 'read') {
+      return const Icon(Icons.done_all_rounded, size: 15, color: Color(0xFF38BDF8));
+    }
+    final muted = isOffer ? const Color(0xFF6B7280) : Colors.white70;
+    if (status == 'delivered') {
+      return Icon(Icons.done_all_rounded, size: 15, color: muted);
+    }
+    return Icon(Icons.done_rounded, size: 15, color: muted);
   }
 
   @override
@@ -241,6 +321,33 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
                                       fontSize: 14,
                                     ),
                                   ),
+                                  if (isMe) ...[
+                                    const SizedBox(height: 3),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (_formatMsgTime(m.createdAt).isNotEmpty) ...[
+                                            Text(
+                                              _formatMsgTime(m.createdAt),
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: m.messageType == 'offer'
+                                                    ? const Color(0xFF6B7280)
+                                                    : Colors.white70,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                          ],
+                                          _buildStatusIcon(
+                                            m.status,
+                                            isOffer: m.messageType == 'offer',
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -258,7 +365,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
                       padding: const EdgeInsets.only(right: 8),
                       child: ActionChip(
                         label: Text(c, style: const TextStyle(fontSize: 12)),
-                        onPressed: () => _send(c),
+                        onPressed: _sending ? null : () => _send(c),
                       ),
                     ),
                   )
