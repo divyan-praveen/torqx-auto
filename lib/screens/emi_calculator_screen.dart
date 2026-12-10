@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../utils/price_formatter.dart';
 
 class EmiCalculatorScreen extends StatefulWidget {
   const EmiCalculatorScreen({super.key});
@@ -15,11 +18,151 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
   double _interestRate = 9.5;
   int _tenureMonths = 60;
 
+  Future<void> _openEditVehiclePriceDialog() async {
+    final ctrl = TextEditingController(
+      text: (_vehiclePriceLakh * 100000).round().toString(),
+    );
+    final result = await showDialog<double>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Enter Vehicle Price',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Type exact on-road or ex-showroom price in ₹ Rupees.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: 'Price (₹ Rupees)',
+                  prefixText: '₹ ',
+                  hintText: 'e.g. 1250000',
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF0038A8),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: const [
+                  ('₹1L', 100000),
+                  ('₹5L', 500000),
+                  ('₹10L', 1000000),
+                  ('₹25L', 2500000),
+                  ('₹60L', 6000000),
+                ].map((preset) {
+                  return ActionChip(
+                    label: Text(
+                      preset.$1,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0038A8),
+                      ),
+                    ),
+                    backgroundColor: const Color(0xFFEEF2FF),
+                    side: BorderSide.none,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    onPressed: () {
+                      ctrl.text = '${preset.$2}';
+                      ctrl.selection = TextSelection.fromPosition(
+                        TextPosition(offset: ctrl.text.length),
+                      );
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        final rupees = int.tryParse(ctrl.text.trim()) ?? 0;
+                        if (rupees > 0) {
+                          Navigator.of(ctx).pop(rupees / 100000.0);
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0038A8),
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text('Apply'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    ctrl.dispose();
+    if (result != null && result > 0 && mounted) {
+      setState(() => _vehiclePriceLakh = result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final totalRupees = _vehiclePriceLakh * 100000;
     final downRupees = totalRupees * _downPaymentPct / 100;
+    final downPaymentLakh = downRupees / 100000;
     final loanAmount = totalRupees - downRupees;
+    final principalLakh = loanAmount / 100000;
     final r = _interestRate / 12 / 100;
     final n = _tenureMonths;
     final emi = r > 0
@@ -100,19 +243,32 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Row(
+                  child: Column(
                     children: [
-                      _BreakdownCell(
-                        label: 'Loan Principal',
-                        value: '₹${(loanAmount / 100000).toStringAsFixed(2)} L',
+                      Row(
+                        children: [
+                          _BreakdownCell(
+                            label: 'Down Payment',
+                            value: PriceFormatter.formatLakh(downPaymentLakh),
+                          ),
+                          _BreakdownCell(
+                            label: 'Loan Principal',
+                            value: PriceFormatter.formatLakh(principalLakh),
+                          ),
+                        ],
                       ),
-                      _BreakdownCell(
-                        label: 'Total Interest',
-                        value: '₹${totalInterestLakh.toStringAsFixed(2)} L',
-                      ),
-                      _BreakdownCell(
-                        label: 'Total Payable',
-                        value: '₹${totalPayableLakh.toStringAsFixed(2)} L',
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          _BreakdownCell(
+                            label: 'Total Interest',
+                            value: PriceFormatter.formatLakh(totalInterestLakh),
+                          ),
+                          _BreakdownCell(
+                            label: 'Total Payable',
+                            value: PriceFormatter.formatLakh(totalPayableLakh),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -143,15 +299,57 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                _SliderHeader(
-                  label: 'Vehicle Price',
-                  value: '₹${_vehiclePriceLakh.toStringAsFixed(1)} Lakh',
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Vehicle Price',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: Color(0xFF374151),
+                      ),
+                    ),
+                    Material(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(10),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: _openEditVehiclePriceDialog,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                PriceFormatter.formatLakh(_vehiclePriceLakh),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: Color(0xFF0038A8),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              const Icon(
+                                Icons.edit_outlined,
+                                size: 14,
+                                color: Color(0xFF0038A8),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 Slider(
-                  value: _vehiclePriceLakh,
-                  min: 1.0,
+                  value: _vehiclePriceLakh.clamp(0.5, 60.0),
+                  min: 0.5,
                   max: 60.0,
-                  divisions: 118,
+                  divisions: 119,
                   activeColor: const Color(0xFF0038A8),
                   onChanged: (v) => setState(() => _vehiclePriceLakh = v),
                 ),
