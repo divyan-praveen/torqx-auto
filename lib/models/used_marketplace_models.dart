@@ -119,6 +119,7 @@ class UsedVehicleListing {
   final String? branchCity;
   final String? branchAddress;
   final String vehicleCategory; // 'car' | 'bike'
+  final int? catalogModelId;
   final String brand;
   final String modelName;
   final String? variantName;
@@ -130,10 +131,14 @@ class UsedVehicleListing {
   final String? color;
   final int askingPrice;
   final String? maskedPlate;
+  final String? registrationNumber;
   final String? registrationRto;
   final bool isPlateVerified;
+  final bool isAdminVerified;
   final String city;
   final String? locality;
+  final double? latitude;
+  final double? longitude;
   final String? description;
   final List<String> photoUrls;
   final String? contactPhone;
@@ -157,6 +162,7 @@ class UsedVehicleListing {
     this.branchCity,
     this.branchAddress,
     required this.vehicleCategory,
+    this.catalogModelId,
     required this.brand,
     required this.modelName,
     this.variantName,
@@ -168,10 +174,14 @@ class UsedVehicleListing {
     this.color,
     required this.askingPrice,
     this.maskedPlate,
+    this.registrationNumber,
     this.registrationRto,
     this.isPlateVerified = false,
+    this.isAdminVerified = false,
     required this.city,
     this.locality,
+    this.latitude,
+    this.longitude,
     this.description,
     required this.photoUrls,
     this.contactPhone,
@@ -204,6 +214,7 @@ class UsedVehicleListing {
       branchCity: json['branch_city']?.toString(),
       branchAddress: json['branch_address']?.toString(),
       vehicleCategory: (json['vehicle_category'] ?? 'car').toString(),
+      catalogModelId: json['catalog_model_id'] != null ? _parseInt(json['catalog_model_id']) : null,
       brand: (json['brand'] ?? '').toString(),
       modelName: (json['model_name'] ?? '').toString(),
       variantName: json['variant_name']?.toString(),
@@ -215,10 +226,14 @@ class UsedVehicleListing {
       color: json['color']?.toString(),
       askingPrice: _parseInt(json['asking_price']),
       maskedPlate: json['masked_plate']?.toString(),
+      registrationNumber: json['registration_number']?.toString(),
       registrationRto: json['registration_rto']?.toString(),
       isPlateVerified: _parseBool(json['is_plate_verified']),
+      isAdminVerified: _parseBool(json['is_admin_verified']),
       city: (json['city'] ?? '').toString(),
       locality: json['locality']?.toString(),
+      latitude: json['latitude'] != null ? double.tryParse('${json['latitude']}') : null,
+      longitude: json['longitude'] != null ? double.tryParse('${json['longitude']}') : null,
       description: json['description']?.toString(),
       photoUrls: _parseStringList(json['photo_urls']),
       contactPhone: json['contact_phone']?.toString(),

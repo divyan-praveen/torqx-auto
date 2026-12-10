@@ -124,6 +124,19 @@ class UsedMarketplaceService {
     return UsedVehicleListing.fromJson(data['listing'] as Map<String, dynamic>);
   }
 
+  Future<UsedVehicleListing> updateListing(int id, Map<String, dynamic> payload) async {
+    final res = await http.put(
+      Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id'),
+      headers: await AuthService.instance.authHeaders(),
+      body: jsonEncode(payload),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+      throw Exception(data['message'] ?? 'Failed to update listing');
+    }
+    return UsedVehicleListing.fromJson(data['listing'] as Map<String, dynamic>);
+  }
+
   Future<void> renewListing(int id) async {
     final res = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id/renew'),

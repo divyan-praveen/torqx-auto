@@ -16,8 +16,13 @@ import 'my_used_listings_screen.dart';
 
 class SellUsedVehicleScreen extends StatefulWidget {
   final String initialCategory;
+  final UsedVehicleListing? existingListing;
 
-  const SellUsedVehicleScreen({super.key, this.initialCategory = 'car'});
+  const SellUsedVehicleScreen({
+    super.key,
+    this.initialCategory = 'car',
+    this.existingListing,
+  });
 
   @override
   State<SellUsedVehicleScreen> createState() => _SellUsedVehicleScreenState();
@@ -65,6 +70,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   bool _capturingLocation = false;
   bool _locationError = false;
 
+  final List<String> _existingPhotoUrls = [];
   final List<File> _pickedPhotos = [];
   bool _lookingUpPlate = false;
   bool _submitting = false;
@@ -72,9 +78,35 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   @override
   void initState() {
     super.initState();
-    _category = widget.initialCategory == 'bike' ? 'bike' : 'car';
+    final existing = widget.existingListing;
+    if (existing != null) {
+      _category = existing.vehicleCategory == 'bike' ? 'bike' : 'car';
+      _plateCtrl.text = existing.registrationNumber ?? '';
+      _brandCtrl.text = existing.brand;
+      _modelCtrl.text = existing.modelName;
+      _variantCtrl.text = existing.variantName ?? '';
+      _selectedYear = _mfgYears.contains(existing.mfgYear) ? existing.mfgYear : 2021;
+      _fuelType = _normalizeFuel(existing.fuelType);
+      _transmission = _normalizeTransmission(existing.transmission);
+      _kmCtrl.text = '${existing.kmDriven}';
+      _ownerNumber = existing.ownerNumber.clamp(1, 4);
+      _colorCtrl.text = existing.color ?? '';
+      _priceCtrl.text = '${existing.askingPrice}';
+      _cityCtrl.text = existing.city;
+      _localityCtrl.text = existing.locality ?? '';
+      _latitude = existing.latitude;
+      _longitude = existing.longitude;
+      _descCtrl.text = existing.description ?? '';
+      _allowPhoneView = existing.showPhoneToLoggedIn;
+      _phoneCtrl.text = existing.contactPhone ?? '';
+      _existingPhotoUrls.addAll(existing.photoUrls);
+      _postAsDealer = existing.isDealer;
+      _selectedBranchId = existing.branchId;
+    } else {
+      _category = widget.initialCategory == 'bike' ? 'bike' : 'car';
+      _captureCurrentGps(silent: true);
+    }
     _loadDealershipAndUser();
-    _captureCurrentGps(silent: true);
   }
 
   @override
@@ -767,7 +799,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   }
 
   Future<void> _pickImages() async {
-    final remaining = 8 - _pickedPhotos.length;
+    final remaining = 8 - (_existingPhotoUrls.length + _pickedPhotos.length);
     if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -984,13 +1016,13 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       );
       return;
     }
-    if (_pickedPhotos.isEmpty) {
+    if (_existingPhotoUrls.isEmpty && _pickedPhotos.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please add at least 1 photo of your vehicle.')),
       );
       return;
     }
-    if (_postAsDealer && _selectedBranchId == null) {
+    if (widget.existingListing == null && _postAsDealer && _selectedBranchId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select a showroom branch.')),
       );
@@ -999,40 +1031,57 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
 
     setState(() => _submitting = true);
     try {
-      final urls = await UsedMarketplaceService.instance.uploadPhotos(_pickedPhotos);
-      await UsedMarketplaceService.instance.createListing({
+      final uploadedUrls = _pickedPhotos.isNotEmpty
+          ? await UsedMarketplaceService.instance.uploadPhotos(_pickedPhotos)
+          : <String>[];
+      final allPhotoUrls = [..._existingPhotoUrls, ...uploadedUrls];
+
+      final payload = <String, dynamic>{
         'seller_type': _postAsDealer ? 'dealer' : 'individual',
         if (_postAsDealer) 'branch_id': _selectedBranchId,
         'vehicle_category': _category,
         if (_selectedModel != null) 'catalog_model_id': _selectedModel!.id,
         'brand': _brandCtrl.text.trim(),
         'model_name': _modelCtrl.text.trim(),
-        if (_variantCtrl.text.trim().isNotEmpty) 'variant_name': _variantCtrl.text.trim(),
+        'variant_name': _variantCtrl.text.trim().isNotEmpty ? _variantCtrl.text.trim() : null,
         'mfg_year': _selectedYear,
         'fuel_type': _fuelType,
         'transmission': _transmission,
         'km_driven': int.parse(_kmCtrl.text.trim()),
         'owner_number': _ownerNumber,
-        if (_colorCtrl.text.trim().isNotEmpty) 'color': _colorCtrl.text.trim(),
+        'color': _colorCtrl.text.trim().isNotEmpty ? _colorCtrl.text.trim() : null,
         'asking_price': int.parse(_priceCtrl.text.trim()),
-        if (_plateCtrl.text.trim().isNotEmpty) 'registration_number': _plateCtrl.text.trim(),
+        'registration_number': _plateCtrl.text.trim().isNotEmpty ? _plateCtrl.text.trim() : null,
         'city': _cityCtrl.text.trim(),
-        if (_localityCtrl.text.trim().isNotEmpty) 'locality': _localityCtrl.text.trim(),
+        'locality': _localityCtrl.text.trim().isNotEmpty ? _localityCtrl.text.trim() : null,
         'latitude': _latitude,
         'longitude': _longitude,
-        if (_descCtrl.text.trim().isNotEmpty) 'description': _descCtrl.text.trim(),
-        'photo_urls': urls,
+        'description': _descCtrl.text.trim().isNotEmpty ? _descCtrl.text.trim() : null,
+        'photo_urls': allPhotoUrls,
         'show_phone_to_logged_in': _allowPhoneView,
-        if (_phoneCtrl.text.trim().isNotEmpty) 'contact_phone': _phoneCtrl.text.trim(),
-      });
+        'contact_phone': _phoneCtrl.text.trim().isNotEmpty ? _phoneCtrl.text.trim() : null,
+      };
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vehicle published for 30 days!')),
-      );
-      await Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MyUsedListingsScreen()),
-      );
+      if (widget.existingListing != null) {
+        await UsedMarketplaceService.instance.updateListing(
+          widget.existingListing!.id,
+          payload,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Listing updated!')),
+        );
+        Navigator.of(context).pop(true);
+      } else {
+        await UsedMarketplaceService.instance.createListing(payload);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Vehicle published for 30 days!')),
+        );
+        await Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const MyUsedListingsScreen()),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1055,7 +1104,10 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sell Car / Bike', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(
+          widget.existingListing != null ? 'Edit Car / Bike' : 'Sell Car / Bike',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -1314,12 +1366,41 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
             ),
 
             const SizedBox(height: 16),
-            Text('3. Photos (${_pickedPhotos.length} of 8)', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            Text(
+              '3. Photos (${_existingPhotoUrls.length + _pickedPhotos.length} of 8)',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
+                for (int i = 0; i < _existingPhotoUrls.length; i++)
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: CachedNetworkImage(
+                          imageUrl: _existingPhotoUrls[i],
+                          width: 84,
+                          height: 84,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _existingPhotoUrls.removeAt(i)),
+                          child: const CircleAvatar(
+                            radius: 11,
+                            backgroundColor: Colors.black87,
+                            child: Icon(Icons.close, size: 14, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 for (int i = 0; i < _pickedPhotos.length; i++)
                   Stack(
                     children: [
@@ -1341,7 +1422,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                       ),
                     ],
                   ),
-                if (_pickedPhotos.length < 8)
+                if (_existingPhotoUrls.length + _pickedPhotos.length < 8)
                   InkWell(
                     onTap: _pickImages,
                     borderRadius: BorderRadius.circular(10),
@@ -1531,7 +1612,10 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Publish Listing', style: TextStyle(fontWeight: FontWeight.w700)),
+                    : Text(
+                        widget.existingListing != null ? 'Save Changes' : 'Publish Listing',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
               ),
             ),
             const SizedBox(height: 24),

@@ -348,7 +348,7 @@ class _UsedListingCard extends StatelessWidget {
                           color: const Color(0xFF9CA3AF),
                         ),
                       ),
-                    if (listing.isPlateVerified)
+                    if (listing.isAdminVerified)
                       Positioned(
                         top: 10,
                         left: 10,
@@ -364,7 +364,7 @@ class _UsedListingCard extends StatelessWidget {
                               Icon(Icons.verified_rounded, size: 14, color: Color(0xFF6EE7B7)),
                               SizedBox(width: 4),
                               Text(
-                                'Verified Plate',
+                                'Verified',
                                 style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                               ),
                             ],

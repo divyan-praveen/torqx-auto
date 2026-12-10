@@ -278,7 +278,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
               children: [
                 Row(
                   children: [
-                    if (item.isPlateVerified)
+                    if (item.isAdminVerified)
                       Container(
                         margin: const EdgeInsets.only(right: 8),
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -292,7 +292,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                             Icon(Icons.verified_rounded, size: 14, color: Color(0xFF059669)),
                             SizedBox(width: 4),
                             Text(
-                              'Verified Plate',
+                              'Verified',
                               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF047857)),
                             ),
                           ],

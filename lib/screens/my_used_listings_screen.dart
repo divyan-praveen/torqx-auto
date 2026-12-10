@@ -247,22 +247,32 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                   ),
                   if (item.status != 'sold') ...[
                     const SizedBox(height: 10),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => _renew(item),
-                            child: const Text('+30 Days Renew', style: TextStyle(fontSize: 12)),
+                        if (item.status == 'active')
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final updated = await Navigator.of(context).push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => SellUsedVehicleScreen(existingListing: item),
+                                ),
+                              );
+                              if (updated == true) _load();
+                            },
+                            icon: const Icon(Icons.edit_outlined, size: 15),
+                            label: const Text('Edit', style: TextStyle(fontSize: 12)),
                           ),
+                        OutlinedButton(
+                          onPressed: () => _renew(item),
+                          child: const Text('+30 Days Renew', style: TextStyle(fontSize: 12)),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton.tonal(
-                            onPressed: () => _updateStatus(item, 'sold'),
-                            child: const Text('Mark as Sold', style: TextStyle(fontSize: 12)),
-                          ),
+                        FilledButton.tonal(
+                          onPressed: () => _updateStatus(item, 'sold'),
+                          child: const Text('Mark as Sold', style: TextStyle(fontSize: 12)),
                         ),
-                        const SizedBox(width: 6),
                         IconButton(
                           tooltip: 'Delete Listing',
                           onPressed: () => _updateStatus(item, 'deleted'),
