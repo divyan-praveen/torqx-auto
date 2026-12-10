@@ -812,14 +812,11 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       onTap: enabled ? onTap : null,
       borderRadius: BorderRadius.circular(14),
       child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
+        decoration: _softInputDecoration(
+          label: label,
           enabled: enabled,
           errorText: errorText,
           suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
-          border: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-          ),
         ),
         child: Text(
           hasValue ? value : placeholder,
@@ -832,6 +829,70 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 : (hasValue ? const Color(0xFF111827) : const Color(0xFF6B7280)),
           ),
         ),
+      ),
+    );
+  }
+
+  InputDecoration _softInputDecoration({
+    required String label,
+    String? hint,
+    bool enabled = true,
+    String? errorText,
+    Widget? suffixIcon,
+  }) {
+    final radius = BorderRadius.circular(14);
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      enabled: enabled,
+      errorText: errorText,
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: const Color(0xFFF8FAFC),
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFF1F5F9)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.4),
+      ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required String title,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: Color(0xFF6B7280),
+            ),
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
       ),
     );
   }
@@ -1189,534 +1250,37 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       if (_cityCtrl.text.trim().isNotEmpty) _cityCtrl.text.trim(),
     ].join(', ');
 
+    final totalPhotos = _existingPhotoUrls.length + _pickedPhotos.length;
+    final hasModelPreview =
+        _brandCtrl.text.trim().isNotEmpty && _modelCtrl.text.trim().isNotEmpty;
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
         title: Text(
           widget.existingListing != null
-              ? 'Edit Car / Bike'
+              ? (_category == 'bike' ? 'Edit Bike' : 'Edit Car')
               : (_category == 'bike' ? 'Sell Bike' : 'Sell Car'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(14),
-          children: [
-            if (hasDealerAccess) ...[
-              Card(
-                color: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Posting As', style: TextStyle(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 8),
-                      SegmentedButton<bool>(
-                        segments: [
-                          const ButtonSegment(value: false, label: Text('Personal Owner')),
-                          ButtonSegment(
-                            value: true,
-                            label: Text(_dealer?.dealershipName ?? 'Dealership'),
-                          ),
-                        ],
-                        selected: {_postAsDealer},
-                        onSelectionChanged: (s) => setState(() => _postAsDealer = s.first),
-                      ),
-                      if (_postAsDealer && _allBranches.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<int>(
-                          initialValue: _selectedBranchId,
-                          decoration: const InputDecoration(
-                            labelText: 'Select Showroom Branch',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-                          ),
-                          items: _allBranches
-                              .map(
-                                (b) => DropdownMenuItem(
-                                  value: b.id,
-                                  child: Text('${b.branchName} (${b.city})'),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) => setState(() => _selectedBranchId = v),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ] else ...[
-              InkWell(
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const DealerPortalScreen()),
-                  );
-                  _loadDealershipAndUser();
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.storefront_rounded, color: Color(0xFF1D4ED8)),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Are you a Used Car/Bike Dealer? Register your Dealership & Branches (Free) ›',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF1E40AF)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            // Step 1: Registration Number
-            const Text('1. Registration Number', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _plateCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Registration Number (Optional)',
-                      hintText: 'e.g. KA04MN1254',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(
-                  onPressed: _lookingUpPlate ? null : _autoFillFromPlate,
-                  child: _lookingUpPlate
-                      ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Auto-Fill\nDetails', textAlign: TextAlign.center),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-            const Text('2. Vehicle Specs', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: FormField<String>(
-                    initialValue: _brandCtrl.text,
-                    validator: (_) => _brandCtrl.text.trim().isEmpty ? 'Required' : null,
-                    builder: (fieldState) => _buildSelectorTile(
-                      label: 'Brand *',
-                      value: _brandCtrl.text,
-                      placeholder: 'Select Brand',
-                      enabled: true,
-                      errorText: fieldState.errorText,
-                      onTap: () => _pickBrand(fieldState),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FormField<String>(
-                    initialValue: _modelCtrl.text,
-                    validator: (_) => _modelCtrl.text.trim().isEmpty ? 'Required' : null,
-                    builder: (fieldState) => _buildSelectorTile(
-                      label: 'Model *',
-                      value: _modelCtrl.text,
-                      placeholder: _brandCtrl.text.trim().isEmpty ? 'Pick Brand first' : 'Select Model',
-                      enabled: _brandCtrl.text.trim().isNotEmpty,
-                      errorText: fieldState.errorText,
-                      onTap: () => _pickModel(fieldState),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _buildSelectorTile(
-                    label: 'Variant (Optional)',
-                    value: _variantCtrl.text,
-                    placeholder: _modelCtrl.text.trim().isEmpty ? 'Pick Model first' : 'Select Variant',
-                    enabled: _modelCtrl.text.trim().isNotEmpty,
-                    onTap: _pickVariant,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _selectedYear,
-                    decoration: const InputDecoration(
-                      labelText: 'Mfg Year *',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-                    ),
-                    items: _mfgYears
-                        .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
-                        .toList(),
-                    onChanged: (v) => setState(() => _selectedYear = v ?? 2021),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _fuelType,
-                    decoration: const InputDecoration(labelText: 'Fuel', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    items: const ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid']
-                        .map((f) => DropdownMenuItem(value: f, child: Text(f)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _fuelType = v ?? 'Petrol'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _transmission,
-                    decoration: const InputDecoration(labelText: 'Transmission', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    items: const ['Manual', 'Automatic']
-                        .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _transmission = v ?? 'Manual'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _kmCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'KM Driven *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    validator: (v) => (_parseDigitsInt(v ?? '') == null) ? 'Valid KM' : null,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _ownerNumber,
-                    decoration: const InputDecoration(labelText: 'Owner', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    items: const [
-                      DropdownMenuItem(value: 1, child: Text('1st Owner')),
-                      DropdownMenuItem(value: 2, child: Text('2nd Owner')),
-                      DropdownMenuItem(value: 3, child: Text('3rd Owner')),
-                      DropdownMenuItem(value: 4, child: Text('4th+ Owner')),
-                    ],
-                    onChanged: (v) => setState(() => _ownerNumber = v ?? 1),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _colorCtrl,
-              decoration: const InputDecoration(labelText: 'Color (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-            ),
-
-            const SizedBox(height: 12),
-            Text(
-              '3. Photos (${_existingPhotoUrls.length + _pickedPhotos.length} of 8)',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (int i = 0; i < _existingPhotoUrls.length; i++)
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: CachedNetworkImage(
-                          imageUrl: _existingPhotoUrls[i],
-                          width: 84,
-                          height: 84,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      Positioned(
-                        top: 2,
-                        right: 2,
-                        child: GestureDetector(
-                          onTap: () => setState(() => _existingPhotoUrls.removeAt(i)),
-                          child: const CircleAvatar(
-                            radius: 11,
-                            backgroundColor: Colors.black87,
-                            child: Icon(Icons.close, size: 14, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                for (int i = 0; i < _pickedPhotos.length; i++)
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.file(_pickedPhotos[i], width: 84, height: 84, fit: BoxFit.cover),
-                      ),
-                      Positioned(
-                        top: 2,
-                        right: 2,
-                        child: GestureDetector(
-                          onTap: () => setState(() => _pickedPhotos.removeAt(i)),
-                          child: const CircleAvatar(
-                            radius: 11,
-                            backgroundColor: Colors.black87,
-                            child: Icon(Icons.close, size: 14, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                if (_existingPhotoUrls.length + _pickedPhotos.length < 8)
-                  InkWell(
-                    onTap: _pickImages,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 84,
-                      height: 84,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFD1D5DB)),
-                      ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_a_photo_outlined, color: Color(0xFF0038A8)),
-                          SizedBox(height: 4),
-                          Text('Add', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-            const Text('4. Vehicle Features (Optional)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: (_category == 'bike' ? _bikeFeatures : _carFeatures).map((feat) {
-                final selected = _selectedFeatures.contains(feat);
-                return FilterChip(
-                  label: Text(
-                    feat,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? const Color(0xFF0038A8) : const Color(0xFF374151),
-                    ),
-                  ),
-                  selected: selected,
-                  showCheckmark: true,
-                  checkmarkColor: const Color(0xFF0038A8),
-                  selectedColor: const Color(0xFFE0E7FF),
-                  backgroundColor: Colors.white,
-                  side: BorderSide(
-                    color: selected ? const Color(0xFF0038A8) : const Color(0xFFD1D5DB),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  onSelected: (val) {
-                    setState(() {
-                      if (val) {
-                        _selectedFeatures.add(feat);
-                      } else {
-                        _selectedFeatures.remove(feat);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-
-            const SizedBox(height: 12),
-            const Text('5. Price, Location & Privacy', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _priceCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Asking Price (₹) *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-              validator: (v) {
-                final parsed = _parseDigitsInt(v ?? '');
-                return (parsed == null || parsed <= 0) ? 'Valid price required' : null;
-              },
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: hasGps
-                    ? const Color(0xFFECFDF5)
-                    : (_locationError ? const Color(0xFFFEF2F2) : Colors.white),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: hasGps
-                      ? const Color(0xFF6EE7B7)
-                      : (_locationError ? const Color(0xFFEF4444) : const Color(0xFFD1D5DB)),
-                  width: _locationError && !hasGps ? 1.5 : 1,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        hasGps ? Icons.location_on_rounded : Icons.location_off_outlined,
-                        size: 18,
-                        color: hasGps
-                            ? const Color(0xFF059669)
-                            : (_locationError ? const Color(0xFFDC2626) : const Color(0xFF6B7280)),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          _capturingLocation
-                              ? 'Capturing current GPS location...'
-                              : (hasGps
-                                  ? '📍 Location Captured: ${locationLabel.isNotEmpty ? locationLabel : '${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)}'}'
-                                  : 'Vehicle GPS location is required — tap Use Current GPS or Pick on Map'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: hasGps
-                                ? const Color(0xFF065F46)
-                                : (_locationError ? const Color(0xFFB91C1C) : const Color(0xFF374151)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _capturingLocation ? null : () => _captureCurrentGps(),
-                          icon: _capturingLocation
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.my_location_rounded, size: 16),
-                          label: const Text('Use Current GPS', style: TextStyle(fontSize: 12)),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          onPressed: _openMapPicker,
-                          icon: const Icon(Icons.map_outlined, size: 16),
-                          label: const Text('Pick on Map', style: TextStyle(fontSize: 12)),
-                          style: FilledButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _cityCtrl,
-                    decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _localityCtrl,
-                    decoration: const InputDecoration(labelText: 'Locality (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _descCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Description (Service history, accessories, condition)',
-                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Allow logged-in buyers to view my phone number',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-              ),
-              subtitle: const Text(
-                'Off by default: Chat Only (Keep my phone number private until I share it in chat)',
-                style: TextStyle(fontSize: 12),
-              ),
-              value: _allowPhoneView,
-              onChanged: (v) => setState(() => _allowPhoneView = v),
-            ),
-            if (_allowPhoneView) ...[
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Contact Phone Number',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-                ),
-              ),
-            ],
-            const SizedBox(height: 20),
-            SizedBox(
-              height: 48,
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            child: SizedBox(
+              height: 50,
               child: FilledButton(
                 onPressed: _submitting ? null : _submit,
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF0038A8),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
                 child: _submitting
@@ -1742,11 +1306,707 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                       )
                     : Text(
                         widget.existingListing != null ? 'Save Changes' : 'Publish Listing',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                       ),
               ),
             ),
-            const SizedBox(height: 24),
+          ),
+        ),
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+          children: [
+            // Top Pills Row
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _category == 'bike'
+                            ? Icons.two_wheeler_rounded
+                            : Icons.directions_car_filled_rounded,
+                        size: 16,
+                        color: const Color(0xFF0038A8),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _category == 'bike' ? 'Bike' : 'Car',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const DealerPortalScreen()),
+                      );
+                      _loadDealershipAndUser();
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.storefront_outlined, size: 15, color: Color(0xFF0038A8)),
+                          SizedBox(width: 6),
+                          Text(
+                            'Dealer Portal ›',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0038A8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            if (hasDealerAccess) ...[
+              _buildSectionCard(
+                title: 'POSTING AS',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SegmentedButton<bool>(
+                      segments: [
+                        const ButtonSegment(value: false, label: Text('Personal Owner')),
+                        ButtonSegment(
+                          value: true,
+                          label: Text(_dealer?.dealershipName ?? 'Dealership'),
+                        ),
+                      ],
+                      selected: {_postAsDealer},
+                      onSelectionChanged: (s) => setState(() => _postAsDealer = s.first),
+                    ),
+                    if (_postAsDealer && _allBranches.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<int>(
+                        initialValue: _selectedBranchId,
+                        decoration: _softInputDecoration(label: 'Select Showroom Branch'),
+                        items: _allBranches
+                            .map(
+                              (b) => DropdownMenuItem(
+                                value: b.id,
+                                child: Text('${b.branchName} (${b.city})'),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) => setState(() => _selectedBranchId = v),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // Card 1: Registration Plate
+            _buildSectionCard(
+              title: 'REGISTRATION PLATE (OPTIONAL)',
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _plateCtrl,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: _softInputDecoration(
+                        label: 'Registration Number',
+                        hint: 'e.g. KA04MN1254',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: _lookingUpPlate ? null : _autoFillFromPlate,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0038A8),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: _lookingUpPlate
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Text(
+                              'Auto-Fill',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Card 2: Vehicle Specifications
+            _buildSectionCard(
+              title: 'VEHICLE SPECIFICATIONS',
+              child: Column(
+                children: [
+                  if (hasModelPreview) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF4F4F6),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: (_selectedModel?.cardImageUrl.isNotEmpty ?? false)
+                                ? CachedNetworkImage(
+                                    imageUrl: _selectedModel!.cardImageUrl,
+                                    width: 64,
+                                    height: 44,
+                                    fit: BoxFit.cover,
+                                    errorWidget: (_, _, _) => Container(
+                                      width: 64,
+                                      height: 44,
+                                      color: const Color(0xFFE0E7FF),
+                                      child: const Icon(Icons.directions_car_filled_rounded, color: Color(0xFF0038A8)),
+                                    ),
+                                  )
+                                : Container(
+                                    width: 64,
+                                    height: 44,
+                                    color: const Color(0xFFE0E7FF),
+                                    child: Icon(
+                                      _category == 'bike'
+                                          ? Icons.two_wheeler_rounded
+                                          : Icons.directions_car_filled_rounded,
+                                      color: const Color(0xFF0038A8),
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '$_selectedYear ${_brandCtrl.text.trim()} ${_modelCtrl.text.trim()}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14,
+                                    color: Color(0xFF111827),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$_fuelType • $_transmission',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF6B7280),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: FormField<String>(
+                          initialValue: _brandCtrl.text,
+                          validator: (_) => _brandCtrl.text.trim().isEmpty ? 'Required' : null,
+                          builder: (fieldState) => _buildSelectorTile(
+                            label: 'Brand *',
+                            value: _brandCtrl.text,
+                            placeholder: 'Select Brand',
+                            enabled: true,
+                            errorText: fieldState.errorText,
+                            onTap: () => _pickBrand(fieldState),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FormField<String>(
+                          initialValue: _modelCtrl.text,
+                          validator: (_) => _modelCtrl.text.trim().isEmpty ? 'Required' : null,
+                          builder: (fieldState) => _buildSelectorTile(
+                            label: 'Model *',
+                            value: _modelCtrl.text,
+                            placeholder: _brandCtrl.text.trim().isEmpty ? 'Pick Brand first' : 'Select Model',
+                            enabled: _brandCtrl.text.trim().isNotEmpty,
+                            errorText: fieldState.errorText,
+                            onTap: () => _pickModel(fieldState),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _buildSelectorTile(
+                          label: 'Variant (Optional)',
+                          value: _variantCtrl.text,
+                          placeholder: _modelCtrl.text.trim().isEmpty ? 'Pick Model first' : 'Select Variant',
+                          enabled: _modelCtrl.text.trim().isNotEmpty,
+                          onTap: _pickVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          initialValue: _selectedYear,
+                          decoration: _softInputDecoration(label: 'Mfg Year *'),
+                          items: _mfgYears
+                              .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
+                              .toList(),
+                          onChanged: (v) => setState(() => _selectedYear = v ?? 2021),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _fuelType,
+                          decoration: _softInputDecoration(label: 'Fuel'),
+                          items: const ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid']
+                              .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                              .toList(),
+                          onChanged: (v) => setState(() => _fuelType = v ?? 'Petrol'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _transmission,
+                          decoration: _softInputDecoration(label: 'Transmission'),
+                          items: const ['Manual', 'Automatic']
+                              .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                              .toList(),
+                          onChanged: (v) => setState(() => _transmission = v ?? 'Manual'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _kmCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: _softInputDecoration(label: 'KM Driven *'),
+                          validator: (v) => (_parseDigitsInt(v ?? '') == null) ? 'Valid KM' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          initialValue: _ownerNumber,
+                          decoration: _softInputDecoration(label: 'Owner'),
+                          items: const [
+                            DropdownMenuItem(value: 1, child: Text('1st Owner')),
+                            DropdownMenuItem(value: 2, child: Text('2nd Owner')),
+                            DropdownMenuItem(value: 3, child: Text('3rd Owner')),
+                            DropdownMenuItem(value: 4, child: Text('4th+ Owner')),
+                          ],
+                          onChanged: (v) => setState(() => _ownerNumber = v ?? 1),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _colorCtrl,
+                    decoration: _softInputDecoration(label: 'Color (Optional)'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Card 3: Photos
+            _buildSectionCard(
+              title: 'PHOTOS ($totalPhotos OF 8)',
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (int i = 0; i < _existingPhotoUrls.length; i++)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: CachedNetworkImage(
+                              imageUrl: _existingPhotoUrls[i],
+                              width: 76,
+                              height: 76,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          if (i == 0)
+                            Positioned(
+                              bottom: 4,
+                              left: 4,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0038A8).withValues(alpha: 0.9),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: const Text(
+                                  'Cover',
+                                  style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: GestureDetector(
+                              onTap: () => setState(() => _existingPhotoUrls.removeAt(i)),
+                              child: const CircleAvatar(
+                                radius: 11,
+                                backgroundColor: Colors.black87,
+                                child: Icon(Icons.close, size: 13, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    for (int i = 0; i < _pickedPhotos.length; i++)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.file(_pickedPhotos[i], width: 76, height: 76, fit: BoxFit.cover),
+                          ),
+                          if (_existingPhotoUrls.isEmpty && i == 0)
+                            Positioned(
+                              bottom: 4,
+                              left: 4,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0038A8).withValues(alpha: 0.9),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: const Text(
+                                  'Cover',
+                                  style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: GestureDetector(
+                              onTap: () => setState(() => _pickedPhotos.removeAt(i)),
+                              child: const CircleAvatar(
+                                radius: 11,
+                                backgroundColor: Colors.black87,
+                                child: Icon(Icons.close, size: 13, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (totalPhotos < 8)
+                      InkWell(
+                        onTap: _pickImages,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                          ),
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_a_photo_outlined, color: Color(0xFF0038A8), size: 22),
+                              SizedBox(height: 4),
+                              Text('Add', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF0038A8))),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Card 4: Top Features
+            _buildSectionCard(
+              title: 'TOP FEATURES (OPTIONAL)',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: (_category == 'bike' ? _bikeFeatures : _carFeatures).map((feat) {
+                  final selected = _selectedFeatures.contains(feat);
+                  return FilterChip(
+                    label: Text(
+                      feat,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? const Color(0xFF0038A8) : const Color(0xFF374151),
+                      ),
+                    ),
+                    selected: selected,
+                    showCheckmark: true,
+                    checkmarkColor: const Color(0xFF0038A8),
+                    selectedColor: const Color(0xFFEEF2FF),
+                    backgroundColor: const Color(0xFFF8FAFC),
+                    side: BorderSide(
+                      color: selected ? const Color(0xFF0038A8) : const Color(0xFFE2E8F0),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    onSelected: (val) {
+                      setState(() {
+                        if (val) {
+                          _selectedFeatures.add(feat);
+                        } else {
+                          _selectedFeatures.remove(feat);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Card 5: Price, Location & Privacy
+            _buildSectionCard(
+              title: 'PRICE, LOCATION & PRIVACY',
+              child: Column(
+                children: [
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _priceCtrl,
+                    builder: (_, val, _) {
+                      final parsed = _parseDigitsInt(val.text);
+                      return TextFormField(
+                        controller: _priceCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: _softInputDecoration(
+                          label: 'Asking Price (₹) *',
+                          suffixIcon: parsed != null && parsed > 0
+                              ? Padding(
+                                  padding: const EdgeInsets.only(right: 12),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        formatUsedRupees(parsed),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0038A8),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : null,
+                        ),
+                        validator: (v) {
+                          final p = _parseDigitsInt(v ?? '');
+                          return (p == null || p <= 0) ? 'Valid price required' : null;
+                        },
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: hasGps
+                          ? const Color(0xFFECFDF5)
+                          : (_locationError ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC)),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: hasGps
+                            ? const Color(0xFF6EE7B7)
+                            : (_locationError ? const Color(0xFFEF4444) : const Color(0xFFE2E8F0)),
+                        width: _locationError && !hasGps ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              hasGps ? Icons.location_on_rounded : Icons.location_off_outlined,
+                              size: 18,
+                              color: hasGps
+                                  ? const Color(0xFF059669)
+                                  : (_locationError ? const Color(0xFFDC2626) : const Color(0xFF6B7280)),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                _capturingLocation
+                                    ? 'Capturing current GPS location...'
+                                    : (hasGps
+                                        ? 'Location Captured: ${locationLabel.isNotEmpty ? locationLabel : '${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)}'}'
+                                        : 'Vehicle GPS location is required — tap Use Current GPS or Pick on Map'),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: hasGps
+                                      ? const Color(0xFF065F46)
+                                      : (_locationError ? const Color(0xFFB91C1C) : const Color(0xFF374151)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _capturingLocation ? null : () => _captureCurrentGps(),
+                                icon: _capturingLocation
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : const Icon(Icons.my_location_rounded, size: 16),
+                                label: const Text('Use Current GPS', style: TextStyle(fontSize: 12)),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: FilledButton.tonalIcon(
+                                onPressed: _openMapPicker,
+                                icon: const Icon(Icons.map_outlined, size: 16),
+                                label: const Text('Pick on Map', style: TextStyle(fontSize: 12)),
+                                style: FilledButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _cityCtrl,
+                          decoration: _softInputDecoration(label: 'City *'),
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _localityCtrl,
+                          decoration: _softInputDecoration(label: 'Locality (Optional)'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _descCtrl,
+                    maxLines: 3,
+                    decoration: _softInputDecoration(
+                      label: 'Description (Service history, accessories, condition)',
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Show phone number to logged-in buyers',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Text(
+                      'Off by default: Chat Only until you share it in chat',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    value: _allowPhoneView,
+                    onChanged: (v) => setState(() => _allowPhoneView = v),
+                  ),
+                  if (_allowPhoneView) ...[
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: _softInputDecoration(label: 'Contact Phone Number'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ],
         ),
       ),
