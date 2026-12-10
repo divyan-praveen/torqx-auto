@@ -69,25 +69,30 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
   }
 
   void _openFullscreenGallery(List<String> photos, int initialIndex) {
+    final item = _listing;
+    final title = item != null
+        ? '${item.mfgYear} ${item.brand} ${item.modelName}'.trim()
+        : 'Vehicle Photos';
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
-            title: Text('${initialIndex + 1} / ${photos.length}'),
-          ),
-          body: PageView.builder(
-            controller: PageController(initialPage: initialIndex),
-            itemCount: photos.length,
-            itemBuilder: (_, idx) => InteractiveViewer(
-              child: Center(
-                child: CachedNetworkImage(imageUrl: photos[idx], fit: BoxFit.contain),
-              ),
-            ),
-          ),
+      PageRouteBuilder<void>(
+        opaque: true,
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        pageBuilder: (_, _, _) => _UsedVehicleFullScreenGallery(
+          photoUrls: photos,
+          initialIndex: initialIndex,
+          vehicleTitle: title,
         ),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+              child: child,
+            ),
+          );
+        },
       ),
     );
   }
@@ -772,6 +777,341 @@ class _SpecCell extends StatelessWidget {
           style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
         ),
       ],
+    );
+  }
+}
+
+class _UsedVehicleFullScreenGallery extends StatefulWidget {
+  final List<String> photoUrls;
+  final int initialIndex;
+  final String vehicleTitle;
+
+  const _UsedVehicleFullScreenGallery({
+    required this.photoUrls,
+    required this.initialIndex,
+    required this.vehicleTitle,
+  });
+
+  @override
+  State<_UsedVehicleFullScreenGallery> createState() =>
+      _UsedVehicleFullScreenGalleryState();
+}
+
+class _UsedVehicleFullScreenGalleryState
+    extends State<_UsedVehicleFullScreenGallery>
+    with SingleTickerProviderStateMixin {
+  late final PageController _pageCtrl;
+  final TransformationController _transformCtrl = TransformationController();
+  late final AnimationController _zoomAnimCtrl;
+  Animation<Matrix4>? _zoomAnimation;
+
+  late int _activeIndex;
+  bool _isZoomed = false;
+  TapDownDetails? _doubleTapDetails;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeIndex = widget.initialIndex.clamp(0, widget.photoUrls.length - 1);
+    _pageCtrl = PageController(initialPage: _activeIndex);
+    _zoomAnimCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addListener(() {
+        if (_zoomAnimation != null) {
+          _transformCtrl.value = _zoomAnimation!.value;
+        }
+      });
+    _transformCtrl.addListener(_onTransformChanged);
+  }
+
+  @override
+  void dispose() {
+    _transformCtrl.removeListener(_onTransformChanged);
+    _transformCtrl.dispose();
+    _zoomAnimCtrl.dispose();
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onTransformChanged() {
+    final zoomed = _transformCtrl.value.getMaxScaleOnAxis() > 1.05;
+    if (zoomed != _isZoomed && mounted) {
+      setState(() => _isZoomed = zoomed);
+    }
+  }
+
+  void _animateToMatrix(Matrix4 target) {
+    _zoomAnimation = Matrix4Tween(
+      begin: _transformCtrl.value,
+      end: target,
+    ).animate(CurvedAnimation(parent: _zoomAnimCtrl, curve: Curves.easeOutCubic));
+    _zoomAnimCtrl.forward(from: 0);
+  }
+
+  void _resetZoom() {
+    _animateToMatrix(Matrix4.identity());
+  }
+
+  void _handleDoubleTap() {
+    if (_isZoomed) {
+      _resetZoom();
+      return;
+    }
+    final pos = _doubleTapDetails?.localPosition;
+    const scale = 2.5;
+    final target = Matrix4.diagonal3Values(scale, scale, 1.0);
+    if (pos != null) {
+      target.setTranslationRaw(
+        -pos.dx * (scale - 1),
+        -pos.dy * (scale - 1),
+        0.0,
+      );
+    }
+    _animateToMatrix(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF090D16),
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageCtrl,
+            physics: _isZoomed
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
+            itemCount: widget.photoUrls.length,
+            onPageChanged: (idx) {
+              _transformCtrl.value = Matrix4.identity();
+              setState(() {
+                _activeIndex = idx;
+                _isZoomed = false;
+              });
+            },
+            itemBuilder: (_, idx) {
+              return GestureDetector(
+                onDoubleTapDown: (d) => _doubleTapDetails = d,
+                onDoubleTap: _handleDoubleTap,
+                child: InteractiveViewer(
+                  transformationController: idx == _activeIndex ? _transformCtrl : null,
+                  minScale: 1.0,
+                  maxScale: 4.0,
+                  panEnabled: _isZoomed,
+                  child: Center(
+                    child: CachedNetworkImage(
+                      imageUrl: widget.photoUrls[idx],
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      height: double.infinity,
+                      placeholder: (_, _) => const Center(
+                        child: CircularProgressIndicator(color: Colors.white54),
+                      ),
+                      errorWidget: (_, _, _) => const Icon(
+                        Icons.broken_image_outlined,
+                        color: Colors.white54,
+                        size: 48,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          // Top Overlay Bar
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xCC090D16), Colors.transparent],
+                ),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+                  child: Row(
+                    children: [
+                      Material(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => Navigator.of(context).pop(),
+                          child: const SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          widget.vehicleTitle,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${_activeIndex + 1} / ${widget.photoUrls.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Bottom Thumbnail Filmstrip & Zoom Hint
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xDD090D16)],
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 18, 0, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_isZoomed)
+                        Material(
+                          color: const Color(0xFF0038A8),
+                          borderRadius: BorderRadius.circular(99),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(99),
+                            onTap: _resetZoom,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.zoom_out_map_rounded,
+                                    color: Colors.white,
+                                    size: 15,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Reset Zoom',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const Text(
+                          'Pinch or double-tap to zoom',
+                          style: TextStyle(color: Colors.white60, fontSize: 12),
+                        ),
+                      if (widget.photoUrls.length > 1) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 62,
+                          child: Center(
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              itemCount: widget.photoUrls.length,
+                              separatorBuilder: (_, _) => const SizedBox(width: 8),
+                              itemBuilder: (_, i) {
+                                final active = i == _activeIndex;
+                                return GestureDetector(
+                                  onTap: () {
+                                    _resetZoom();
+                                    _pageCtrl.animateToPage(
+                                      i,
+                                      duration: const Duration(milliseconds: 220),
+                                      curve: Curves.easeOutCubic,
+                                    );
+                                  },
+                                  child: AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 180),
+                                    opacity: active ? 1.0 : 0.55,
+                                    child: Container(
+                                      width: 56,
+                                      height: 56,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: active
+                                              ? const Color(0xFF38BDF8)
+                                              : Colors.transparent,
+                                          width: 2.2,
+                                        ),
+                                      ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: CachedNetworkImage(
+                                          imageUrl: widget.photoUrls[i],
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
