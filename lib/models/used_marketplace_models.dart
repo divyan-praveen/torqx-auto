@@ -140,6 +140,7 @@ class UsedVehicleListing {
   final double? latitude;
   final double? longitude;
   final String? description;
+  final List<String> features;
   final List<String> photoUrls;
   final String? contactPhone;
   final bool showPhoneToLoggedIn;
@@ -183,6 +184,7 @@ class UsedVehicleListing {
     this.latitude,
     this.longitude,
     this.description,
+    this.features = const [],
     required this.photoUrls,
     this.contactPhone,
     this.showPhoneToLoggedIn = false,
@@ -235,6 +237,7 @@ class UsedVehicleListing {
       latitude: json['latitude'] != null ? double.tryParse('${json['latitude']}') : null,
       longitude: json['longitude'] != null ? double.tryParse('${json['longitude']}') : null,
       description: json['description']?.toString(),
+      features: _parseStringList(json['features']),
       photoUrls: _parseStringList(json['photo_urls']),
       contactPhone: json['contact_phone']?.toString(),
       showPhoneToLoggedIn: _parseBool(json['show_phone_to_logged_in']),

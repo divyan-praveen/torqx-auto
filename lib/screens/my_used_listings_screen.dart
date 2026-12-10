@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/sell_vehicle_type_dialog.dart';
 import 'dealer_portal_screen.dart';
 import 'sell_used_vehicle_screen.dart';
 
@@ -130,10 +131,8 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SellUsedVehicleScreen()),
-          );
-          _load();
+          final posted = await showSellVehicleTypeDialog(context);
+          if (posted == true) _load();
         },
         backgroundColor: const Color(0xFF0038A8),
         foregroundColor: Colors.white,

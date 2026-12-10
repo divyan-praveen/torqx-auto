@@ -38,6 +38,41 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     2004, 2003, 2002, 2001, 2000, 1999, 1998, 1997, 1996, 1995,
   ];
 
+  static const List<String> _carFeatures = [
+    'Alloy / Mag Wheels',
+    'Touchscreen',
+    'Apple CarPlay / Android Auto',
+    'Sunroof',
+    'ADAS',
+    'Leather Seats',
+    '360° Camera',
+    'Reverse Camera',
+    '6 Airbags',
+    'Ventilated Seats',
+    'Auto Climate Control',
+    'Cruise Control',
+    'Push Button Start',
+    'LED Headlamps',
+    'Rear AC Vents',
+    'Full Service History',
+  ];
+
+  static const List<String> _bikeFeatures = [
+    'Dual-Channel ABS',
+    'Single-Channel ABS',
+    'Disc Brakes',
+    'Digital / TFT Cluster',
+    'Bluetooth & Navigation',
+    'LED Headlamp',
+    'Alloy Wheels',
+    'Tubeless Tyres',
+    'USB Charging',
+    'Traction Control',
+    'Quickshifter',
+    'Keyless Ignition',
+    'Full Service History',
+  ];
+
   // Dealership state
   DealerProfile? _dealer;
   List<DealerBranch> _allBranches = [];
@@ -72,6 +107,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
 
   final List<String> _existingPhotoUrls = [];
   final List<File> _pickedPhotos = [];
+  final Set<String> _selectedFeatures = {};
   bool _lookingUpPlate = false;
   bool _submitting = false;
 
@@ -100,6 +136,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       _allowPhoneView = existing.showPhoneToLoggedIn;
       _phoneCtrl.text = existing.contactPhone ?? '';
       _existingPhotoUrls.addAll(existing.photoUrls);
+      _selectedFeatures.addAll(existing.features);
       _postAsDealer = existing.isDealer;
       _selectedBranchId = existing.branchId;
     } else {
@@ -1057,6 +1094,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         'latitude': _latitude,
         'longitude': _longitude,
         'description': _descCtrl.text.trim().isNotEmpty ? _descCtrl.text.trim() : null,
+        'features': _selectedFeatures.toList(),
         'photo_urls': allPhotoUrls,
         'show_phone_to_logged_in': _allowPhoneView,
         'contact_phone': _phoneCtrl.text.trim().isNotEmpty ? _phoneCtrl.text.trim() : null,
@@ -1105,14 +1143,16 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.existingListing != null ? 'Edit Car / Bike' : 'Sell Car / Bike',
+          widget.existingListing != null
+              ? 'Edit Car / Bike'
+              : (_category == 'bike' ? 'Sell Bike' : 'Sell Car'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           children: [
             if (hasDealerAccess) ...[
               Card(
@@ -1194,29 +1234,9 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               const SizedBox(height: 12),
             ],
 
-            // Step 1: Category & Registration Number
-            const Text('1. Vehicle Type & Plate', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            // Step 1: Registration Number
+            const Text('1. Registration Number', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'car', icon: Icon(Icons.directions_car), label: Text('Car')),
-                ButtonSegment(value: 'bike', icon: Icon(Icons.two_wheeler), label: Text('Bike')),
-              ],
-              selected: {_category},
-              onSelectionChanged: (s) {
-                final next = s.first;
-                if (next != _category) {
-                  setState(() {
-                    _category = next;
-                    _brandCtrl.clear();
-                    _modelCtrl.clear();
-                    _variantCtrl.clear();
-                    _selectedModel = null;
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -1240,7 +1260,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               ],
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             const Text('2. Vehicle Specs', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             Row(
@@ -1365,7 +1385,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               decoration: const InputDecoration(labelText: 'Color (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Text(
               '3. Photos (${_existingPhotoUrls.length + _pickedPhotos.length} of 8)',
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
@@ -1447,8 +1467,49 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               ],
             ),
 
-            const SizedBox(height: 16),
-            const Text('4. Price, Location & Privacy', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            const Text('4. Vehicle Features (Optional)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: (_category == 'bike' ? _bikeFeatures : _carFeatures).map((feat) {
+                final selected = _selectedFeatures.contains(feat);
+                return FilterChip(
+                  label: Text(
+                    feat,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? const Color(0xFF0038A8) : const Color(0xFF374151),
+                    ),
+                  ),
+                  selected: selected,
+                  showCheckmark: true,
+                  checkmarkColor: const Color(0xFF0038A8),
+                  selectedColor: const Color(0xFFE0E7FF),
+                  backgroundColor: Colors.white,
+                  side: BorderSide(
+                    color: selected ? const Color(0xFF0038A8) : const Color(0xFFD1D5DB),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  onSelected: (val) {
+                    setState(() {
+                      if (val) {
+                        _selectedFeatures.add(feat);
+                      } else {
+                        _selectedFeatures.remove(feat);
+                      }
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+
+            const SizedBox(height: 12),
+            const Text('5. Price, Location & Privacy', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             TextFormField(
               controller: _priceCtrl,

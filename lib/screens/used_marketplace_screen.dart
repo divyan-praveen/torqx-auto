@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/sell_vehicle_type_dialog.dart';
 import 'my_used_listings_screen.dart';
-import 'sell_used_vehicle_screen.dart';
 import 'used_chats_inbox_screen.dart';
 import 'used_vehicle_detail_screen.dart';
 
@@ -114,11 +114,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   Future<void> _openSellVehicle() async {
     if (!await AuthService.instance.ensureSignedIn(context)) return;
     if (!mounted) return;
-    final posted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => SellUsedVehicleScreen(initialCategory: widget.category),
-      ),
-    );
+    final posted = await showSellVehicleTypeDialog(context);
     if (posted == true) {
       _load();
     }

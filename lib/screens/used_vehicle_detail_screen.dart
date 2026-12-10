@@ -272,7 +272,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -306,32 +306,35 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   '${item.mfgYear} ${item.displayTitle}',
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   formatUsedRupees(item.askingPrice),
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: 21,
                     fontWeight: FontWeight.w900,
                     color: Color(0xFF0038A8),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 Card(
+                  margin: EdgeInsets.zero,
                   color: Colors.white,
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     child: GridView.count(
                       crossAxisCount: 2,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      childAspectRatio: 2.9,
+                      childAspectRatio: 3.4,
+                      mainAxisSpacing: 4,
+                      crossAxisSpacing: 8,
                       children: [
                         _SpecCell(label: 'Year', value: '${item.mfgYear}'),
                         _SpecCell(label: 'KM Driven', value: formatKmDriven(item.kmDriven)),
@@ -339,25 +342,80 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         _SpecCell(label: 'Transmission', value: item.transmission),
                         _SpecCell(label: 'Ownership', value: _ownerLabel(item.ownerNumber)),
                         _SpecCell(label: 'RTO', value: item.maskedPlate ?? item.registrationRto ?? 'N/A'),
-                        _SpecCell(label: 'Color', value: item.color?.isNotEmpty == true ? item.color! : 'N/A'),
-                        _SpecCell(label: 'Category', value: item.vehicleCategory == 'bike' ? '2-Wheeler' : '4-Wheeler'),
+                        if (item.color != null && item.color!.trim().isNotEmpty)
+                          _SpecCell(label: 'Color', value: item.color!.trim()),
                       ],
                     ),
                   ),
                 ),
+                if (item.features.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    color: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Features & Highlights',
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: item.features.map((f) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 14,
+                                      color: Color(0xFF0038A8),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      f,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF1E3A8A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 if (item.description != null && item.description!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   const Text('Seller Description', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(item.description!, style: const TextStyle(fontSize: 14, color: Color(0xFF374151), height: 1.45)),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 Card(
+                  margin: EdgeInsets.zero,
                   color: Colors.white,
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     child: item.isDealer ? _buildDealerCard(item) : _buildIndividualCard(item),
                   ),
                 ),
