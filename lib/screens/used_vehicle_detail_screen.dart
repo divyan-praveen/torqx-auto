@@ -2,10 +2,12 @@ import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
+import '../services/catalog_db_service.dart';
 import '../services/used_marketplace_service.dart';
 import 'dealer_portal_screen.dart';
 import 'used_chat_thread_screen.dart';
@@ -23,6 +25,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
   bool _loading = true;
   String? _error;
   UsedVehicleListing? _listing;
+  String? _brandLogoUrl;
   PageController? _carouselController;
   int _photoIndex = 0;
   bool _phoneRevealed = false;
@@ -47,6 +50,13 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     });
     try {
       final item = await UsedMarketplaceService.instance.fetchListingDetail(widget.listingId);
+      String? logoUrl;
+      try {
+        logoUrl = await CatalogDbService.instance.getBrandLogoUrl(
+          item.brand,
+          item.vehicleCategory,
+        );
+      } catch (_) {}
       if (mounted) {
         final totalSlides = item.photoUrls.isNotEmpty ? item.photoUrls.length + 1 : 0;
         if (totalSlides > 1 && _carouselController == null) {
@@ -54,6 +64,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
         }
         setState(() {
           _listing = item;
+          _brandLogoUrl = logoUrl;
           _photoIndex = 0;
           _loading = false;
         });
@@ -208,11 +219,13 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     final photos = item.photoUrls;
     final totalSlides = photos.isNotEmpty ? photos.length + 1 : 0;
     final isSummarySlide = photos.isNotEmpty && _photoIndex == photos.length;
+    final formattedPrice = formatUsedRupees(item.askingPrice);
+    final formattedKm = formatKmDriven(item.kmDriven);
+    final locationText = item.locality != null && item.locality!.isNotEmpty
+        ? '${item.locality}, ${item.city}'
+        : item.city;
 
-    final specItems = <Widget>[
-      _SpecCell(label: 'Year', value: '${item.mfgYear}'),
-      _SpecCell(label: 'KM Driven', value: formatKmDriven(item.kmDriven)),
-      _SpecCell(label: 'Fuel Type', value: item.fuelType),
+    final secondarySpecItems = <Widget>[
       _SpecCell(label: 'Transmission', value: item.transmission),
       _SpecCell(label: 'Ownership', value: _ownerLabel(item.ownerNumber)),
       _SpecCell(label: 'RTO', value: item.maskedPlate ?? item.registrationRto ?? 'N/A'),
@@ -221,8 +234,23 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     ];
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        title: Text(item.displayTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        title: Text(
+          '${item.brand} ${item.modelName}',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Share',
+            onPressed: () {
+              Share.share(
+                'Check out this ${item.mfgYear} ${item.displayTitle} for $formattedPrice in $locationText on TorqX Auto!',
+              );
+            },
+            icon: const Icon(Icons.share_outlined),
+          ),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         child: Container(
@@ -240,6 +268,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   label: const Text('Make an Offer'),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
               ),
@@ -253,6 +282,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF0038A8),
                     padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
               ),
@@ -261,239 +291,431 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
         ),
       ),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
         children: [
-          Container(
-            height: 260,
-            color: const Color(0xFFF1F5F9),
-            child: Stack(
-              children: [
-                if (totalSlides > 0)
-                  PageView.builder(
-                    controller: _carouselController,
-                    itemCount: totalSlides > 1 ? null : totalSlides,
-                    onPageChanged: (pageIndex) =>
-                        setState(() => _photoIndex = pageIndex % totalSlides),
-                    itemBuilder: (_, pageIndex) {
-                      final slideIndex = pageIndex % totalSlides;
-                      if (slideIndex < photos.length) {
-                        return GestureDetector(
-                          onTap: () => _openFullscreenGallery(photos, slideIndex),
-                          child: CachedNetworkImage(
-                            imageUrl: photos[slideIndex],
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                          ),
-                        );
-                      }
-                      return _FrostedSummarySlideCard(
-                        listing: item,
-                        coverPhotoUrl: photos.first,
-                        isFullScreen: false,
-                      );
-                    },
-                  )
-                else
-                  const Center(
-                    child: Icon(Icons.directions_car, size: 64, color: Color(0xFF9CA3AF)),
-                  ),
-                if (totalSlides > 1)
-                  Positioned(
-                    bottom: 14,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(totalSlides, (i) {
-                          final active = i == _photoIndex;
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
-                            width: active ? 16 : 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.45),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                  ),
-                if (totalSlides > 0)
-                  Positioned(
-                    bottom: 12,
-                    right: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        isSummarySlide
-                            ? '${_photoIndex + 1} / $totalSlides'
-                            : '${_photoIndex + 1} / $totalSlides • Tap to zoom',
-                        style: const TextStyle(color: Colors.white, fontSize: 11.5),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          // Top Pill Row
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (item.isAdminVerified)
-                      Container(
-                        margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(99),
+                    if (_brandLogoUrl != null && _brandLogoUrl!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: CachedNetworkImage(
+                          imageUrl: _brandLogoUrl!,
+                          width: 16,
+                          height: 16,
+                          fit: BoxFit.contain,
+                          errorWidget: (_, _, _) => Icon(
+                            item.vehicleCategory == 'bike'
+                                ? Icons.two_wheeler_rounded
+                                : Icons.directions_car_filled_rounded,
+                            size: 15,
+                            color: const Color(0xFF0038A8),
+                          ),
                         ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.verified_rounded, size: 14, color: Color(0xFF059669)),
-                            SizedBox(width: 4),
-                            Text(
-                              'Verified',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF047857)),
-                            ),
-                          ],
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Icon(
+                          item.vehicleCategory == 'bike'
+                              ? Icons.two_wheeler_rounded
+                              : Icons.directions_car_filled_rounded,
+                          size: 15,
+                          color: const Color(0xFF0038A8),
                         ),
                       ),
                     Text(
-                      item.locality != null && item.locality!.isNotEmpty
-                          ? '${item.locality}, ${item.city}'
-                          : item.city,
-                      style: const TextStyle(color: Color(0xFF6B7280), fontSize: 13),
+                      item.brand,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF374151),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${item.mfgYear} ${item.displayTitle}',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  formatUsedRupees(item.askingPrice),
+                child: Text(
+                  formattedPrice,
                   style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF0038A8),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Card(
-                  margin: EdgeInsets.zero,
-                  color: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
+              ),
+              if (item.isAdminVerified)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.verified_rounded, size: 14, color: Color(0xFF059669)),
+                      SizedBox(width: 4),
+                      Text(
+                        'Verified',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF047857),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${item.mfgYear} ${item.brand} ${item.modelName}',
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF111827),
+              height: 1.15,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            locationText,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: Color(0xFF4B5563),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Main White 24px Vehicle Showcase Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (item.variantName != null && item.variantName!.trim().isNotEmpty)
+                      ? 'VARIANT: ${item.variantName!.trim().toUpperCase()}'
+                      : (totalSlides > 0
+                          ? 'PHOTOS: ${_photoIndex + 1} OF $totalSlides'
+                          : 'VEHICLE SHOWCASE'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    height: 220,
+                    width: double.infinity,
+                    color: const Color(0xFFF1F5F9),
+                    child: Stack(
                       children: [
-                        for (int i = 0; i < specItems.length; i += 2) ...[
-                          if (i > 0) const SizedBox(height: 8),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: specItems[i]),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: i + 1 < specItems.length
-                                    ? specItems[i + 1]
-                                    : const SizedBox.shrink(),
-                              ),
-                            ],
+                        if (totalSlides > 0)
+                          PageView.builder(
+                            controller: _carouselController,
+                            itemCount: totalSlides > 1 ? null : totalSlides,
+                            onPageChanged: (pageIndex) =>
+                                setState(() => _photoIndex = pageIndex % totalSlides),
+                            itemBuilder: (_, pageIndex) {
+                              final slideIndex = pageIndex % totalSlides;
+                              if (slideIndex < photos.length) {
+                                return GestureDetector(
+                                  onTap: () => _openFullscreenGallery(photos, slideIndex),
+                                  child: CachedNetworkImage(
+                                    imageUrl: photos[slideIndex],
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                  ),
+                                );
+                              }
+                              return _FrostedSummarySlideCard(
+                                listing: item,
+                                coverPhotoUrl: photos.first,
+                                isFullScreen: false,
+                              );
+                            },
+                          )
+                        else
+                          const Center(
+                            child: Icon(Icons.directions_car, size: 64, color: Color(0xFF9CA3AF)),
                           ),
-                        ],
+                        if (totalSlides > 1)
+                          Positioned(
+                            bottom: 12,
+                            left: 0,
+                            right: 0,
+                            child: IgnorePointer(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(totalSlides, (i) {
+                                  final active = i == _photoIndex;
+                                  return AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                                    width: active ? 16 : 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: active
+                                          ? Colors.white
+                                          : Colors.white.withValues(alpha: 0.45),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ),
+                          ),
+                        if (totalSlides > 0)
+                          Positioned(
+                            bottom: 10,
+                            right: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.65),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                isSummarySlide
+                                    ? '${_photoIndex + 1} / $totalSlides'
+                                    : '${_photoIndex + 1} / $totalSlides • Tap to zoom',
+                                style: const TextStyle(color: Colors.white, fontSize: 11),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
                 ),
-                if (item.features.length > 10) ...[
-                  const SizedBox(height: 8),
-                  Card(
-                    margin: EdgeInsets.zero,
-                    color: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Top Features',
-                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: item.features.map((f) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 14,
-                                      color: Color(0xFF0038A8),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      f,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF1E3A8A),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
+                const SizedBox(height: 14),
+                Text(
+                  (item.variantName != null && item.variantName!.trim().isNotEmpty)
+                      ? item.variantName!.trim()
+                      : '${item.brand} ${item.modelName}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${item.fuelType} • ${item.transmission} • $formattedKm',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+                ),
+                Row(
+                  children: [
+                    const Text(
+                      'Asking Price',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF374151),
                       ),
                     ),
-                  ),
-                ],
-                if (item.description != null && item.description!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  const Text('Seller Description', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text(item.description!, style: const TextStyle(fontSize: 14, color: Color(0xFF374151), height: 1.45)),
-                ],
-                const SizedBox(height: 8),
-                Card(
-                  margin: EdgeInsets.zero,
-                  color: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: item.isDealer ? _buildDealerCard(item) : _buildIndividualCard(item),
-                  ),
+                    const Spacer(),
+                    Text(
+                      formattedPrice,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0038A8),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+
+          // 3-Column Overview Stats Card
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _PrimaryStatColumn(
+                      label: 'Year',
+                      value: '${item.mfgYear}',
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+                  Expanded(
+                    child: _PrimaryStatColumn(
+                      label: 'KM Driven',
+                      value: formattedKm,
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+                  Expanded(
+                    child: _PrimaryStatColumn(
+                      label: 'Fuel',
+                      value: item.fuelType,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Secondary Specs Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              children: [
+                for (int i = 0; i < secondarySpecItems.length; i += 2) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: secondarySpecItems[i]),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: i + 1 < secondarySpecItems.length
+                            ? secondarySpecItems[i + 1]
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          if (item.features.length > 10) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Top Features',
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: item.features.map((f) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 14,
+                              color: Color(0xFF0038A8),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              f,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF1E3A8A),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          if (item.description != null && item.description!.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Seller Description',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.description!,
+                    style: const TextStyle(fontSize: 14, color: Color(0xFF374151), height: 1.45),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 12),
+          // Seller Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: item.isDealer ? _buildDealerCard(item) : _buildIndividualCard(item),
           ),
         ],
       ),
@@ -501,41 +723,45 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
   }
 
   Widget _buildIndividualCard(UsedVehicleListing item) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final hasPhone = item.contactPhone != null && item.contactPhone!.isNotEmpty;
+    return Row(
       children: [
-        Row(
-          children: [
-            const CircleAvatar(
-              backgroundColor: Color(0xFFECFDF5),
-              child: Icon(Icons.person_outline, color: Color(0xFF047857)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                item.sellerName ?? 'Vehicle Owner',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ],
+        const CircleAvatar(
+          radius: 22,
+          backgroundColor: Color(0xFFE0E7FF),
+          child: Icon(Icons.person_outline_rounded, color: Color(0xFF0038A8)),
         ),
-        if (item.contactPhone != null && item.contactPhone!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                if (!_phoneRevealed) {
-                  setState(() => _phoneRevealed = true);
-                } else {
-                  _callPhone(item.contactPhone!);
-                }
-              },
-              icon: const Icon(Icons.call_outlined, size: 18),
-              label: Text(_phoneRevealed ? 'Call ${item.contactPhone}' : 'Tap to View / Call Number'),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            item.sellerName ?? 'Vehicle Owner',
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF111827),
             ),
           ),
-        ],
+        ),
+        if (hasPhone)
+          FilledButton.tonalIcon(
+            onPressed: () {
+              if (!_phoneRevealed) {
+                setState(() => _phoneRevealed = true);
+              } else {
+                _callPhone(item.contactPhone!);
+              }
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFEFF6FF),
+              foregroundColor: const Color(0xFF0038A8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            ),
+            icon: const Icon(Icons.call_outlined, size: 16),
+            label: Text(
+              _phoneRevealed ? item.contactPhone! : 'Call',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+            ),
+          ),
       ],
     );
   }
@@ -783,6 +1009,41 @@ class _FrostedSummarySlideCard extends StatelessWidget {
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PrimaryStatColumn extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _PrimaryStatColumn({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Color(0xFF6B7280),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF111827),
           ),
         ),
       ],
