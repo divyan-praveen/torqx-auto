@@ -110,6 +110,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   final Set<String> _selectedFeatures = {};
   bool _lookingUpPlate = false;
   bool _submitting = false;
+  String? _submitStatus;
 
   @override
   void initState() {
@@ -993,8 +994,8 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   Future<void> _pickFromCamera() async {
     final photo = await _picker.pickImage(
       source: ImageSource.camera,
-      imageQuality: 85,
-      maxWidth: 1600,
+      imageQuality: 78,
+      maxWidth: 1280,
     );
     if (photo != null && mounted) {
       setState(() {
@@ -1008,8 +1009,8 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     if (remaining == 1) {
       final single = await _picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1600,
+        imageQuality: 78,
+        maxWidth: 1280,
       );
       if (single != null && mounted) {
         setState(() {
@@ -1019,8 +1020,8 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       return;
     }
     final picked = await _picker.pickMultiImage(
-      imageQuality: 85,
-      maxWidth: 1600,
+      imageQuality: 78,
+      maxWidth: 1280,
       limit: remaining,
     );
     if (picked.isNotEmpty && mounted) {
@@ -1066,11 +1067,30 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       return;
     }
 
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _submitStatus = _pickedPhotos.isNotEmpty
+          ? 'Uploading photo 1 of ${_pickedPhotos.length}...'
+          : (widget.existingListing != null ? 'Saving changes...' : 'Publishing listing...');
+    });
     try {
       final uploadedUrls = _pickedPhotos.isNotEmpty
-          ? await UsedMarketplaceService.instance.uploadPhotos(_pickedPhotos)
+          ? await UsedMarketplaceService.instance.uploadPhotos(
+              _pickedPhotos,
+              onProgress: (current, total) {
+                if (mounted) {
+                  setState(() => _submitStatus = 'Uploading photo $current of $total...');
+                }
+              },
+            )
           : <String>[];
+      if (mounted) {
+        setState(() {
+          _submitStatus = widget.existingListing != null
+              ? 'Saving changes...'
+              : 'Publishing listing...';
+        });
+      }
       final allPhotoUrls = [..._existingPhotoUrls, ...uploadedUrls];
 
       final payload = <String, dynamic>{
@@ -1127,7 +1147,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _submitStatus = null;
+        });
+      }
     }
   }
 
@@ -1668,10 +1693,25 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                   ),
                 ),
                 child: _submitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          ),
+                          if (_submitStatus != null) ...[
+                            const SizedBox(width: 10),
+                            Text(
+                              _submitStatus!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ],
                       )
                     : Text(
                         widget.existingListing != null ? 'Save Changes' : 'Publish Listing',

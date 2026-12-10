@@ -44,6 +44,7 @@ dependencies:
   flutter_map: ^8.4.0
   latlong2: ^0.9.1
   google_sign_in: ^6.2.1
+  flutter_image_compress: ^2.3.0
 
 dev_dependencies:
   flutter_test:

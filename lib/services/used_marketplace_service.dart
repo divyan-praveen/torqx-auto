@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -90,25 +94,115 @@ class UsedMarketplaceService {
     return null;
   }
 
-  Future<List<String>> uploadPhotos(List<File> files) async {
+  static const int _maxCompressedBytes = 250 * 1024; // 250 KB
+
+  Future<Uint8List> _compressToMax250Kb(File file) async {
+    final rawBytes = await file.readAsBytes();
+    if (kIsWeb || rawBytes.lengthInBytes <= _maxCompressedBytes) {
+      return rawBytes;
+    }
+
+    for (final quality in const [78, 65, 50, 38]) {
+      try {
+        final compressed = await FlutterImageCompress.compressWithFile(
+          file.absolute.path,
+          minWidth: 1280,
+          minHeight: 1280,
+          quality: quality,
+          format: CompressFormat.jpeg,
+        );
+        if (compressed != null && compressed.isNotEmpty) {
+          if (compressed.length <= _maxCompressedBytes || quality == 38) {
+            return compressed;
+          }
+        }
+      } catch (_) {
+        break;
+      }
+    }
+    return rawBytes;
+  }
+
+  Future<void> _warmUpBackend() async {
+    try {
+      final baseUri = Uri.parse(ApiConfig.baseUrl);
+      final healthUri = baseUri.replace(path: '/health', query: null);
+      await http.get(healthUri).timeout(const Duration(seconds: 25));
+    } catch (_) {
+      // Best-effort warmup; proceed even if /health ping fails
+    }
+  }
+
+  Future<String> _uploadSinglePhotoWithRetry(
+    Uint8List bytes,
+    String filename,
+    String? token,
+  ) async {
+    final uploadUri = Uri.parse('${ApiConfig.baseUrl}/used-vehicles/upload-photos');
+    for (int attempt = 0; attempt < 2; attempt++) {
+      final client = http.Client();
+      try {
+        final req = http.MultipartRequest('POST', uploadUri);
+        req.headers['Connection'] = 'close';
+        if (token != null && token.isNotEmpty) {
+          req.headers['Authorization'] = 'Bearer $token';
+        }
+        req.files.add(
+          http.MultipartFile.fromBytes('photos', bytes, filename: filename),
+        );
+        final streamed = await client.send(req).timeout(const Duration(seconds: 45));
+        final body = await streamed.stream.bytesToString().timeout(const Duration(seconds: 20));
+        if (body.trim().isEmpty) {
+          throw Exception('Server returned empty response (HTTP ${streamed.statusCode}).');
+        }
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        if (streamed.statusCode < 200 || streamed.statusCode >= 300 || data['success'] != true) {
+          throw Exception(data['message'] ?? 'Photo upload failed');
+        }
+        final urls = ((data['urls'] as List?) ?? []).map((e) => e.toString()).toList();
+        if (urls.isEmpty) {
+          throw Exception('Server did not return an uploaded photo URL.');
+        }
+        return urls.first;
+      } on SocketException catch (e) {
+        if (attempt == 1) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        if (e.message.isEmpty) rethrow;
+      } on http.ClientException {
+        if (attempt == 1) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+      } on TimeoutException {
+        if (attempt == 1) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+      } finally {
+        client.close();
+      }
+    }
+    throw Exception('Photo upload failed after retry.');
+  }
+
+  Future<List<String>> uploadPhotos(
+    List<File> files, {
+    void Function(int current, int total)? onProgress,
+  }) async {
+    final limited = files.take(8).toList();
+    if (limited.isEmpty) return const [];
+
+    await _warmUpBackend();
     final token = await AuthService.instance.getToken();
-    final req = http.MultipartRequest(
-      'POST',
-      Uri.parse('${ApiConfig.baseUrl}/used-vehicles/upload-photos'),
-    );
-    if (token != null && token.isNotEmpty) {
-      req.headers['Authorization'] = 'Bearer $token';
+    final uploadedUrls = <String>[];
+
+    for (int i = 0; i < limited.length; i++) {
+      onProgress?.call(i + 1, limited.length);
+      final bytes = await _compressToMax250Kb(limited[i]);
+      final url = await _uploadSinglePhotoWithRetry(
+        bytes,
+        'vehicle_${DateTime.now().millisecondsSinceEpoch}_${i + 1}.jpg',
+        token,
+      );
+      uploadedUrls.add(url);
     }
-    for (final f in files.take(8)) {
-      req.files.add(await http.MultipartFile.fromPath('photos', f.path));
-    }
-    final streamed = await req.send();
-    final body = await streamed.stream.bytesToString();
-    final data = jsonDecode(body) as Map<String, dynamic>;
-    if (streamed.statusCode < 200 || streamed.statusCode >= 300 || data['success'] != true) {
-      throw Exception(data['message'] ?? 'Photo upload failed');
-    }
-    return ((data['urls'] as List?) ?? []).map((e) => e.toString()).toList();
+    return uploadedUrls;
   }
 
   Future<UsedVehicleListing> createListing(Map<String, dynamic> payload) async {
