@@ -159,6 +159,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
           if (widget.isSeller)
             TextButton.icon(
               onPressed: _sharePhone,
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               icon: const Icon(Icons.call_outlined, size: 18),
               label: const Text('Share My Number'),
             ),

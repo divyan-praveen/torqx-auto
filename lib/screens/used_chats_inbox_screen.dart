@@ -74,6 +74,9 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen>
         title: const Text('Marketplace Inbox', style: TextStyle(fontWeight: FontWeight.w800)),
         bottom: TabBar(
           controller: _tabs,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
           tabs: [
             Tab(text: 'Buying (${_buying.length})'),
             Tab(text: 'Selling (${_selling.length})'),

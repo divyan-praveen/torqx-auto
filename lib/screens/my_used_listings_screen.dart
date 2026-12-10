@@ -109,6 +109,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                 MaterialPageRoute(builder: (_) => const DealerPortalScreen()),
               );
             },
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
             icon: const Icon(Icons.storefront_outlined, size: 18),
             label: const Text('Dealer Portal'),
           ),
@@ -116,6 +117,9 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
           tabs: [
             Tab(text: 'Active (${active.length})'),
             Tab(text: 'Expiring Soon (${expiring.length})'),

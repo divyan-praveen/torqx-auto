@@ -93,10 +93,20 @@ class TorqXAutoApp extends StatelessWidget {
           ),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF2F3F5),
-          foregroundColor: Color(0xFF111827),
+          backgroundColor: Color(0xFF0038A8),
+          foregroundColor: Colors.white,
           elevation: 0,
           scrolledUnderElevation: 0,
+          centerTitle: false,
+          systemOverlayStyle: SystemUiOverlayStyle.light,
+          iconTheme: IconThemeData(color: Colors.white, size: 22),
+          actionsIconTheme: IconThemeData(color: Colors.white, size: 22),
+          titleTextStyle: TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.2,
+          ),
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
