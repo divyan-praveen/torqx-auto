@@ -227,10 +227,19 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
             ),
             children: [
               TileLayer(
-                urlTemplate:
-                    'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-                subdomains: const ['a', 'b', 'c', 'd'],
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.torqx.consumer',
+                tileBuilder: (context, tileWidget, tile) {
+                  return ColorFiltered(
+                    colorFilter: const ColorFilter.matrix(<double>[
+                      0.33, 0.33, 0.33, 0, 28,
+                      0.33, 0.33, 0.33, 0, 30,
+                      0.33, 0.33, 0.33, 0, 34,
+                      0,    0,    0,    1,  0,
+                    ]),
+                    child: tileWidget,
+                  );
+                },
               ),
               if (widget.routePoints.length >= 2)
                 PolylineLayer(
@@ -400,7 +409,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                 ),
               ),
               child: const Text(
-                '© OpenStreetMap • CARTO',
+                '© OpenStreetMap',
                 style: TextStyle(
                   fontSize: 9.5,
                   color: Color(0xFF374151),
