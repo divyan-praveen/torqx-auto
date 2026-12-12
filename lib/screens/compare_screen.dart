@@ -7,6 +7,7 @@ import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 
 class CompareScreen extends StatefulWidget {
   final String category;
@@ -748,7 +749,9 @@ class _CompareScreenState extends State<CompareScreen> {
             : null,
       ),
       body: _loadingInitial
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(message: 'Comparing vehicles...'),
+            )
           : _selected.isEmpty
               ? const Center(child: Text('No vehicles available to compare.'))
               : ListView(

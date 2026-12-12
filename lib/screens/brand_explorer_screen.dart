@@ -5,6 +5,7 @@ import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'model_detail_screen.dart';
 
 class BrandExplorerScreen extends StatefulWidget {
@@ -65,7 +66,9 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
         showBackButton: true,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(message: 'Loading brands...'),
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -164,12 +167,10 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                                                 imageUrl: b.logoUrl,
                                                 fit: BoxFit.contain,
                                                 placeholder: (_, _) =>
-                                                    const SizedBox(
-                                                  width: 18,
-                                                  height: 18,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                    strokeWidth: 2,
+                                                    const Center(
+                                                  child: TorqxMuscleCarLoader(
+                                                    compact: true,
+                                                    height: 28,
                                                   ),
                                                 ),
                                                 errorWidget: (_, _, _) =>
@@ -253,7 +254,9 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
         showBackButton: true,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(message: 'Loading models...'),
+            )
           : _models.isEmpty
               ? Center(child: Text('No models found for ${widget.brand.brand}.'))
               : ListView.builder(

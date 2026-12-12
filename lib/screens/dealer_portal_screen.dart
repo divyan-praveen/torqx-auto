@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'used_vehicle_detail_screen.dart';
 
 class DealerPortalScreen extends StatefulWidget {
@@ -231,7 +232,9 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
         title: const Text('Dealer Portal', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(message: 'Loading dealer portal...'),
+            )
           : _error != null
               ? Center(
                   child: Column(
@@ -327,7 +330,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: _registering
-                ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                ? const TorqxMuscleCarLoader(compact: true, height: 24)
                 : const Text('Register Dealership'),
           ),
         ],
@@ -480,7 +483,9 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
         title: Text(_dealer?.dealershipName ?? 'Dealer Storefront', style: const TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(message: 'Loading storefront...'),
+            )
           : _error != null
               ? Center(child: Text(_error!))
               : Column(

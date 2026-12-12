@@ -12,6 +12,7 @@ import '../services/catalog_db_service.dart';
 import '../services/used_marketplace_service.dart';
 import '../services/used_valuation_service.dart';
 import '../widgets/location_picker_map_sheet.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import '../widgets/used_valuation_card.dart';
 import 'dealer_portal_screen.dart';
 import 'my_used_listings_screen.dart';
@@ -1202,6 +1203,13 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
           ? 'Uploading photo 1 of ${_pickedPhotos.length}...'
           : (widget.existingListing != null ? 'Saving changes...' : 'Publishing listing...');
     });
+    TorqxMuscleCarLoader.showModal(
+      context,
+      title: widget.existingListing != null
+          ? 'Updating your listing...'
+          : 'Publishing your vehicle...',
+      subtitle: _submitStatus,
+    );
     try {
       final uploadedUrls = _pickedPhotos.isNotEmpty
           ? await UsedMarketplaceService.instance.uploadPhotos(
@@ -1255,6 +1263,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
           payload,
         );
         if (!mounted) return;
+        TorqxMuscleCarLoader.hideModal(context);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Listing updated!')),
         );
@@ -1262,6 +1271,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       } else {
         await UsedMarketplaceService.instance.createListing(payload);
         if (!mounted) return;
+        TorqxMuscleCarLoader.hideModal(context);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Vehicle published for 30 days!')),
         );
@@ -1271,12 +1281,14 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       }
     } catch (e) {
       if (mounted) {
+        TorqxMuscleCarLoader.hideModal(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
       }
     } finally {
       if (mounted) {
+        TorqxMuscleCarLoader.hideModal(context);
         setState(() {
           _submitting = false;
           _submitStatus = null;
@@ -1331,10 +1343,9 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                     ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          const TorqxMuscleCarLoader(
+                            compact: true,
+                            height: 24,
                           ),
                           if (_submitStatus != null) ...[
                             const SizedBox(width: 10),
@@ -1496,10 +1507,9 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                         ),
                       ),
                       child: _lookingUpPlate
-                          ? const SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          ? const TorqxMuscleCarLoader(
+                              compact: true,
+                              height: 24,
                             )
                           : const Text(
                               'Auto-Fill',
@@ -2002,10 +2012,9 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                               child: OutlinedButton.icon(
                                 onPressed: _capturingLocation ? null : () => _captureCurrentGps(),
                                 icon: _capturingLocation
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                    ? const TorqxMuscleCarLoader(
+                                        compact: true,
+                                        height: 20,
                                       )
                                     : const Icon(Icons.my_location_rounded, size: 16),
                                 label: const Text('Use Current GPS', style: TextStyle(fontSize: 12)),

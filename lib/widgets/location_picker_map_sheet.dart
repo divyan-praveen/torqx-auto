@@ -7,6 +7,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import 'torqx_muscle_car_loader.dart';
+
 class PickedLocationResult {
   final double latitude;
   final double longitude;
@@ -306,12 +308,8 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searching
                   ? const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                      padding: EdgeInsets.all(8),
+                      child: TorqxMuscleCarLoader(compact: true, height: 22),
                     )
                   : (_searchCtrl.text.isNotEmpty
                       ? IconButton(
@@ -389,11 +387,7 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
                   onPressed: _locatingGps ? null : _recenterToGps,
                   tooltip: 'My GPS',
                   child: _locatingGps
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const TorqxMuscleCarLoader(compact: true, height: 22)
                       : const Icon(Icons.my_location_rounded),
                 ),
               ),

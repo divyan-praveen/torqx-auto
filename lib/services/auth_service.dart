@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'push_notification_service.dart';
 
 class AuthUser {
@@ -421,11 +422,7 @@ class _CompleteProfilePhoneDialogState
                   shape: RoundedRectangleBorder(borderRadius: radius),
                 ),
                 child: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
+                    ? const TorqxMuscleCarLoader(compact: true, height: 26)
                     : const Text(
                         'Save & Continue',
                         style: TextStyle(fontWeight: FontWeight.w700),
@@ -636,14 +633,7 @@ class _AuthDialogState extends State<_AuthDialog> {
                   ),
                 ),
                 child: _googleBusy
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFF0038A8),
-                        ),
-                      )
+                    ? const TorqxMuscleCarLoader(compact: true, height: 26)
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: const [
@@ -757,11 +747,7 @@ class _AuthDialogState extends State<_AuthDialog> {
                   ),
                 ),
                 child: _busy
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
+                    ? const TorqxMuscleCarLoader(compact: true, height: 26)
                     : Text(
                         _isSignUp
                             ? 'Create Account'

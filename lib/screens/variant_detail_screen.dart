@@ -5,6 +5,7 @@ import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 
 class VariantDetailScreen extends StatefulWidget {
   final CatalogModel model;
@@ -266,13 +267,9 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
                             child: Row(
                               children: [
                                 if (detectingGps)
-                                  const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Color(0xFF059669),
-                                    ),
+                                  const TorqxMuscleCarLoader(
+                                    compact: true,
+                                    height: 22,
                                   )
                                 else
                                   const Icon(

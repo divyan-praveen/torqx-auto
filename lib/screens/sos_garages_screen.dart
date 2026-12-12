@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../services/garage_finder_service.dart';
 import '../services/route_service.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import '../widgets/torqx_split_pin_map.dart';
 
 class SosGaragesScreen extends StatefulWidget {
@@ -540,20 +541,9 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
       ),
       body: _loading
           ? const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 14),
-                  Text(
-                    'Detecting your current GPS location...',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF4B5563),
-                    ),
-                  ),
-                ],
+              child: TorqxMuscleCarLoader(
+                message: 'Finding nearest SOS garages...',
+                subtitle: 'Detecting your current GPS location...',
               ),
             )
           : needsGpsGate

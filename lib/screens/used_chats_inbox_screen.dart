@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'used_chat_thread_screen.dart';
 
 class _UnifiedThreadEntry {
@@ -94,7 +95,9 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(message: 'Loading messages...'),
+            )
           : _error != null
               ? Center(
                   child: Column(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/used_marketplace_models.dart';
 import '../services/used_marketplace_service.dart';
 import '../widgets/sell_vehicle_type_dialog.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'dealer_portal_screen.dart';
 import 'sell_used_vehicle_screen.dart';
 
@@ -397,7 +398,9 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
         child: const Icon(Icons.add),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(message: 'Loading your listings...'),
+            )
           : _error != null
               ? Center(
                   child: Column(

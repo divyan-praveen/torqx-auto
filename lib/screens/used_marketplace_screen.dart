@@ -8,6 +8,7 @@ import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
 import '../services/used_marketplace_service.dart';
 import '../widgets/sell_vehicle_type_dialog.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'my_used_listings_screen.dart';
 import 'used_chats_inbox_screen.dart';
 import 'used_vehicle_detail_screen.dart';
@@ -220,7 +221,11 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
             child: RefreshIndicator(
               onRefresh: _load,
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(
+                      child: TorqxMuscleCarLoader(
+                        message: 'Loading used vehicles...',
+                      ),
+                    )
                   : _error != null
                       ? ListView(
                           children: [

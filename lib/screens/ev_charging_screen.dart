@@ -8,6 +8,7 @@ import '../services/garage_finder_service.dart';
 import '../services/route_service.dart';
 import '../widgets/ev_socket_icon.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import '../widgets/torqx_split_pin_map.dart';
 
 class EvChargingScreen extends StatefulWidget {
@@ -591,14 +592,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             ),
           ),
           if (_loadingMapRegion)
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Color(0xFF059669),
-              ),
-            ),
+            const TorqxMuscleCarLoader(compact: true, height: 22),
         ],
       ),
     );
@@ -968,21 +962,9 @@ class _EvChargingScreenState extends State<EvChargingScreen>
           ),
           Expanded(
             child: _loading
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 14),
-                        const Text(
-                          'Detecting your current GPS location...',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF4B5563),
-                          ),
-                        ),
-                      ],
+                ? const Center(
+                    child: TorqxMuscleCarLoader(
+                      message: 'Detecting your current GPS location...',
                     ),
                   )
                 : needsGpsGate
@@ -1448,11 +1430,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
             padding: EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                TorqxMuscleCarLoader(compact: true, height: 26),
                 SizedBox(width: 10),
                 Text(
                   'Fetching live charger & gun status...',

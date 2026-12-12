@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../models/catalog_models.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 
 class Vehicle360Screen extends StatefulWidget {
   final CatalogModel model;
@@ -188,10 +189,11 @@ class _Vehicle360ScreenState extends State<Vehicle360Screen> {
                     imageUrl: currentUrl,
                     fit: BoxFit.contain,
                     fadeInDuration: Duration.zero,
-                    placeholder: (_, _) => const SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                    placeholder: (_, _) => const Center(
+                      child: TorqxMuscleCarLoader(
+                        message: 'Loading 360° view...',
+                        textColor: Colors.white,
+                      ),
                     ),
                     errorWidget: (_, _, _) => const Icon(
                       Icons.directions_car_outlined,

@@ -9,6 +9,7 @@ import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'dealer_portal_screen.dart';
 import 'used_chat_thread_screen.dart';
 
@@ -197,7 +198,11 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        body: Center(
+          child: TorqxMuscleCarLoader(message: 'Loading vehicle details...'),
+        ),
+      );
     }
     if (_error != null || _listing == null) {
       return Scaffold(
@@ -1207,7 +1212,10 @@ class _UsedVehicleFullScreenGalleryState
                       width: double.infinity,
                       height: double.infinity,
                       placeholder: (_, _) => const Center(
-                        child: CircularProgressIndicator(color: Colors.white54),
+                        child: TorqxMuscleCarLoader(
+                          message: 'Loading photo...',
+                          textColor: Colors.white,
+                        ),
                       ),
                       errorWidget: (_, _, _) => const Icon(
                         Icons.broken_image_outlined,

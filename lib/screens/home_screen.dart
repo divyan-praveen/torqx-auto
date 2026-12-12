@@ -7,6 +7,7 @@ import '../utils/price_formatter.dart';
 import '../widgets/ev_socket_icon.dart';
 import '../widgets/torqx_app_drawer.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'brand_explorer_screen.dart';
 import 'compare_screen.dart';
 import 'ev_charging_screen.dart';
@@ -208,7 +209,11 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: _searchResults != null
                 ? _buildSearchResults(theme)
                 : _loading && _feed == null
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(
+                        child: TorqxMuscleCarLoader(
+                          message: 'Loading cars & bikes...',
+                        ),
+                      )
                     : RefreshIndicator(
                         onRefresh: () async {
                           await CatalogDbService.instance.syncFromServer();
@@ -833,10 +838,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 28),
                     child: Center(
-                      child: SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                      child: TorqxMuscleCarLoader(
+                        height: 76,
+                        message: 'Loading vehicles...',
                       ),
                     ),
                   )
@@ -879,12 +883,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     imageUrl: item.cardImageUrl,
                                     fit: BoxFit.contain,
                                     placeholder: (_, _) => const Center(
-                                      child: SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
+                                      child: TorqxMuscleCarLoader(
+                                        compact: true,
+                                        height: 32,
                                       ),
                                     ),
                                     errorWidget: (_, _, _) => Icon(
@@ -1473,10 +1474,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           imageUrl: model.cardImageUrl,
                           fit: BoxFit.contain,
                           placeholder: (_, _) => const Center(
-                            child: SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                            child: TorqxMuscleCarLoader(
+                              compact: true,
+                              height: 36,
                             ),
                           ),
                           errorWidget: (_, _, _) => Icon(

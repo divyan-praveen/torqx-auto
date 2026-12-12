@@ -9,6 +9,7 @@ import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'compare_screen.dart';
 import 'variant_detail_screen.dart';
 import 'vehicle_360_screen.dart';
@@ -860,13 +861,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             child: Row(
                               children: [
                                 if (detectingGps)
-                                  const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Color(0xFF059669),
-                                    ),
+                                  const TorqxMuscleCarLoader(
+                                    compact: true,
+                                    height: 22,
                                   )
                                 else
                                   const Icon(
@@ -1338,7 +1335,11 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             : null,
       ),
       body: model == null && _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(
+                message: 'Loading vehicle details...',
+              ),
+            )
           : model == null
               ? const Center(child: Text('Vehicle not found in local catalog.'))
               : ListView(
@@ -1577,7 +1578,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         imageUrl: selectedColorUrl,
                         fit: BoxFit.contain,
                         placeholder: (_, _) => const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: TorqxMuscleCarLoader(
+                            message: 'Loading vehicle details...',
+                            height: 80,
+                          ),
                         ),
                         errorWidget: (_, _, _) => const Icon(
                           Icons.directions_car_outlined,
@@ -1609,7 +1613,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             imageUrl: images[idx],
                             fit: BoxFit.cover,
                             placeholder: (_, _) => const Center(
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: TorqxMuscleCarLoader(
+                                message: 'Loading vehicle details...',
+                                height: 80,
+                              ),
                             ),
                             errorWidget: (_, _, _) => const Icon(
                               Icons.directions_car_outlined,
@@ -2445,7 +2452,11 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: TorqxMuscleCarLoader(
+                  message: 'Loading variants & specs...',
+                ),
+              ),
             )
           else if (variants.isEmpty)
             const Text(
@@ -2765,12 +2776,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                 imageUrl: item.cardImageUrl,
                                 fit: BoxFit.contain,
                                 placeholder: (_, _) => const Center(
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
+                                  child: TorqxMuscleCarLoader(
+                                    compact: true,
+                                    height: 36,
                                   ),
                                 ),
                                 errorWidget: (_, _, _) => Icon(

@@ -7,6 +7,7 @@ import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 
 class UsedChatThreadScreen extends StatefulWidget {
   final int chatId;
@@ -256,7 +257,11 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
         children: [
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(
+                    child: TorqxMuscleCarLoader(
+                      message: 'Loading conversation...',
+                    ),
+                  )
                 : _messages.isEmpty
                     ? const Center(
                         child: Text(

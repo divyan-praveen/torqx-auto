@@ -5,6 +5,7 @@ import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'model_detail_screen.dart';
 import 'vehicle_filter_screen.dart';
 
@@ -440,7 +441,11 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
             ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(
+                    child: TorqxMuscleCarLoader(
+                      message: 'Searching vehicles...',
+                    ),
+                  )
                 : _matches.isEmpty
                     ? Center(
                         child: Padding(
@@ -568,10 +573,9 @@ class _FilteredVehicleCard extends StatelessWidget {
                   imageUrl: model.cardImageUrl,
                   fit: BoxFit.contain,
                   placeholder: (_, _) => const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                    child: TorqxMuscleCarLoader(
+                      compact: true,
+                      height: 32,
                     ),
                   ),
                   errorWidget: (_, _, _) => Icon(

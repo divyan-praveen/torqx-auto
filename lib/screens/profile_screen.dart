@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../services/auth_service.dart';
 import '../widgets/location_picker_map_sheet.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'dealer_portal_screen.dart';
 import 'my_used_listings_screen.dart';
 
@@ -194,7 +195,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: const Text('My Profile'),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: TorqxMuscleCarLoader(message: 'Loading profile...'),
+            )
           : user == null
               ? const Center(child: Text('Not signed in.'))
               : Form(
@@ -333,10 +336,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         _detectingCity ? null : () => _detectCityFromGps(),
                                     tooltip: 'Detect current city',
                                     icon: _detectingCity
-                                        ? const SizedBox(
-                                            width: 18,
-                                            height: 18,
-                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                        ? const TorqxMuscleCarLoader(
+                                            compact: true,
+                                            height: 22,
                                           )
                                         : const Icon(
                                             Icons.my_location_rounded,
@@ -357,13 +359,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ),
                                   ),
                                   child: _saving
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white,
-                                          ),
+                                      ? const TorqxMuscleCarLoader(
+                                          compact: true,
+                                          height: 26,
                                         )
                                       : const Text(
                                           'Save Changes',

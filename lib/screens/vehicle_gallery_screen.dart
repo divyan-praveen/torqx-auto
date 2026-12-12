@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/catalog_models.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 
 class VehicleGalleryScreen extends StatefulWidget {
   final CatalogModel model;
@@ -53,7 +54,10 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
                 imageUrl: imageUrl,
                 fit: BoxFit.contain,
                 placeholder: (_, _) => const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
+                  child: TorqxMuscleCarLoader(
+                    message: 'Loading vehicle gallery...',
+                    textColor: Colors.white,
+                  ),
                 ),
                 errorWidget: (_, _, _) => const Icon(
                   Icons.broken_image_outlined,
@@ -171,7 +175,10 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
                     imageUrl: url,
                     fit: BoxFit.cover,
                     placeholder: (_, _) => const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: TorqxMuscleCarLoader(
+                        compact: true,
+                        height: 44,
+                      ),
                     ),
                     errorWidget: (_, _, _) => const Center(
                       child: Icon(
@@ -257,7 +264,10 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
                 imageUrl: activeImage,
                 fit: BoxFit.contain,
                 placeholder: (_, _) => const Center(
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: TorqxMuscleCarLoader(
+                    message: 'Loading colour preview...',
+                    height: 80,
+                  ),
                 ),
                 errorWidget: (_, _, _) => const Icon(
                   Icons.directions_car_outlined,
