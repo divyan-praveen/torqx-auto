@@ -54,10 +54,10 @@ class TorqxSplitPinMap extends StatefulWidget {
   });
 
   @override
-  State<TorqxSplitPinMap> createState() => _TorqxSplitPinMapState();
+  State<TorqxSplitPinMap> createState() => TorqxSplitPinMapState();
 }
 
-class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
+class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
     with SingleTickerProviderStateMixin {
   late final MapController _internalController;
   late final AnimationController _pulseController;
@@ -104,6 +104,14 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
           );
         } catch (_) {}
       });
+    } else if ((oldWidget.routePoints.isNotEmpty && widget.routePoints.isEmpty) ||
+        (oldWidget.selectedId != null &&
+            widget.selectedId == null &&
+            widget.routePoints.isEmpty)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        recenterToUserGps();
+      });
     } else if (oldWidget.userLat != widget.userLat ||
         oldWidget.userLng != widget.userLng) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -128,12 +136,19 @@ class _TorqxSplitPinMapState extends State<TorqxSplitPinMap>
     super.dispose();
   }
 
-  void _recenterGps() {
+  /// Recenters the map camera onto the user's live GPS location at [zoom].
+  void recenterToUserGps({double zoom = 13.5}) {
     _regionDebounce?.cancel();
     _lastFetchedCenter = LatLng(widget.userLat, widget.userLng);
+    try {
+      _controller.move(LatLng(widget.userLat, widget.userLng), zoom);
+    } catch (_) {}
+  }
+
+  void _recenterGps() {
     final currentZoom = _controller.camera.zoom;
     final targetZoom = currentZoom < 13.0 ? 13.5 : currentZoom;
-    _controller.move(LatLng(widget.userLat, widget.userLng), targetZoom);
+    recenterToUserGps(zoom: targetZoom);
     widget.onRecenterGps?.call();
   }
 

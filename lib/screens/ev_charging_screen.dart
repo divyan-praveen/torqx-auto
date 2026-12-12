@@ -45,6 +45,8 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   String? _selectedStationKey;
   String? _pinnedTopStationId;
   String? _loadingStationKey;
+  final GlobalKey<TorqxSplitPinMapState> _mapKey =
+      GlobalKey<TorqxSplitPinMapState>();
   final MapController _mapController = MapController();
   final ScrollController _listScrollController = ScrollController();
   final Map<String, GlobalKey> _cardKeys = {};
@@ -754,6 +756,43 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     return const Color(0xFF0038A8);
   }
 
+  bool get _hasActiveRouteOrSelection =>
+      _activeRoutePoints.isNotEmpty ||
+      _selectedStationKey != null ||
+      _pinnedTopStationId != null;
+
+  void _recenterToGps() {
+    final userLat = _result?.userLat;
+    final userLng = _result?.userLng;
+    if (userLat == null || userLng == null) return;
+    _mapKey.currentState?.recenterToUserGps();
+    try {
+      _mapController.move(LatLng(userLat, userLng), 13.5);
+    } catch (_) {}
+  }
+
+  void _handleBackNavigation() {
+    if (_hasActiveRouteOrSelection) {
+      setState(() {
+        _activeRoutePoints = const [];
+        _selectedStationKey = null;
+        _pinnedTopStationId = null;
+        _expandedStationKey = null;
+      });
+      _recenterToGps();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_listScrollController.hasClients) return;
+        _listScrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+        );
+      });
+      return;
+    }
+    Navigator.of(context).pop();
+  }
+
   void _onMapPinTap(TorqxMapPinItem item) {
     setState(() {
       _selectedStationKey = item.id;
@@ -807,11 +846,18 @@ class _EvChargingScreenState extends State<EvChargingScreen>
         )
         .toList();
 
-    return Scaffold(
-      appBar: TorqXBrandHeader(
-        title: 'EV Charging',
-        showBackButton: true,
-        trailing: TextButton.icon(
+    return PopScope(
+      canPop: !_hasActiveRouteOrSelection,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBackNavigation();
+      },
+      child: Scaffold(
+        appBar: TorqXBrandHeader(
+          title: 'EV Charging',
+          showBackButton: true,
+          onBack: _handleBackNavigation,
+          trailing: TextButton.icon(
           onPressed: _showAddChargerSheet,
           style: TextButton.styleFrom(
             foregroundColor: const Color(0xFF0038A8),
@@ -945,6 +991,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                         children: [
                           if (userLat != null && userLng != null)
                             TorqxSplitPinMap(
+                              key: _mapKey,
                               userLat: userLat,
                               userLng: userLng,
                               pins: mapPins,
@@ -1039,6 +1086,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                     ),
           ),
         ],
+      ),
       ),
     );
   }
