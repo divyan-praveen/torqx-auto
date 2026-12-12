@@ -246,7 +246,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                   polylines: [
                     Polyline(
                       points: widget.routePoints,
-                      color: const Color(0xFF1E293B),
+                      color: const Color(0xFF0038A8),
                       strokeWidth: 4.5,
                       borderColor: Colors.white,
                       borderStrokeWidth: 1.5,
@@ -399,10 +399,10 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
             bottom: 6,
             right: 6,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(99),
+                color: Colors.white.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: Colors.black.withValues(alpha: 0.08),
                   width: 1,
@@ -411,8 +411,8 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
               child: const Text(
                 '© OpenStreetMap',
                 style: TextStyle(
-                  fontSize: 9.5,
-                  color: Color(0xFF374151),
+                  fontSize: 7.5,
+                  color: Color(0xFF6B7280),
                   fontWeight: FontWeight.w500,
                 ),
               ),
