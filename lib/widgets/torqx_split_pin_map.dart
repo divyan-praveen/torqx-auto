@@ -227,7 +227,9 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate:
+                    'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+                subdomains: const ['a', 'b', 'c', 'd'],
                 userAgentPackageName: 'com.torqx.consumer',
               ),
               if (widget.routePoints.length >= 2)
@@ -235,7 +237,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                   polylines: [
                     Polyline(
                       points: widget.routePoints,
-                      color: const Color(0xFF0038A8),
+                      color: const Color(0xFF1E293B),
                       strokeWidth: 4.5,
                       borderColor: Colors.white,
                       borderStrokeWidth: 1.5,
@@ -398,7 +400,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                 ),
               ),
               child: const Text(
-                '© OpenStreetMap',
+                '© OpenStreetMap • CARTO',
                 style: TextStyle(
                   fontSize: 9.5,
                   color: Color(0xFF374151),
