@@ -196,7 +196,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
               onPositionChanged: (camera, hasGesture) {
                 if (!hasGesture || widget.onRegionChanged == null) return;
                 _regionDebounce?.cancel();
-                _regionDebounce = Timer(const Duration(milliseconds: 550), () {
+                _regionDebounce = Timer(const Duration(milliseconds: 900), () {
                   if (!mounted) return;
                   final prev = _lastFetchedCenter;
                   final movedKm = prev == null
@@ -206,7 +206,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                           prev,
                           camera.center,
                         );
-                  if (movedKm > 1.5) {
+                  if (movedKm >= 3.0) {
                     double radiusKm = 25.0;
                     try {
                       final bounds = camera.visibleBounds;

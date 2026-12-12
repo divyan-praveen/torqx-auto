@@ -246,8 +246,136 @@ class EvChargingService {
   static final EvChargingService instance = EvChargingService._();
 
   static const Duration _osrmCacheTtl = Duration(minutes: 5);
+  static const Duration _regionCacheTtl = Duration(minutes: 15);
   final Map<String, ({DateTime expiresAt, Map<String, double> distancesKm})>
       _osrmDistanceCache = {};
+  final Map<String, ({DateTime expiresAt, List<EvChargingStation> stations})>
+      _regionCache = {};
+  List<EvChargingStation> _lastSuccessfulStations = const [];
+
+  String _regionCacheKey(double lat, double lng, double radiusKm) {
+    final radiusBucket = (radiusKm / 5).ceil() * 5;
+    return '${lat.toStringAsFixed(2)},${lng.toStringAsFixed(2)},$radiusBucket';
+  }
+
+  List<EvChargingStation>? _getCachedRegion(
+    double lat,
+    double lng,
+    double radiusKm,
+  ) {
+    final key = _regionCacheKey(lat, lng, radiusKm);
+    final entry = _regionCache[key];
+    if (entry != null && entry.expiresAt.isAfter(DateTime.now())) {
+      return entry.stations;
+    }
+    return null;
+  }
+
+  void _saveCachedRegion(
+    double lat,
+    double lng,
+    double radiusKm,
+    List<EvChargingStation> stations,
+  ) {
+    final key = _regionCacheKey(lat, lng, radiusKm);
+    _regionCache[key] = (
+      expiresAt: DateTime.now().add(_regionCacheTtl),
+      stations: stations,
+    );
+    if (stations.isNotEmpty) {
+      _lastSuccessfulStations = stations;
+    }
+  }
+
+  Future<List<EvChargingStation>?> _fetchFromOverpassFallback(
+    double lat,
+    double lng,
+    double radiusKm,
+    Position distanceOrigin,
+  ) async {
+    final meters = (radiusKm.clamp(5.0, 50.0) * 1000).round();
+    final query =
+        '[out:json][timeout:12];node["amenity"="charging_station"](around:$meters,$lat,$lng);out body;';
+    const mirrors = [
+      'https://overpass.kumi.systems/api/interpreter',
+      'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    ];
+
+    for (final mirror in mirrors) {
+      try {
+        final resp = await http
+            .post(
+              Uri.parse(mirror),
+              headers: const {
+                'Content-Type': 'application/x-www-form-urlencoded',
+              },
+              body: {'data': query},
+            )
+            .timeout(const Duration(seconds: 12));
+        if (resp.statusCode != 200) continue;
+
+        final decoded = jsonDecode(resp.body);
+        final elements =
+            decoded is Map<String, dynamic> ? decoded['elements'] : null;
+        if (elements is! List) continue;
+
+        final stations = <EvChargingStation>[];
+        for (final el in elements) {
+          if (el is! Map) continue;
+          final elLat = EvChargingStation._parseDouble(el['lat']);
+          final elLng = EvChargingStation._parseDouble(el['lon']);
+          if (elLat == null || elLng == null) continue;
+          final tags = el['tags'] is Map
+              ? Map<String, dynamic>.from(el['tags'] as Map)
+              : const <String, dynamic>{};
+          final name = (tags['name'] ?? tags['operator'] ?? 'Public EV Charger')
+              .toString()
+              .trim();
+          final operatorName =
+              (tags['operator'] ?? tags['network'] ?? 'Public Network')
+                  .toString()
+                  .trim();
+          final addressParts = [
+            tags['addr:street'],
+            tags['addr:city'],
+          ].where((p) => p != null && p.toString().trim().isNotEmpty).toList();
+          final connectors = <String>[];
+          if (tags.containsKey('socket:type2') ||
+              tags.containsKey('socket:type2_combo')) {
+            if (tags.containsKey('socket:type2_combo')) {
+              connectors.add('CCS2');
+            }
+            if (tags.containsKey('socket:type2')) {
+              connectors.add('Type 2 AC');
+            }
+          }
+          if (tags.containsKey('socket:chademo')) connectors.add('CHAdeMO');
+          if (connectors.isEmpty) connectors.add('Type 2 AC');
+
+          stations.add(
+            EvChargingStation(
+              id: 'osm-${el['id'] ?? '${elLat}_$elLng'}',
+              name: name.isEmpty ? 'Public EV Charger' : name,
+              operatorName: operatorName,
+              address: addressParts.join(', '),
+              latitude: elLat,
+              longitude: elLng,
+              connectorTypes: connectors,
+              powerKw: EvChargingStation._parseDouble(tags['maxpower']),
+              vehicleTypes: const ['2-Wheeler', '4-Wheeler'],
+              is24x7: tags['opening_hours']?.toString() == '24/7',
+              source: 'overpass',
+            ),
+          );
+        }
+
+        return _recalculateDistances(stations, distanceOrigin);
+      } catch (_) {
+        // Try next mirror
+      }
+    }
+    return null;
+  }
 
   String _stationCacheKey(EvChargingStation s) =>
       s.id.isNotEmpty ? s.id : '${s.latitude}_${s.longitude}';
@@ -480,6 +608,11 @@ class EvChargingService {
 
   Future<({List<EvChargingStation>? stations, String? error})>
       _fetchFromBackend(Position pos, double radiusKm) async {
+    final cached = _getCachedRegion(pos.latitude, pos.longitude, radiusKm);
+    if (cached != null) {
+      return (stations: _recalculateDistances(cached, pos), error: null);
+    }
+
     try {
       final uri = Uri.parse(
         '${ApiConfig.baseUrl}/ev-stations/nearby?lat=${pos.latitude}&lng=${pos.longitude}&radius=$radiusKm',
@@ -488,7 +621,31 @@ class EvChargingService {
       if (resp.statusCode == 200) {
         final parsed = _parsePayload(resp.body, pos);
         final withRoadDistances = await _applyOsrmRoadDistances(parsed, pos);
+        _saveCachedRegion(
+          pos.latitude,
+          pos.longitude,
+          radiusKm,
+          withRoadDistances,
+        );
         return (stations: withRoadDistances, error: null);
+      }
+      if (resp.statusCode == 429) {
+        final fallback = await _fetchFromOverpassFallback(
+          pos.latitude,
+          pos.longitude,
+          radiusKm,
+          pos,
+        );
+        if (fallback != null && fallback.isNotEmpty) {
+          _saveCachedRegion(pos.latitude, pos.longitude, radiusKm, fallback);
+          return (stations: fallback, error: null);
+        }
+        if (_lastSuccessfulStations.isNotEmpty) {
+          return (
+            stations: _recalculateDistances(_lastSuccessfulStations, pos),
+            error: null,
+          );
+        }
       }
       return (stations: null, error: 'Backend returned HTTP ${resp.statusCode}');
     } catch (e) {
@@ -503,6 +660,8 @@ class EvChargingService {
     double? userGpsLat,
     double? userGpsLng,
   }) async {
+    final originLat = userGpsLat ?? centerLat;
+    final originLng = userGpsLng ?? centerLng;
     final centerPos = Position(
       latitude: centerLat,
       longitude: centerLng,
@@ -515,29 +674,39 @@ class EvChargingService {
       speed: 0,
       speedAccuracy: 0,
     );
+    final originPos = userGpsLat != null && userGpsLng != null
+        ? Position(
+            latitude: originLat,
+            longitude: originLng,
+            timestamp: DateTime.now(),
+            accuracy: 10,
+            altitude: 0,
+            altitudeAccuracy: 0,
+            heading: 0,
+            headingAccuracy: 0,
+            speed: 0,
+            speedAccuracy: 0,
+          )
+        : centerPos;
+
+    final cached = _getCachedRegion(centerLat, centerLng, radiusKm);
+    if (cached != null) {
+      return EvChargingResult(
+        stations: _recalculateDistances(cached, originPos),
+        usedGps: true,
+        locationStatus: GarageLocationStatus.ready,
+        locationNote: 'EV chargers in map area',
+        userLat: originLat,
+        userLng: originLng,
+      );
+    }
+
     try {
       final uri = Uri.parse(
         '${ApiConfig.baseUrl}/ev-stations/nearby?lat=$centerLat&lng=$centerLng&radius=$radiusKm',
       );
       final resp = await http.get(uri).timeout(const Duration(seconds: 20));
       if (resp.statusCode == 200) {
-        final originLat = userGpsLat ?? centerLat;
-        final originLng = userGpsLng ?? centerLng;
-        final originPos = userGpsLat != null && userGpsLng != null
-            ? Position(
-                latitude: originLat,
-                longitude: originLng,
-                timestamp: DateTime.now(),
-                accuracy: 10,
-                altitude: 0,
-                altitudeAccuracy: 0,
-                heading: 0,
-                headingAccuracy: 0,
-                speed: 0,
-                speedAccuracy: 0,
-              )
-            : centerPos;
-
         final decoded = jsonDecode(resp.body);
         final raw = decoded is Map<String, dynamic> ? decoded['stations'] : null;
         final list = raw is List
@@ -566,6 +735,7 @@ class EvChargingService {
           );
 
         final withRoad = await _applyOsrmRoadDistances(recalc, originPos);
+        _saveCachedRegion(centerLat, centerLng, radiusKm, withRoad);
         return EvChargingResult(
           stations: withRoad,
           usedGps: true,
@@ -575,14 +745,45 @@ class EvChargingService {
           userLng: originLng,
         );
       }
+
+      if (resp.statusCode == 429) {
+        final fallback = await _fetchFromOverpassFallback(
+          centerLat,
+          centerLng,
+          radiusKm,
+          originPos,
+        );
+        if (fallback != null && fallback.isNotEmpty) {
+          _saveCachedRegion(centerLat, centerLng, radiusKm, fallback);
+          return EvChargingResult(
+            stations: fallback,
+            usedGps: true,
+            locationStatus: GarageLocationStatus.ready,
+            locationNote: 'EV chargers in map area',
+            userLat: originLat,
+            userLng: originLng,
+          );
+        }
+        if (_lastSuccessfulStations.isNotEmpty) {
+          return EvChargingResult(
+            stations: _recalculateDistances(_lastSuccessfulStations, originPos),
+            usedGps: true,
+            locationStatus: GarageLocationStatus.ready,
+            locationNote: 'Showing cached EV chargers',
+            userLat: originLat,
+            userLng: originLng,
+          );
+        }
+      }
+
       return EvChargingResult(
         stations: const [],
         usedGps: true,
         hasError: true,
         locationStatus: GarageLocationStatus.ready,
         locationNote: 'Backend returned HTTP ${resp.statusCode}',
-        userLat: userGpsLat ?? centerLat,
-        userLng: userGpsLng ?? centerLng,
+        userLat: originLat,
+        userLng: originLng,
       );
     } catch (e) {
       return EvChargingResult(
@@ -591,8 +792,8 @@ class EvChargingService {
         hasError: true,
         locationStatus: GarageLocationStatus.ready,
         locationNote: 'Backend error: $e',
-        userLat: userGpsLat ?? centerLat,
-        userLng: userGpsLng ?? centerLng,
+        userLat: originLat,
+        userLng: originLng,
       );
     }
   }
