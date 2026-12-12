@@ -173,7 +173,13 @@ class _MainShellState extends State<MainShell> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
 
-        // 1. If on Compare (1) or SOS Garages (2), go back to Explore Home (0) first
+        // 0. If any sub-screen (e.g., EV Charging) is pushed on the Navigator, pop it first
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+          return;
+        }
+
+        // 1. If on Used (1), Compare (2), or SOS Garages (3), go back to Explore Home (0) first
         if (_currentIndex != 0) {
           setState(() => _currentIndex = 0);
           return;
