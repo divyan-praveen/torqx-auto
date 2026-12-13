@@ -53,7 +53,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     super.dispose();
   }
 
-  Future<void> refresh() => _load();
+  Future<void> refresh() => _load(forceRefresh: true);
 
   Future<void> _loadUnreadCount() async {
     if (!await AuthService.instance.isSignedIn()) {
@@ -68,7 +68,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     } catch (_) {}
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -77,6 +77,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
       final items = await UsedMarketplaceService.instance.fetchListings(
         category: widget.category,
         search: _searchCtrl.text,
+        forceRefresh: forceRefresh,
       );
       if (mounted) {
         setState(() {
@@ -219,7 +220,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
             ),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: _load,
+              onRefresh: () => _load(forceRefresh: true),
               child: _loading
                   ? const Center(
                       child: TorqxMuscleCarLoader(

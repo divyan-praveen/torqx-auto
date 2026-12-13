@@ -15,6 +15,15 @@ class UsedMarketplaceService {
   UsedMarketplaceService._();
   static final UsedMarketplaceService instance = UsedMarketplaceService._();
 
+  static const Duration _cacheTtl = Duration(seconds: 30);
+  final Map<String, _CachedListings> _listingsCache = {};
+  _CachedListings? _myListingsCache;
+
+  void invalidateListingsCache() {
+    _listingsCache.clear();
+    _myListingsCache = null;
+  }
+
   Future<List<UsedVehicleListing>> fetchListings({
     String? category,
     String? city,
@@ -29,6 +38,7 @@ class UsedMarketplaceService {
     String? search,
     String sort = 'newest',
     int page = 1,
+    bool forceRefresh = false,
   }) async {
     final params = <String, String>{
       'sort': sort,
@@ -48,13 +58,23 @@ class UsedMarketplaceService {
     if (search != null && search.trim().isNotEmpty) params['search'] = search.trim();
 
     final uri = Uri.parse('${ApiConfig.baseUrl}/used-vehicles').replace(queryParameters: params);
+    final cacheKey = uri.toString();
+    if (!forceRefresh) {
+      final cached = _listingsCache[cacheKey];
+      if (cached != null && DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
+        return cached.items;
+      }
+    }
+
     final res = await http.get(uri, headers: await AuthService.instance.authHeaders());
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load listings');
     }
     final list = (data['listings'] as List?) ?? [];
-    return list.map((e) => UsedVehicleListing.fromJson(e as Map<String, dynamic>)).toList();
+    final items = list.map((e) => UsedVehicleListing.fromJson(e as Map<String, dynamic>)).toList();
+    _listingsCache[cacheKey] = _CachedListings(items: items, fetchedAt: DateTime.now());
+    return items;
   }
 
   Future<UsedVehicleListing> fetchListingDetail(int id) async {
@@ -69,7 +89,13 @@ class UsedMarketplaceService {
     return UsedVehicleListing.fromJson(data['listing'] as Map<String, dynamic>);
   }
 
-  Future<List<UsedVehicleListing>> fetchMyListings() async {
+  Future<List<UsedVehicleListing>> fetchMyListings({bool forceRefresh = false}) async {
+    if (!forceRefresh) {
+      final cached = _myListingsCache;
+      if (cached != null && DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
+        return cached.items;
+      }
+    }
     final res = await http.get(
       Uri.parse('${ApiConfig.baseUrl}/used-vehicles/mine'),
       headers: await AuthService.instance.authHeaders(),
@@ -79,7 +105,9 @@ class UsedMarketplaceService {
       throw Exception(data['message'] ?? 'Failed to load your listings');
     }
     final list = (data['listings'] as List?) ?? [];
-    return list.map((e) => UsedVehicleListing.fromJson(e as Map<String, dynamic>)).toList();
+    final items = list.map((e) => UsedVehicleListing.fromJson(e as Map<String, dynamic>)).toList();
+    _myListingsCache = _CachedListings(items: items, fetchedAt: DateTime.now());
+    return items;
   }
 
   Future<Map<String, dynamic>?> lookupVehiclePlate(String plate) async {
@@ -237,6 +265,7 @@ class UsedMarketplaceService {
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to publish listing');
     }
+    invalidateListingsCache();
     return UsedVehicleListing.fromJson(data['listing'] as Map<String, dynamic>);
   }
 
@@ -252,6 +281,7 @@ class UsedMarketplaceService {
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to update listing');
     }
+    invalidateListingsCache();
     return UsedVehicleListing.fromJson(data['listing'] as Map<String, dynamic>);
   }
 
@@ -264,6 +294,7 @@ class UsedMarketplaceService {
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to renew listing');
     }
+    invalidateListingsCache();
   }
 
   Future<void> updateListingStatus(int id, String status, {String? soldVia}) async {
@@ -279,6 +310,7 @@ class UsedMarketplaceService {
     if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to update status');
     }
+    invalidateListingsCache();
   }
 
   // ── Dealerships & Multi-Branch ──
@@ -436,4 +468,11 @@ class UsedMarketplaceService {
     }
     return UsedChatMessage.fromJson(data['message'] as Map<String, dynamic>);
   }
+}
+
+class _CachedListings {
+  final List<UsedVehicleListing> items;
+  final DateTime fetchedAt;
+
+  const _CachedListings({required this.items, required this.fetchedAt});
 }

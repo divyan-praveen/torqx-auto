@@ -19,148 +19,24 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
   int _tenureMonths = 60;
 
   Future<void> _openEditVehiclePriceDialog() async {
-    final ctrl = TextEditingController(
-      text: (_vehiclePriceLakh * 100000).round().toString(),
-    );
     final result = await showDialog<double>(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Enter Vehicle Price',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF111827),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Type exact on-road or ex-showroom price in ₹ Rupees.',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  labelText: 'Price (₹ Rupees)',
-                  prefixText: '₹ ',
-                  hintText: 'e.g. 1250000',
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF0038A8),
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: const [
-                  ('₹1L', 100000),
-                  ('₹5L', 500000),
-                  ('₹10L', 1000000),
-                  ('₹25L', 2500000),
-                  ('₹60L', 6000000),
-                ].map((preset) {
-                  return ActionChip(
-                    label: Text(
-                      preset.$1,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0038A8),
-                      ),
-                    ),
-                    backgroundColor: const Color(0xFFEEF2FF),
-                    side: BorderSide.none,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    onPressed: () {
-                      ctrl.text = '${preset.$2}';
-                      ctrl.selection = TextSelection.fromPosition(
-                        TextPosition(offset: ctrl.text.length),
-                      );
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        final rupees = int.tryParse(ctrl.text.trim()) ?? 0;
-                        if (rupees > 0) {
-                          Navigator.of(ctx).pop(rupees / 100000.0);
-                        }
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0038A8),
-                        minimumSize: const Size.fromHeight(44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text('Apply'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+      builder: (ctx) => _EditVehiclePriceDialog(
+        initialPriceRupees: (_vehiclePriceLakh * 100000).round(),
       ),
     );
-    ctrl.dispose();
     if (result != null && result > 0 && mounted) {
-      setState(() => _vehiclePriceLakh = result);
+      setState(() {
+        _vehiclePriceLakh = result.clamp(0.5, 60.0);
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final totalRupees = _vehiclePriceLakh * 100000;
-    final downRupees = totalRupees * _downPaymentPct / 100;
-    final downPaymentLakh = downRupees / 100000;
+    final downRupees = (totalRupees * _downPaymentPct / 100).clamp(0.0, totalRupees);
+    final downPaymentLakh = (downRupees / 100000).clamp(0.0, _vehiclePriceLakh);
     final loanAmount = totalRupees - downRupees;
     final principalLakh = loanAmount / 100000;
     final r = _interestRate / 12 / 100;
@@ -502,6 +378,164 @@ class _BreakdownCell extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _EditVehiclePriceDialog extends StatefulWidget {
+  final int initialPriceRupees;
+
+  const _EditVehiclePriceDialog({required this.initialPriceRupees});
+
+  @override
+  State<_EditVehiclePriceDialog> createState() =>
+      _EditVehiclePriceDialogState();
+}
+
+class _EditVehiclePriceDialogState extends State<_EditVehiclePriceDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialPriceRupees.toString());
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final rupees = int.tryParse(_ctrl.text.trim()) ?? 0;
+    if (rupees > 0) {
+      Navigator.of(context).pop(rupees / 100000.0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter Vehicle Price',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF111827),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Type exact on-road or ex-showroom price in ₹ Rupees.',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _ctrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onSubmitted: (_) => _apply(),
+              decoration: InputDecoration(
+                labelText: 'Price (₹ Rupees)',
+                prefixText: '₹ ',
+                hintText: 'e.g. 1250000',
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF0038A8),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: const [
+                ('₹1L', 100000),
+                ('₹5L', 500000),
+                ('₹10L', 1000000),
+                ('₹25L', 2500000),
+                ('₹60L', 6000000),
+              ].map((preset) {
+                return ActionChip(
+                  label: Text(
+                    preset.$1,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0038A8),
+                    ),
+                  ),
+                  backgroundColor: const Color(0xFFEEF2FF),
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  onPressed: () {
+                    _ctrl.text = '${preset.$2}';
+                    _ctrl.selection = TextSelection.fromPosition(
+                      TextPosition(offset: _ctrl.text.length),
+                    );
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _apply,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0038A8),
+                      minimumSize: const Size.fromHeight(44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Apply'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

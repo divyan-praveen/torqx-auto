@@ -35,13 +35,15 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final items = await UsedMarketplaceService.instance.fetchMyListings();
+      final items = await UsedMarketplaceService.instance.fetchMyListings(
+        forceRefresh: forceRefresh,
+      );
       if (mounted) {
         setState(() {
           _all = items;
@@ -431,7 +433,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
       );
     }
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => _load(forceRefresh: true),
       child: ListView.builder(
         padding: const EdgeInsets.all(14),
         itemCount: items.length,
