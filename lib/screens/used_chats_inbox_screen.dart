@@ -1,7 +1,13 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
+import '../config/api_config.dart';
 import '../models/used_marketplace_models.dart';
+import '../services/auth_service.dart';
+import '../services/push_notification_service.dart';
 import '../services/used_marketplace_service.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'used_chat_thread_screen.dart';
@@ -84,6 +90,52 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
     }
   }
 
+  Future<void> _triggerDelayedTestPush() async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Close app or lock screen now — test alert arrives in 5s',
+          ),
+          duration: Duration(seconds: 4),
+        ),
+      );
+
+    try {
+      await PushNotificationService.syncTokenWithBackend();
+      final res = await http
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/users/test-push'),
+            headers: await AuthService.instance.authHeaders(),
+            body: jsonEncode({'delaySeconds': 5}),
+          )
+          .timeout(const Duration(seconds: 20));
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+        if (!mounted) return;
+        final diag =
+            'hasToken=${data['hasToken']}, firebaseReady=${data['firebaseReady']}, error=${data['error'] ?? res.body}';
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Test push failed: $diag'),
+              duration: const Duration(seconds: 6),
+            ),
+          );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Test push error: $e')),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -93,6 +145,21 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
           'Marketplace Inbox',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'test_push') {
+                _triggerDelayedTestPush();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(
+                value: 'test_push',
+                child: Text('Test Push Notification (5s)'),
+              ),
+            ],
+          ),
+        ],
       ),
       body: _loading
           ? const Center(

@@ -17,6 +17,7 @@ import 'services/used_marketplace_service.dart';
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
+  debugPrint('[FCM Background] Received: ${message.messageId}');
 }
 
 void main() async {

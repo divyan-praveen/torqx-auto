@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "683326533209",
+    "project_id": "torqx-auto-push",
+    "storage_bucket": "torqx-auto-push.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:683326533209:android:ce71041533f16df15c0b48",
+        "android_client_info": {
+          "package_name": "com.torqx.consumer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCLxtf8JJ2lbBEO81ZBy0vxKaz4KGBx69s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -128,24 +128,27 @@ class PushNotificationService {
 
   static Future<void> syncTokenWithBackend() async {
     if (!_firebaseInitialized || kIsWeb) return;
+    int? userId;
     try {
       if (!await AuthService.instance.isSignedIn()) return;
+      final user = await AuthService.instance.getUser();
+      userId = user?.id;
       final token = await FirebaseMessaging.instance.getToken();
       if (token == null || token.isEmpty) {
-        debugPrint('[FCM] Token unavailable (null/empty)');
+        debugPrint('[FCM] User=$userId TokenSynced=false (token null/empty)');
         return;
       }
-      await _sendTokenToServer(token);
+      final synced = await _sendTokenToServer(token);
       final prefix = token.length > 16 ? token.substring(0, 16) : token;
-      debugPrint('[FCM] Token synced: $prefix...');
+      debugPrint('[FCM] User=$userId TokenSynced=$synced ($prefix...)');
     } catch (e) {
-      debugPrint('[FCM] Token sync error: $e');
+      debugPrint('[FCM] User=$userId TokenSynced=false ($e)');
     }
   }
 
-  static Future<void> _sendTokenToServer(String fcmToken) async {
+  static Future<bool> _sendTokenToServer(String fcmToken) async {
     try {
-      if (!await AuthService.instance.isSignedIn()) return;
+      if (!await AuthService.instance.isSignedIn()) return false;
       final res = await http
           .post(
             Uri.parse('${ApiConfig.baseUrl}/users/fcm-token'),
@@ -155,9 +158,12 @@ class PushNotificationService {
           .timeout(const Duration(seconds: 15));
       if (res.statusCode < 200 || res.statusCode >= 300) {
         debugPrint('[FCM] Token sync HTTP ${res.statusCode}: ${res.body}');
+        return false;
       }
+      return true;
     } catch (e) {
       debugPrint('[FCM] Failed to sync token to backend: $e');
+      return false;
     }
   }
 
