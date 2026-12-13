@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +9,7 @@ import 'screens/sos_garages_screen.dart';
 import 'screens/used_marketplace_screen.dart';
 import 'services/auth_service.dart';
 import 'services/push_notification_service.dart';
+import 'services/used_marketplace_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -145,6 +148,68 @@ class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   String _activeCategory = 'car';
   DateTime? _lastBackPressTime;
+  Timer? _unreadPollTimer;
+  int? _lastUnreadCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkUnreadChats();
+    _unreadPollTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _checkUnreadChats(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _unreadPollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkUnreadChats() async {
+    if (!await AuthService.instance.isSignedIn()) {
+      _lastUnreadCount = null;
+      return;
+    }
+    try {
+      final res = await UsedMarketplaceService.instance.fetchChats();
+      final totalUnread =
+          res.buying.fold<int>(0, (s, c) => s + c.buyerUnreadCount) +
+          res.selling.fold<int>(0, (s, c) => s + c.sellerUnreadCount);
+
+      if (_lastUnreadCount != null &&
+          totalUnread > _lastUnreadCount! &&
+          PushNotificationService.activeChatId == null) {
+        final unreadThreads = [
+          ...res.selling.where((c) => c.sellerUnreadCount > 0),
+          ...res.buying.where((c) => c.buyerUnreadCount > 0),
+        ];
+        final latest = unreadThreads.isNotEmpty ? unreadThreads.first : null;
+        final vehicleTitle = latest == null
+            ? ''
+            : [
+                if (latest.mfgYear > 0) '${latest.mfgYear}',
+                if (latest.brand.isNotEmpty) latest.brand,
+                if (latest.modelName.isNotEmpty) latest.modelName,
+              ].join(' ');
+        await PushNotificationService.showLocalChatAlert(
+          chatId: latest?.id,
+          title: vehicleTitle.isNotEmpty
+              ? vehicleTitle
+              : 'New Marketplace Message',
+          body: (latest?.lastMessageText?.isNotEmpty ?? false)
+              ? latest!.lastMessageText!
+              : 'You have $totalUnread unread chat message${totalUnread == 1 ? '' : 's'}.',
+          data: {
+            'type': 'used_chat',
+            if (latest != null) 'chat_id': '${latest.id}',
+          },
+        );
+      }
+      _lastUnreadCount = totalUnread;
+    } catch (_) {}
+  }
 
   void _openSosTab() {
     setState(() => _currentIndex = 3);

@@ -18,31 +18,25 @@ class PushNotificationService {
       GlobalKey<NavigatorState>();
 
   static int? activeChatId;
-  static bool _initialized = false;
+  static bool _firebaseInitialized = false;
+  static bool _localInitialized = false;
 
   static const AndroidNotificationChannel _chatChannel =
       AndroidNotificationChannel(
-    'torqx_chat_channel',
-    'Marketplace Chat Messages',
-    description: 'Notifications for buyer & seller messages and offers.',
-    importance: Importance.high,
+    'torqx_chat_alerts_v2',
+    'Buyer Enquiries & Chat',
+    description: 'High-priority notifications for buyer enquiries and chat messages.',
+    importance: Importance.max,
+    playSound: true,
+    enableVibration: true,
   );
 
   static final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
-  static Future<void> init() async {
-    if (_initialized || kIsWeb) return;
-
-    try {
-      await Firebase.initializeApp();
-    } catch (_) {
-      // Firebase not configured on this build; skip FCM gracefully.
-      return;
-    }
-
-    _initialized = true;
-
+  static Future<void> _ensureLocalNotificationsInitialized() async {
+    if (_localInitialized || kIsWeb) return;
+    _localInitialized = true;
     try {
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
       const darwinInit = DarwinInitializationSettings();
@@ -68,7 +62,27 @@ class PushNotificationService {
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(_chatChannel);
+    } catch (e) {
+      debugPrint('[PushNotificationService] Local notifications init error: $e');
+    }
+  }
 
+  static Future<void> init() async {
+    if (kIsWeb) return;
+
+    await _ensureLocalNotificationsInitialized();
+    if (_firebaseInitialized) return;
+
+    try {
+      final app = await Firebase.initializeApp();
+      _firebaseInitialized = true;
+      debugPrint('[PushNotificationService] Firebase.initializeApp() succeeded: ${app.name}');
+    } catch (e) {
+      debugPrint('[PushNotificationService] Firebase.initializeApp() failed: $e');
+      return;
+    }
+
+    try {
       await FirebaseMessaging.instance.requestPermission(
         alert: true,
         badge: true,
@@ -83,6 +97,7 @@ class PushNotificationService {
       );
 
       FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+        debugPrint('[PushNotificationService] FCM token refreshed (len=${token.length})');
         _sendTokenToServer(token);
       });
 
@@ -99,18 +114,26 @@ class PushNotificationService {
       }
 
       await syncTokenWithBackend();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PushNotificationService] FCM setup error: $e');
+    }
   }
 
   static Future<void> syncTokenWithBackend() async {
-    if (!_initialized || kIsWeb) return;
+    if (!_firebaseInitialized || kIsWeb) return;
     try {
       if (!await AuthService.instance.isSignedIn()) return;
       final token = await FirebaseMessaging.instance.getToken();
+      debugPrint(
+        '[PushNotificationService] FirebaseMessaging.getToken(): '
+        '${token != null && token.isNotEmpty ? 'ok (len=${token.length})' : 'null/empty'}',
+      );
       if (token != null && token.isNotEmpty) {
         await _sendTokenToServer(token);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PushNotificationService] FirebaseMessaging.getToken() error: $e');
+    }
   }
 
   static Future<void> _sendTokenToServer(String fcmToken) async {
@@ -123,7 +146,45 @@ class PushNotificationService {
             body: jsonEncode({'fcm_token': fcmToken}),
           )
           .timeout(const Duration(seconds: 15));
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PushNotificationService] Failed to sync token to backend: $e');
+    }
+  }
+
+  static Future<void> showLocalChatAlert({
+    int? chatId,
+    required String title,
+    required String body,
+    Map<String, dynamic> data = const {},
+  }) async {
+    if (kIsWeb) return;
+    if (chatId != null && activeChatId == chatId) return;
+    if (body.isEmpty && title.isEmpty) return;
+
+    await _ensureLocalNotificationsInitialized();
+    await _localNotifications.show(
+      chatId ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      title,
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _chatChannel.id,
+          _chatChannel.name,
+          channelDescription: _chatChannel.description,
+          importance: Importance.max,
+          priority: Priority.high,
+          playSound: true,
+          enableVibration: true,
+          icon: '@mipmap/ic_launcher',
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      ),
+      payload: jsonEncode(data),
+    );
   }
 
   static void _onForegroundMessage(RemoteMessage message) {
@@ -136,24 +197,11 @@ class PushNotificationService {
     final notification = message.notification;
     final title = notification?.title ?? data['title']?.toString() ?? 'TorqX Auto';
     final body = notification?.body ?? data['body']?.toString() ?? '';
-    if (body.isEmpty && title.isEmpty) return;
-
-    _localNotifications.show(
-      chatId ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title,
-      body,
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          _chatChannel.id,
-          _chatChannel.name,
-          channelDescription: _chatChannel.description,
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@mipmap/ic_launcher',
-        ),
-        iOS: const DarwinNotificationDetails(),
-      ),
-      payload: jsonEncode(data),
+    showLocalChatAlert(
+      chatId: chatId,
+      title: title,
+      body: body,
+      data: data,
     );
   }
 
