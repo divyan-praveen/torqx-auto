@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,8 +14,21 @@ import 'services/auth_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/used_marketplace_service.dart';
 
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb) {
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      debugPrint('[FCM] Firebase.initializeApp() in main failed: $e');
+    }
+  }
   await AuthService.instance.init();
   await PushNotificationService.init();
   runApp(const TorqXAutoApp());
@@ -154,11 +170,18 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    _syncPushTokenOnStart();
     _checkUnreadChats();
     _unreadPollTimer = Timer.periodic(
       const Duration(seconds: 15),
       (_) => _checkUnreadChats(),
     );
+  }
+
+  Future<void> _syncPushTokenOnStart() async {
+    if (await AuthService.instance.isSignedIn()) {
+      await PushNotificationService.syncTokenWithBackend();
+    }
   }
 
   @override

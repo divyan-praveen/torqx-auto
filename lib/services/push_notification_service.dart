@@ -24,7 +24,7 @@ class PushNotificationService {
   static const AndroidNotificationChannel _chatChannel =
       AndroidNotificationChannel(
     'torqx_chat_alerts_v2',
-    'Buyer Enquiries & Chat',
+    'Marketplace Messages',
     description: 'High-priority notifications for buyer enquiries and chat messages.',
     importance: Importance.max,
     playSound: true,
@@ -74,11 +74,13 @@ class PushNotificationService {
     if (_firebaseInitialized) return;
 
     try {
-      final app = await Firebase.initializeApp();
+      final app = Firebase.apps.isNotEmpty
+          ? Firebase.app()
+          : await Firebase.initializeApp();
       _firebaseInitialized = true;
-      debugPrint('[PushNotificationService] Firebase.initializeApp() succeeded: ${app.name}');
+      debugPrint('[FCM] Firebase.initializeApp() succeeded: ${app.name}');
     } catch (e) {
-      debugPrint('[PushNotificationService] Firebase.initializeApp() failed: $e');
+      debugPrint('[FCM] Firebase.initializeApp() failed: $e');
       return;
     }
 
@@ -88,6 +90,11 @@ class PushNotificationService {
         badge: true,
         sound: true,
       );
+
+      await _localNotifications
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
 
       await FirebaseMessaging.instance
           .setForegroundNotificationPresentationOptions(
@@ -124,30 +131,33 @@ class PushNotificationService {
     try {
       if (!await AuthService.instance.isSignedIn()) return;
       final token = await FirebaseMessaging.instance.getToken();
-      debugPrint(
-        '[PushNotificationService] FirebaseMessaging.getToken(): '
-        '${token != null && token.isNotEmpty ? 'ok (len=${token.length})' : 'null/empty'}',
-      );
-      if (token != null && token.isNotEmpty) {
-        await _sendTokenToServer(token);
+      if (token == null || token.isEmpty) {
+        debugPrint('[FCM] Token unavailable (null/empty)');
+        return;
       }
+      await _sendTokenToServer(token);
+      final prefix = token.length > 16 ? token.substring(0, 16) : token;
+      debugPrint('[FCM] Token synced: $prefix...');
     } catch (e) {
-      debugPrint('[PushNotificationService] FirebaseMessaging.getToken() error: $e');
+      debugPrint('[FCM] Token sync error: $e');
     }
   }
 
   static Future<void> _sendTokenToServer(String fcmToken) async {
     try {
       if (!await AuthService.instance.isSignedIn()) return;
-      await http
+      final res = await http
           .post(
             Uri.parse('${ApiConfig.baseUrl}/users/fcm-token'),
             headers: await AuthService.instance.authHeaders(),
             body: jsonEncode({'fcm_token': fcmToken}),
           )
           .timeout(const Duration(seconds: 15));
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        debugPrint('[FCM] Token sync HTTP ${res.statusCode}: ${res.body}');
+      }
     } catch (e) {
-      debugPrint('[PushNotificationService] Failed to sync token to backend: $e');
+      debugPrint('[FCM] Failed to sync token to backend: $e');
     }
   }
 
