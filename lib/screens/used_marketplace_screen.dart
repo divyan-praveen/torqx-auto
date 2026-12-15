@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../models/used_marketplace_models.dart';
@@ -24,9 +25,11 @@ class UsedMarketplaceScreen extends StatefulWidget {
 
 class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   final _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
   Timer? _debounce;
 
   bool _loading = true;
+  bool _showSearchBar = true;
   String? _error;
   List<UsedVehicleListing> _listings = [];
   int _unreadCount = 0;
@@ -34,6 +37,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollCtrl.addListener(_onScroll);
     _load();
     _loadUnreadCount();
   }
@@ -42,6 +46,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   void didUpdateWidget(covariant UsedMarketplaceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.category != widget.category) {
+      _showSearchBar = true;
       _load();
     }
   }
@@ -49,8 +54,27 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _scrollCtrl.removeListener(_onScroll);
+    _scrollCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final pos = _scrollCtrl.position;
+    if (_searchCtrl.text.isNotEmpty || pos.pixels <= 12) {
+      if (!_showSearchBar) {
+        setState(() => _showSearchBar = true);
+      }
+      return;
+    }
+    final dir = pos.userScrollDirection;
+    if (dir == ScrollDirection.reverse && _showSearchBar) {
+      setState(() => _showSearchBar = false);
+    } else if (dir == ScrollDirection.forward && !_showSearchBar) {
+      setState(() => _showSearchBar = true);
+    }
   }
 
   Future<void> refresh() => _load(forceRefresh: true);
@@ -187,33 +211,50 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-              child: TextField(
-                controller: _searchCtrl,
-                onChanged: (_) {
-                  _debounce?.cancel();
-                  _debounce = Timer(const Duration(milliseconds: 350), _load);
-                },
-                decoration: InputDecoration(
-                  hintText: isBike
-                      ? 'Search bike brand, model, city...'
-                      : 'Search car brand, model, city...',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  isDense: true,
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
+            ClipRect(
+              child: AnimatedAlign(
+                alignment: Alignment.topCenter,
+                heightFactor: (_showSearchBar ||
+                        _searchCtrl.text.isNotEmpty ||
+                        _loading ||
+                        _error != null ||
+                        _listings.isEmpty)
+                    ? 1.0
+                    : 0.0,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (_) {
+                      if (_searchCtrl.text.isNotEmpty && !_showSearchBar) {
+                        setState(() => _showSearchBar = true);
+                      }
+                      _debounce?.cancel();
+                      _debounce = Timer(const Duration(milliseconds: 350), _load);
+                    },
+                    decoration: InputDecoration(
+                      hintText: isBike
+                          ? 'Search bike brand, model, city...'
+                          : 'Search car brand, model, city...',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      isDense: true,
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -277,6 +318,8 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                               ],
                             )
                           : ListView.builder(
+                              controller: _scrollCtrl,
+                              physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.fromLTRB(14, 4, 14, 90),
                               itemCount: _listings.length,
                               itemBuilder: (ctx, i) => _UsedListingCard(
