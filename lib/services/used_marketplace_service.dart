@@ -66,9 +66,12 @@ class UsedMarketplaceService {
       }
     }
 
-    final res = await http.get(uri, headers: await AuthService.instance.authHeaders());
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final res = await _getWithEdgeRetry(
+      uri,
+      headers: await AuthService.instance.authHeaders(json: false),
+    );
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load listings');
     }
     final list = (data['listings'] as List?) ?? [];
@@ -78,12 +81,12 @@ class UsedMarketplaceService {
   }
 
   Future<UsedVehicleListing> fetchListingDetail(int id) async {
-    final res = await http.get(
+    final res = await _getWithEdgeRetry(
       Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id'),
-      headers: await AuthService.instance.authHeaders(),
+      headers: await AuthService.instance.authHeaders(json: false),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load listing details');
     }
     return UsedVehicleListing.fromJson(data['listing'] as Map<String, dynamic>);
@@ -96,12 +99,12 @@ class UsedMarketplaceService {
         return cached.items;
       }
     }
-    final res = await http.get(
+    final res = await _getWithEdgeRetry(
       Uri.parse('${ApiConfig.baseUrl}/used-vehicles/mine'),
-      headers: await AuthService.instance.authHeaders(),
+      headers: await AuthService.instance.authHeaders(json: false),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load your listings');
     }
     final list = (data['listings'] as List?) ?? [];
@@ -113,9 +116,11 @@ class UsedMarketplaceService {
   Future<Map<String, dynamic>?> lookupVehiclePlate(String plate) async {
     final clean = plate.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
     if (clean.length < 6) return null;
-    final res = await http.get(Uri.parse('${ApiConfig.baseUrl}/vehicle/$clean'));
+    final res = await _getWithEdgeRetry(
+      Uri.parse('${ApiConfig.baseUrl}/vehicle/$clean'),
+    );
     if (res.statusCode != 200) return null;
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final data = _decodeMapResponse(res);
     if (data['success'] == true && data['vehicle'] is Map<String, dynamic>) {
       return data['vehicle'] as Map<String, dynamic>;
     }
@@ -155,7 +160,12 @@ class UsedMarketplaceService {
     try {
       final baseUri = Uri.parse(ApiConfig.baseUrl);
       final healthUri = baseUri.replace(path: '/health', query: null);
-      await http.get(healthUri).timeout(const Duration(seconds: 25));
+      await http
+          .get(
+            healthUri,
+            headers: AuthService.instance.publicHeaders(json: false),
+          )
+          .timeout(const Duration(seconds: 25));
     } catch (_) {
       // Best-effort warmup; proceed even if /health ping fails
     }
@@ -171,6 +181,7 @@ class UsedMarketplaceService {
       final client = http.Client();
       try {
         final req = http.MultipartRequest('POST', uploadUri);
+        req.headers.addAll(AuthService.instance.publicHeaders(json: false));
         req.headers['Connection'] = 'close';
         if (token != null && token.isNotEmpty) {
           req.headers['Authorization'] = 'Bearer $token';
@@ -180,11 +191,8 @@ class UsedMarketplaceService {
         );
         final streamed = await client.send(req).timeout(const Duration(seconds: 45));
         final body = await streamed.stream.bytesToString().timeout(const Duration(seconds: 20));
-        if (body.trim().isEmpty) {
-          throw Exception('Server returned empty response (HTTP ${streamed.statusCode}).');
-        }
-        final data = jsonDecode(body) as Map<String, dynamic>;
-        if (streamed.statusCode < 200 || streamed.statusCode >= 300 || data['success'] != true) {
+        final data = _decodeMapResponse(http.Response(body, streamed.statusCode));
+        if (data['success'] != true) {
           throw Exception(data['message'] ?? 'Photo upload failed');
         }
         final urls = ((data['urls'] as List?) ?? []).map((e) => e.toString()).toList();
@@ -233,24 +241,78 @@ class UsedMarketplaceService {
     return uploadedUrls;
   }
 
-  Map<String, dynamic> _decodeMapResponse(http.Response res) {
+  bool _isHtmlBody(String trimmed) {
+    final lower = trimmed.toLowerCase();
+    return lower.startsWith('<!doctype') ||
+        lower.startsWith('<html') ||
+        trimmed.startsWith('<');
+  }
+
+  bool _shouldRetryEdgeResponse(http.Response res) {
+    final trimmed = res.body.trim();
+    return trimmed.isEmpty ||
+        _isHtmlBody(trimmed) ||
+        res.statusCode == 403 ||
+        res.statusCode == 502 ||
+        res.statusCode == 503;
+  }
+
+  Future<http.Response> _getWithEdgeRetry(
+    Uri uri, {
+    Map<String, String>? headers,
+  }) async {
+    final effectiveHeaders =
+        headers ?? AuthService.instance.publicHeaders(json: false);
+    try {
+      final first = await http
+          .get(uri, headers: effectiveHeaders)
+          .timeout(const Duration(seconds: 25));
+      if (!_shouldRetryEdgeResponse(first)) {
+        return first;
+      }
+    } on TimeoutException {
+      // Retry once after brief delay
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    return http
+        .get(uri, headers: effectiveHeaders)
+        .timeout(const Duration(seconds: 25));
+  }
+
+  dynamic _safeDecodeJson(http.Response res) {
     final trimmed = res.body.trim();
     if (trimmed.isEmpty) {
+      throw Exception('Server is waking up. Please tap Retry in a moment.');
+    }
+    if (_isHtmlBody(trimmed)) {
       throw Exception(
-        'Server returned empty response (HTTP ${res.statusCode}). Please try again.',
+        'Temporary network verification from server. Please tap Retry.',
       );
     }
+    final dynamic decoded;
     try {
-      final decoded = jsonDecode(trimmed);
-      if (decoded is Map<String, dynamic>) {
-        return decoded;
-      }
-      throw Exception('Unexpected server response (HTTP ${res.statusCode}).');
+      decoded = jsonDecode(trimmed);
     } on FormatException {
-      throw Exception(
-        'Invalid server response (HTTP ${res.statusCode}). Please try again.',
-      );
+      throw Exception('Invalid server response. Please tap Retry.');
     }
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      if (decoded is Map) {
+        final msg = decoded['message'] ?? decoded['error'];
+        if (msg != null && msg.toString().trim().isNotEmpty) {
+          throw Exception(msg.toString());
+        }
+      }
+      throw Exception('Request failed (${res.statusCode}). Please try again.');
+    }
+    return decoded;
+  }
+
+  Map<String, dynamic> _decodeMapResponse(http.Response res) {
+    final decoded = _safeDecodeJson(res);
+    if (decoded is Map<String, dynamic>) {
+      return decoded;
+    }
+    throw Exception('Unexpected server response (HTTP ${res.statusCode}).');
   }
 
   Future<UsedVehicleListing> createListing(Map<String, dynamic> payload) async {
@@ -290,8 +352,8 @@ class UsedMarketplaceService {
       Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id/renew'),
       headers: await AuthService.instance.authHeaders(),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to renew listing');
     }
     invalidateListingsCache();
@@ -306,8 +368,8 @@ class UsedMarketplaceService {
         'sold_via': ?soldVia,
       }),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to update status');
     }
     invalidateListingsCache();
@@ -317,12 +379,12 @@ class UsedMarketplaceService {
 
   Future<({DealerProfile? dealer, List<DealerBranch> branches, List<DealerBranch> managedBranches})>
       fetchMyDealership() async {
-    final res = await http.get(
+    final res = await _getWithEdgeRetry(
       Uri.parse('${ApiConfig.baseUrl}/dealers/mine'),
-      headers: await AuthService.instance.authHeaders(),
+      headers: await AuthService.instance.authHeaders(json: false),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load dealership');
     }
     final dealer = data['dealer'] != null
@@ -343,8 +405,8 @@ class UsedMarketplaceService {
       headers: await AuthService.instance.authHeaders(),
       body: jsonEncode(payload),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to register dealership');
     }
   }
@@ -357,8 +419,8 @@ class UsedMarketplaceService {
     final res = branchId != null
         ? await http.put(uri, headers: headers, body: jsonEncode(payload))
         : await http.post(uri, headers: headers, body: jsonEncode(payload));
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to save branch');
     }
   }
@@ -368,9 +430,9 @@ class UsedMarketplaceService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/dealers/$dealerId/storefront').replace(
       queryParameters: branchId != null ? {'branch_id': '$branchId'} : null,
     );
-    final res = await http.get(uri);
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final res = await _getWithEdgeRetry(uri);
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load storefront');
     }
     return (
@@ -396,8 +458,8 @@ class UsedMarketplaceService {
           'initial_message': initialMessage.trim(),
       }),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to start chat');
     }
     return int.tryParse('${data['chat']?['id'] ?? ''}') ?? 0;
@@ -409,9 +471,12 @@ class UsedMarketplaceService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/used-chats').replace(
       queryParameters: branchId != null ? {'branch_id': '$branchId'} : null,
     );
-    final res = await http.get(uri, headers: await AuthService.instance.authHeaders());
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final res = await _getWithEdgeRetry(
+      uri,
+      headers: await AuthService.instance.authHeaders(json: false),
+    );
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load chats');
     }
     return (
@@ -427,9 +492,12 @@ class UsedMarketplaceService {
   Future<List<UsedChatMessage>> fetchChatMessages(int chatId, {int afterId = 0}) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/used-chats/$chatId/messages')
         .replace(queryParameters: {'after_id': '$afterId'});
-    final res = await http.get(uri, headers: await AuthService.instance.authHeaders());
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final res = await _getWithEdgeRetry(
+      uri,
+      headers: await AuthService.instance.authHeaders(json: false),
+    );
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load messages');
     }
     return ((data['messages'] as List?) ?? [])
@@ -450,8 +518,8 @@ class UsedMarketplaceService {
         'content': content.trim(),
       }),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to send message');
     }
     return UsedChatMessage.fromJson(data['message'] as Map<String, dynamic>);
@@ -462,8 +530,8 @@ class UsedMarketplaceService {
       Uri.parse('${ApiConfig.baseUrl}/used-chats/$chatId/share-phone'),
       headers: await AuthService.instance.authHeaders(),
     );
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to share phone');
     }
     return UsedChatMessage.fromJson(data['message'] as Map<String, dynamic>);

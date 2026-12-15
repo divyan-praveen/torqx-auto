@@ -123,10 +123,19 @@ class AuthService {
     await prefs.remove(_userKey);
   }
 
+  static const String _mobileUserAgent =
+      'TorqXAuto/1.0 (Mobile; Android/iOS) AppleWebKit/537.36';
+
+  Map<String, String> publicHeaders({bool json = true}) => {
+        'Accept': 'application/json',
+        if (!kIsWeb) 'User-Agent': _mobileUserAgent,
+        if (json) 'Content-Type': 'application/json',
+      };
+
   Future<Map<String, String>> authHeaders({bool json = true}) async {
     final token = await getToken();
     return {
-      if (json) 'Content-Type': 'application/json',
+      ...publicHeaders(json: json),
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }
@@ -157,7 +166,7 @@ class AuthService {
     final res = await http
         .post(
           Uri.parse('${ApiConfig.baseUrl}/auth/send-login-otp'),
-          headers: {'Content-Type': 'application/json'},
+          headers: publicHeaders(),
           body: jsonEncode({'email': email.trim()}),
         )
         .timeout(_httpTimeout);
@@ -171,7 +180,7 @@ class AuthService {
     final res = await http
         .post(
           Uri.parse('${ApiConfig.baseUrl}/auth/verify-login-otp'),
-          headers: {'Content-Type': 'application/json'},
+          headers: publicHeaders(),
           body: jsonEncode({'email': email.trim(), 'otp': otp.trim()}),
         )
         .timeout(_httpTimeout);
@@ -194,7 +203,7 @@ class AuthService {
     final res = await http
         .post(
           Uri.parse('${ApiConfig.baseUrl}/auth/signup'),
-          headers: {'Content-Type': 'application/json'},
+          headers: publicHeaders(),
           body: jsonEncode({
             'full_name': fullName.trim(),
             'fullName': fullName.trim(),
@@ -229,7 +238,7 @@ class AuthService {
     final res = await http
         .post(
           Uri.parse('${ApiConfig.baseUrl}/auth/google'),
-          headers: {'Content-Type': 'application/json'},
+          headers: publicHeaders(),
           body: jsonEncode({
             'idToken': idToken,
             'role': 'customer',
