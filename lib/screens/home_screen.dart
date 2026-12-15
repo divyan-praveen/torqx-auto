@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
@@ -49,6 +50,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
+  bool _showSearchBar = true;
   List<CatalogModel>? _searchResults;
 
   bool get hasActiveSearchOrFilter =>
@@ -67,11 +70,31 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _scrollController.addListener(_onScroll);
     CatalogDbService.instance.syncVersion.addListener(_onCatalogSynced);
     CatalogDbService.instance.recentVersion.addListener(_loadRecentVehicles);
     _loadFeed();
     // Immediate background sync on cold launch without blocking UI
     CatalogDbService.instance.syncFromServer(force: true);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (_searchController.text.isNotEmpty ||
+        _searchFocusNode.hasFocus ||
+        pos.pixels <= 12) {
+      if (!_showSearchBar) {
+        setState(() => _showSearchBar = true);
+      }
+      return;
+    }
+    final dir = pos.userScrollDirection;
+    if (dir == ScrollDirection.reverse && _showSearchBar) {
+      setState(() => _showSearchBar = false);
+    } else if (dir == ScrollDirection.forward && !_showSearchBar) {
+      setState(() => _showSearchBar = true);
+    }
   }
 
   void _onCatalogSynced() {
@@ -97,6 +120,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     CatalogDbService.instance.syncVersion.removeListener(_onCatalogSynced);
     CatalogDbService.instance.recentVersion.removeListener(_loadRecentVehicles);
     _searchController.dispose();
@@ -127,6 +152,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _onSearchChanged(String value) async {
     final q = value.trim();
+    if (q.isNotEmpty && !_showSearchBar) {
+      setState(() => _showSearchBar = true);
+    }
     if (q.isEmpty) {
       setState(() => _searchResults = null);
       return;
@@ -145,6 +173,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _category = cat;
       _loading = true;
+      _showSearchBar = true;
       _searchController.clear();
       _searchResults = null;
       _popularFilterTabIndex = 0;
@@ -204,7 +233,20 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       body: Column(
         children: [
-          _buildSearchBar(),
+          ClipRect(
+            child: AnimatedAlign(
+              alignment: Alignment.topCenter,
+              heightFactor: (_showSearchBar ||
+                      _searchController.text.isNotEmpty ||
+                      _searchResults != null ||
+                      (_loading && _feed == null))
+                  ? 1.0
+                  : 0.0,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              child: _buildSearchBar(),
+            ),
+          ),
           Expanded(
             child: _searchResults != null
                 ? _buildSearchResults(theme)
@@ -220,6 +262,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           await _loadFeed();
                         },
                         child: ListView(
+                          controller: _scrollController,
+                          physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.only(bottom: 24),
                           children: [
                             _buildSosBanner(),
