@@ -72,6 +72,7 @@ class DealerBranch {
   final String? address;
   final double? latitude;
   final double? longitude;
+  final double? distanceKm;
   final String? branchPhone;
   final bool showBranchPhone;
   final int? managerUserId;
@@ -91,6 +92,7 @@ class DealerBranch {
     this.address,
     this.latitude,
     this.longitude,
+    this.distanceKm,
     this.branchPhone,
     this.showBranchPhone = true,
     this.managerUserId,
@@ -165,6 +167,7 @@ class UsedVehicleListing {
   final String? locality;
   final double? latitude;
   final double? longitude;
+  final double? distanceKm;
   final String? description;
   final List<String> features;
   final List<String> photoUrls;
@@ -217,6 +220,7 @@ class UsedVehicleListing {
     this.locality,
     this.latitude,
     this.longitude,
+    this.distanceKm,
     this.description,
     this.features = const [],
     required this.photoUrls,
@@ -230,6 +234,14 @@ class UsedVehicleListing {
   });
 
   bool get isDealer => sellerType == 'dealer';
+
+  String? get formattedDistance {
+    if (distanceKm == null) return null;
+    if (distanceKm! < 1.0) {
+      return '${(distanceKm! * 1000).round()} m';
+    }
+    return '${distanceKm!.toStringAsFixed(1)} km';
+  }
 
   String get dialableBranchPhone {
     final raw = (branchPhone != null && branchPhone!.trim().isNotEmpty)
@@ -304,6 +316,9 @@ class UsedVehicleListing {
       locality: json['locality']?.toString(),
       latitude: parsedLat,
       longitude: parsedLng,
+      distanceKm: json['distance_km'] != null
+          ? double.tryParse('${json['distance_km']}')
+          : null,
       description: json['description']?.toString(),
       features: _parseStringList(json['features']),
       photoUrls: _parseStringList(json['photo_urls']),

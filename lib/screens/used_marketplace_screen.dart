@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
@@ -33,12 +35,57 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   String? _error;
   List<UsedVehicleListing> _listings = [];
   int _unreadCount = 0;
+  double? _buyerLat;
+  double? _buyerLng;
+  String _sortBy = 'newest';
+  bool _userChangedSort = false;
 
   @override
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
     _load();
+    _initBuyerLocation();
+  }
+
+  Future<void> _initBuyerLocation({bool requestIfDenied = false}) async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) return;
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied && requestIfDenied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm != LocationPermission.whileInUse &&
+          perm != LocationPermission.always) {
+        return;
+      }
+
+      Position? pos;
+      if (!kIsWeb) {
+        try {
+          pos = await Geolocator.getLastKnownPosition();
+        } catch (_) {}
+      }
+      pos ??= await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 5),
+        ),
+      );
+      if (!mounted) return;
+      final hadCoords = _buyerLat != null && _buyerLng != null;
+      setState(() {
+        _buyerLat = pos!.latitude;
+        _buyerLng = pos.longitude;
+        if (!_userChangedSort) {
+          _sortBy = 'nearest';
+        }
+      });
+      if (!hadCoords || _sortBy == 'nearest') {
+        _load(forceRefresh: true);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -131,6 +178,9 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
       final items = await UsedMarketplaceService.instance.fetchListings(
         category: widget.category,
         search: _searchCtrl.text,
+        lat: _buyerLat,
+        lng: _buyerLng,
+        sort: _sortBy,
         forceRefresh: forceRefresh || isDefaultUnfiltered,
       );
       if (mounted) {
@@ -181,6 +231,81 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     if (posted == true) {
       _load();
     }
+  }
+
+  String _sortLabel(String sort) {
+    switch (sort) {
+      case 'nearest':
+        return 'Nearest First';
+      case 'price_asc':
+        return 'Price: Low to High';
+      case 'price_desc':
+        return 'Price: High to Low';
+      case 'km_asc':
+        return 'Lowest KM';
+      case 'newest':
+      default:
+        return 'Newest';
+    }
+  }
+
+  Future<void> _showSortSheet() async {
+    const options = [
+      (key: 'nearest', label: 'Nearest First', icon: Icons.location_on_outlined),
+      (key: 'newest', label: 'Newest', icon: Icons.schedule_rounded),
+      (key: 'price_asc', label: 'Price: Low to High', icon: Icons.arrow_upward_rounded),
+      (key: 'price_desc', label: 'Price: High to Low', icon: Icons.arrow_downward_rounded),
+      (key: 'km_asc', label: 'Lowest KM', icon: Icons.speed_rounded),
+    ];
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Sort Vehicles',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              for (final opt in options)
+                ListTile(
+                  leading: Icon(
+                    opt.icon,
+                    color: _sortBy == opt.key ? const Color(0xFF0038A8) : const Color(0xFF4B5563),
+                  ),
+                  title: Text(
+                    opt.label,
+                    style: TextStyle(
+                      fontWeight: _sortBy == opt.key ? FontWeight.w800 : FontWeight.w500,
+                      color: _sortBy == opt.key ? const Color(0xFF0038A8) : const Color(0xFF111827),
+                    ),
+                  ),
+                  trailing: _sortBy == opt.key
+                      ? const Icon(Icons.check_rounded, color: Color(0xFF0038A8))
+                      : null,
+                  onTap: () => Navigator.pop(ctx, opt.key),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _userChangedSort = true;
+      _sortBy = picked;
+    });
+    if (picked == 'nearest' && (_buyerLat == null || _buyerLng == null)) {
+      await _initBuyerLocation(requestIfDenied: true);
+    }
+    _load(forceRefresh: true);
   }
 
   @override
@@ -291,6 +416,45 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                         borderRadius: BorderRadius.circular(14),
                         borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
                       ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: _showSortSheet,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _sortBy == 'nearest' ? Icons.location_on_rounded : Icons.sort_rounded,
+                          size: 14,
+                          color: const Color(0xFF0038A8),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _sortLabel(_sortBy),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                      ],
                     ),
                   ),
                 ),
@@ -555,9 +719,11 @@ class _UsedListingCard extends StatelessWidget {
                           const Icon(Icons.location_on_outlined, size: 13.5, color: Color(0xFF6B7280)),
                           const SizedBox(width: 2),
                           ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 115),
+                            constraints: const BoxConstraints(maxWidth: 165),
                             child: Text(
-                              _primaryLocationLabel(listing),
+                              listing.formattedDistance != null
+                                  ? '${_primaryLocationLabel(listing)} • ${listing.formattedDistance}'
+                                  : _primaryLocationLabel(listing),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.right,

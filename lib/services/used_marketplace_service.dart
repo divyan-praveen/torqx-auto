@@ -92,15 +92,22 @@ class UsedMarketplaceService {
     int? maxKm,
     int? minYear,
     String? search,
-    String sort = 'newest',
+    double? lat,
+    double? lng,
+    String? sort,
     int page = 1,
     bool forceRefresh = false,
   }) async {
+    final effectiveSort = sort ?? ((lat != null && lng != null) ? 'nearest' : 'newest');
     final params = <String, String>{
-      'sort': sort,
+      'sort': effectiveSort,
       'page': '$page',
       'limit': '24',
     };
+    if (lat != null && lng != null) {
+      params['lat'] = lat.toStringAsFixed(6);
+      params['lng'] = lng.toStringAsFixed(6);
+    }
     if (category != null && category != 'all') params['category'] = category;
     if (city != null && city.isNotEmpty && city != 'All India') params['city'] = city;
     if (brand != null && brand.isNotEmpty) params['brand'] = brand;
@@ -144,7 +151,7 @@ class UsedMarketplaceService {
         maxKm == null &&
         minYear == null &&
         (search == null || search.trim().isEmpty) &&
-        sort == 'newest' &&
+        (effectiveSort == 'newest' || effectiveSort == 'nearest') &&
         page == 1;
     if (isDefaultFeed) {
       try {
