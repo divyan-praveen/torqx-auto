@@ -84,6 +84,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
   DealerProfile? _dealer;
   List<DealerBranch> _allBranches = [];
   bool _postAsDealer = false;
+  bool _userToggledPostingAs = false;
   int? _selectedBranchId;
 
   // Vehicle fields
@@ -151,11 +152,16 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       _resolveCatalogForExisting(existing);
     } else {
       _category = widget.initialCategory == 'bike' ? 'bike' : 'car';
-      if (widget.initialDealerId != null) {
+      final instant = UsedMarketplaceService.instantMyDealership;
+      if (instant != null) {
+        _applyDealershipBundle(instant, fromBackgroundRefresh: false);
+      } else if (widget.initialDealerId != null) {
         _postAsDealer = true;
         _selectedBranchId = widget.initialBranchId;
       }
-      _captureCurrentGps(silent: true);
+      if (!_postAsDealer || _latitude == null || _longitude == null) {
+        _captureCurrentGps(silent: true);
+      }
     }
     _loadDealershipAndUser();
   }
@@ -225,33 +231,47 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     }
   }
 
+  void _applyDealershipBundle(
+    MyDealershipBundle bundle, {
+    required bool fromBackgroundRefresh,
+  }) {
+    final combined = [...bundle.branches, ...bundle.managedBranches];
+    _dealer = bundle.dealer;
+    _allBranches = combined;
+
+    final hasDealerAccess = _dealer != null || combined.isNotEmpty;
+    if (widget.existingListing == null && hasDealerAccess && !_userToggledPostingAs) {
+      _postAsDealer = true;
+    }
+
+    if (combined.isNotEmpty) {
+      final requestedBranchId = _selectedBranchId ?? widget.initialBranchId;
+      final matched = requestedBranchId != null
+          ? combined.where((b) => b.id == requestedBranchId).toList()
+          : <DealerBranch>[];
+      final chosen = matched.isNotEmpty ? matched.first : combined.first;
+      _selectedBranchId = chosen.id;
+      if (widget.existingListing == null && _postAsDealer && (!fromBackgroundRefresh || _latitude == null)) {
+        _applyBranchLocation(chosen);
+      }
+    }
+  }
+
   Future<void> _loadDealershipAndUser() async {
     try {
       final user = await AuthService.instance.getUser();
       if (user?.phone != null && _phoneCtrl.text.isEmpty) {
         _phoneCtrl.text = user!.phone!;
       }
+      if (_dealer == null && _allBranches.isEmpty) {
+        final diskBundle = await UsedMarketplaceService.instance.getCachedMyDealershipFromDisk();
+        if (diskBundle != null && mounted) {
+          setState(() => _applyDealershipBundle(diskBundle, fromBackgroundRefresh: false));
+        }
+      }
       final res = await UsedMarketplaceService.instance.fetchMyDealership();
-      final combined = [...res.branches, ...res.managedBranches];
       if (mounted) {
-        setState(() {
-          _dealer = res.dealer;
-          _allBranches = combined;
-          if (widget.existingListing == null && widget.initialDealerId != null) {
-            _postAsDealer = true;
-          }
-          if (combined.isNotEmpty) {
-            final requestedBranchId = _selectedBranchId ?? widget.initialBranchId;
-            final matched = requestedBranchId != null
-                ? combined.where((b) => b.id == requestedBranchId).toList()
-                : <DealerBranch>[];
-            final chosen = matched.isNotEmpty ? matched.first : combined.first;
-            _selectedBranchId = chosen.id;
-            if (widget.existingListing == null && _postAsDealer) {
-              _applyBranchLocation(chosen);
-            }
-          }
-        });
+        setState(() => _applyDealershipBundle(res, fromBackgroundRefresh: true));
       }
     } catch (_) {}
   }
@@ -1487,7 +1507,10 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                             selected: !_postAsDealer,
                             icon: Icons.person_outline_rounded,
                             label: 'Personal Owner',
-                            onTap: () => setState(() => _postAsDealer = false),
+                            onTap: () => setState(() {
+                              _userToggledPostingAs = true;
+                              _postAsDealer = false;
+                            }),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1499,6 +1522,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                             showVerified: _dealer?.isGstVerified == true,
                             onTap: () {
                               setState(() {
+                                _userToggledPostingAs = true;
                                 _postAsDealer = true;
                                 if (_allBranches.isNotEmpty) {
                                   final current = _allBranches

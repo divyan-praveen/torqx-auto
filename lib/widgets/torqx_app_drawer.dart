@@ -29,6 +29,11 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
   @override
   void initState() {
     super.initState();
+    final instant = UsedMarketplaceService.instantMyDealership;
+    if (instant != null && AuthService.instance.currentUserNotifier.value != null) {
+      _dealer = instant.dealer;
+      _branches = [...instant.branches, ...instant.managedBranches];
+    }
     AuthService.instance.currentUserNotifier.addListener(_onUserChanged);
     _loadDealership();
   }
@@ -54,6 +59,15 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
       return;
     }
     try {
+      if (_dealer == null) {
+        final disk = await UsedMarketplaceService.instance.getCachedMyDealershipFromDisk();
+        if (disk != null && mounted) {
+          setState(() {
+            _dealer = disk.dealer;
+            _branches = [...disk.branches, ...disk.managedBranches];
+          });
+        }
+      }
       final res = await UsedMarketplaceService.instance.fetchMyDealership();
       if (!mounted) return;
       setState(() {

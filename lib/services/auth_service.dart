@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'push_notification_service.dart';
+import 'used_marketplace_service.dart';
 
 class AuthUser {
   final int id;
@@ -133,9 +134,11 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    final prevUserId = _cachedUser?.id;
     _cachedToken = null;
     _cachedUser = null;
     currentUserNotifier.value = null;
+    UsedMarketplaceService.clearMyDealershipCache();
     try {
       if (await _googleSignIn.isSignedIn()) {
         await _googleSignIn.signOut();
@@ -144,6 +147,9 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);
+    if (prevUserId != null) {
+      await prefs.remove('torqx_my_dealers_cache_$prevUserId');
+    }
   }
 
   static const String _mobileUserAgent =

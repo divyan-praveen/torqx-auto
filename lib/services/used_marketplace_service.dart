@@ -12,9 +12,24 @@ import '../config/api_config.dart';
 import '../models/used_marketplace_models.dart';
 import 'auth_service.dart';
 
+typedef MyDealershipBundle = ({
+  DealerProfile? dealer,
+  List<DealerBranch> branches,
+  List<DealerBranch> managedBranches,
+});
+
 class UsedMarketplaceService {
   UsedMarketplaceService._();
   static final UsedMarketplaceService instance = UsedMarketplaceService._();
+
+  static MyDealershipBundle? cachedMyDealership;
+  static MyDealershipBundle? get instantMyDealership => cachedMyDealership;
+  static List<DealerProfile> get instantMyDealers =>
+      cachedMyDealership?.dealer != null ? [cachedMyDealership!.dealer!] : const [];
+
+  static void clearMyDealershipCache() {
+    cachedMyDealership = null;
+  }
 
   static const Duration _cacheTtl = Duration(seconds: 30);
   final Map<String, _CachedListings> _listingsCache = {};
@@ -442,16 +457,9 @@ class UsedMarketplaceService {
 
   // ── Dealerships & Multi-Branch ──
 
-  Future<({DealerProfile? dealer, List<DealerBranch> branches, List<DealerBranch> managedBranches})>
-      fetchMyDealership() async {
-    final res = await _getWithEdgeRetry(
-      Uri.parse('${ApiConfig.baseUrl}/dealers/mine'),
-      headers: await AuthService.instance.authHeaders(json: false),
-    );
-    final data = _decodeMapResponse(res);
-    if (data['success'] != true) {
-      throw Exception(data['message'] ?? 'Failed to load dealership');
-    }
+  String _myDealersDiskKey(int? userId) => 'torqx_my_dealers_cache_${userId ?? 0}';
+
+  MyDealershipBundle _parseDealershipBundle(Map<String, dynamic> data) {
     final dealer = data['dealer'] != null
         ? DealerProfile.fromJson(data['dealer'] as Map<String, dynamic>)
         : null;
@@ -462,6 +470,53 @@ class UsedMarketplaceService {
         .map((e) => DealerBranch.fromJson(e as Map<String, dynamic>))
         .toList();
     return (dealer: dealer, branches: branches, managedBranches: managed);
+  }
+
+  Future<MyDealershipBundle?> getCachedMyDealershipFromDisk() async {
+    try {
+      final user = AuthService.instance.currentUserNotifier.value ??
+          await AuthService.instance.getUser();
+      if (user == null) return null;
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_myDealersDiskKey(user.id));
+      if (raw == null || raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      final bundle = _parseDealershipBundle(decoded);
+      cachedMyDealership = bundle;
+      return bundle;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<MyDealershipBundle> fetchMyDealership() async {
+    final res = await _getWithEdgeRetry(
+      Uri.parse('${ApiConfig.baseUrl}/dealers/mine'),
+      headers: await AuthService.instance.authHeaders(json: false),
+    );
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
+      throw Exception(data['message'] ?? 'Failed to load dealership');
+    }
+    final bundle = _parseDealershipBundle(data);
+    cachedMyDealership = bundle;
+    try {
+      final user = AuthService.instance.currentUserNotifier.value ??
+          await AuthService.instance.getUser();
+      if (user != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          _myDealersDiskKey(user.id),
+          jsonEncode({
+            'dealer': data['dealer'],
+            'branches': data['branches'],
+            'managed_branches': data['managed_branches'],
+          }),
+        );
+      }
+    } catch (_) {}
+    return bundle;
   }
 
   Future<void> registerDealership(Map<String, dynamic> payload) async {
@@ -476,6 +531,9 @@ class UsedMarketplaceService {
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to register dealership');
     }
+    try {
+      await fetchMyDealership();
+    } catch (_) {}
   }
 
   Future<void> updateDealership(int dealerId, Map<String, dynamic> payload) async {
@@ -491,6 +549,9 @@ class UsedMarketplaceService {
       throw Exception(data['message'] ?? 'Failed to update dealership');
     }
     invalidateListingsCache();
+    try {
+      await fetchMyDealership();
+    } catch (_) {}
   }
 
   Future<String> uploadDealerLogo(Uint8List bytes, String filename) async {
@@ -558,6 +619,9 @@ class UsedMarketplaceService {
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to save branch');
     }
+    try {
+      await fetchMyDealership();
+    } catch (_) {}
   }
 
   Future<({DealerProfile dealer, List<DealerBranch> branches, List<UsedVehicleListing> listings})>
