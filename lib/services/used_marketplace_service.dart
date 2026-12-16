@@ -369,6 +369,8 @@ class UsedMarketplaceService {
     Uri uri, {
     Map<String, String>? headers,
   }) async {
+    const networkErrorMessage =
+        'Unable to connect to the server. Please check your internet connection and try again.';
     final effectiveHeaders =
         headers ?? AuthService.instance.publicHeaders(json: false);
     try {
@@ -380,11 +382,21 @@ class UsedMarketplaceService {
       }
     } on TimeoutException {
       // Retry once after brief delay
+    } on http.ClientException {
+      throw Exception(networkErrorMessage);
+    } on SocketException {
+      throw Exception(networkErrorMessage);
     }
     await Future<void>.delayed(const Duration(milliseconds: 900));
-    return http
-        .get(uri, headers: effectiveHeaders)
-        .timeout(const Duration(seconds: 15));
+    try {
+      return await http
+          .get(uri, headers: effectiveHeaders)
+          .timeout(const Duration(seconds: 15));
+    } on http.ClientException {
+      throw Exception(networkErrorMessage);
+    } on SocketException {
+      throw Exception(networkErrorMessage);
+    }
   }
 
   dynamic _safeDecodeJson(http.Response res) {

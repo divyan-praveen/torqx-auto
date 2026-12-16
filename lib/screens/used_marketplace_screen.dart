@@ -483,9 +483,16 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final raw = e.toString().replaceFirst('Exception: ', '');
+        final lower = raw.toLowerCase();
+        final isNetworkError = lower.contains('clientexception') ||
+            lower.contains('socketexception') ||
+            lower.contains('failed host lookup');
         setState(() {
           if (_listings.isEmpty) {
-            _error = e.toString().replaceFirst('Exception: ', '');
+            _error = isNetworkError
+                ? 'No internet connection. Please check your network and tap Retry.'
+                : raw;
           }
           _loading = false;
         });
