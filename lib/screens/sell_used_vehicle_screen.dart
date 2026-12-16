@@ -20,11 +20,15 @@ import 'my_used_listings_screen.dart';
 class SellUsedVehicleScreen extends StatefulWidget {
   final String initialCategory;
   final UsedVehicleListing? existingListing;
+  final int? initialDealerId;
+  final int? initialBranchId;
 
   const SellUsedVehicleScreen({
     super.key,
     this.initialCategory = 'car',
     this.existingListing,
+    this.initialDealerId,
+    this.initialBranchId,
   });
 
   @override
@@ -147,6 +151,10 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       _resolveCatalogForExisting(existing);
     } else {
       _category = widget.initialCategory == 'bike' ? 'bike' : 'car';
+      if (widget.initialDealerId != null) {
+        _postAsDealer = true;
+        _selectedBranchId = widget.initialBranchId;
+      }
       _captureCurrentGps(silent: true);
     }
     _loadDealershipAndUser();
@@ -203,6 +211,20 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
     super.dispose();
   }
 
+  void _applyBranchLocation(DealerBranch branch) {
+    if (branch.city.trim().isNotEmpty) {
+      _cityCtrl.text = branch.city.trim();
+    }
+    if ((branch.address ?? '').trim().isNotEmpty) {
+      _localityCtrl.text = branch.address!.trim();
+    }
+    if (branch.latitude != null && branch.longitude != null) {
+      _latitude = branch.latitude;
+      _longitude = branch.longitude;
+      _locationError = false;
+    }
+  }
+
   Future<void> _loadDealershipAndUser() async {
     try {
       final user = await AuthService.instance.getUser();
@@ -215,8 +237,19 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         setState(() {
           _dealer = res.dealer;
           _allBranches = combined;
+          if (widget.existingListing == null && widget.initialDealerId != null) {
+            _postAsDealer = true;
+          }
           if (combined.isNotEmpty) {
-            _selectedBranchId = combined.first.id;
+            final requestedBranchId = _selectedBranchId ?? widget.initialBranchId;
+            final matched = requestedBranchId != null
+                ? combined.where((b) => b.id == requestedBranchId).toList()
+                : <DealerBranch>[];
+            final chosen = matched.isNotEmpty ? matched.first : combined.first;
+            _selectedBranchId = chosen.id;
+            if (widget.existingListing == null && _postAsDealer) {
+              _applyBranchLocation(chosen);
+            }
           }
         });
       }
@@ -1232,7 +1265,8 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
 
       final payload = <String, dynamic>{
         'seller_type': _postAsDealer ? 'dealer' : 'individual',
-        if (_postAsDealer) 'branch_id': _selectedBranchId,
+        'dealer_id': _postAsDealer ? _dealer?.id : null,
+        'branch_id': _postAsDealer ? _selectedBranchId : null,
         'vehicle_category': _category,
         if (_selectedModel != null) 'catalog_model_id': _selectedModel!.id,
         'brand': _brandCtrl.text.trim(),
@@ -1446,22 +1480,48 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SegmentedButton<bool>(
-                      segments: [
-                        const ButtonSegment(value: false, label: Text('Personal Owner')),
-                        ButtonSegment(
-                          value: true,
-                          label: Text(_dealer?.dealershipName ?? 'Dealership'),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _PostingAsTile(
+                            selected: !_postAsDealer,
+                            icon: Icons.person_outline_rounded,
+                            label: 'Personal Owner',
+                            onTap: () => setState(() => _postAsDealer = false),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _PostingAsTile(
+                            selected: _postAsDealer,
+                            icon: Icons.storefront_rounded,
+                            label: _dealer?.dealershipName ?? 'Dealership',
+                            showVerified: _dealer?.isGstVerified == true,
+                            onTap: () {
+                              setState(() {
+                                _postAsDealer = true;
+                                if (_allBranches.isNotEmpty) {
+                                  final current = _allBranches
+                                      .where((b) => b.id == _selectedBranchId)
+                                      .toList();
+                                  final branch =
+                                      current.isNotEmpty ? current.first : _allBranches.first;
+                                  _selectedBranchId = branch.id;
+                                  if (widget.existingListing == null) {
+                                    _applyBranchLocation(branch);
+                                  }
+                                }
+                              });
+                            },
+                          ),
                         ),
                       ],
-                      selected: {_postAsDealer},
-                      onSelectionChanged: (s) => setState(() => _postAsDealer = s.first),
                     ),
                     if (_postAsDealer && _allBranches.isNotEmpty) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       DropdownButtonFormField<int>(
                         initialValue: _selectedBranchId,
-                        decoration: _softInputDecoration(label: 'Select Showroom Branch'),
+                        decoration: _softInputDecoration(label: 'Showroom Branch *'),
                         items: _allBranches
                             .map(
                               (b) => DropdownMenuItem(
@@ -1470,7 +1530,17 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                               ),
                             )
                             .toList(),
-                        onChanged: (v) => setState(() => _selectedBranchId = v),
+                        onChanged: (v) {
+                          setState(() {
+                            _selectedBranchId = v;
+                            if (v != null) {
+                              final matched = _allBranches.where((b) => b.id == v).toList();
+                              if (matched.isNotEmpty) {
+                                _applyBranchLocation(matched.first);
+                              }
+                            }
+                          });
+                        },
                       ),
                     ],
                   ],
@@ -2097,6 +2167,74 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PostingAsTile extends StatelessWidget {
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final bool showVerified;
+  final VoidCallback onTap;
+
+  const _PostingAsTile({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    this.showVerified = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? const Color(0xFFEFF6FF) : const Color(0xFFF9FAFB),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: selected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected ? const Color(0xFF0038A8) : const Color(0xFF4B5563),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? const Color(0xFF0038A8) : const Color(0xFF1F2937),
+                  ),
+                ),
+              ),
+              if (showVerified) ...[
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.verified_rounded,
+                  size: 16,
+                  color: Color(0xFF16A34A),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../screens/sell_used_vehicle_screen.dart';
 
-Future<bool?> showSellVehicleTypeDialog(BuildContext context) async {
+Future<bool?> showSellVehicleTypeDialog(
+  BuildContext context, {
+  int? initialDealerId,
+  int? initialBranchId,
+}) async {
   final choice = await showDialog<String>(
     context: context,
     barrierDismissible: true,
@@ -80,7 +84,11 @@ Future<bool?> showSellVehicleTypeDialog(BuildContext context) async {
   if (choice == null || !context.mounted) return null;
   return Navigator.of(context).push<bool>(
     MaterialPageRoute(
-      builder: (_) => SellUsedVehicleScreen(initialCategory: choice),
+      builder: (_) => SellUsedVehicleScreen(
+        initialCategory: choice,
+        initialDealerId: initialDealerId,
+        initialBranchId: initialBranchId,
+      ),
     ),
   );
 }

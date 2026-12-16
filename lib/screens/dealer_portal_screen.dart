@@ -13,6 +13,7 @@ import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
 import '../services/used_marketplace_service.dart';
 import '../widgets/location_picker_map_sheet.dart';
+import '../widgets/sell_vehicle_type_dialog.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'used_vehicle_detail_screen.dart';
 
@@ -1569,6 +1570,18 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    FilledButton.icon(
+                      onPressed: () => showSellVehicleTypeDialog(
+                        context,
+                        initialDealerId: dealer.id,
+                        initialBranchId: _branches.isNotEmpty ? _branches.first.id : null,
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0038A8),
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('List Vehicle'),
+                    ),
                     OutlinedButton.icon(
                       onPressed: () {
                         Navigator.of(context).push(
@@ -1610,20 +1623,72 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
             color: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: ListTile(
-              title: Text('${b.branchName} (${b.city})', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Column(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (b.address != null && b.address!.isNotEmpty) Text(b.address!),
-                  if (b.branchPhone != null && b.branchPhone!.isNotEmpty) Text('Phone: ${b.branchPhone}'),
-                  if (b.managerName != null && b.managerName!.isNotEmpty)
-                    Text('Manager: ${b.managerName}', style: const TextStyle(color: Color(0xFF1D4ED8))),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${b.branchName} (${b.city})',
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                            ),
+                            if (b.address != null && b.address!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                b.address!,
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF4B5563)),
+                              ),
+                            ],
+                            if (b.branchPhone != null && b.branchPhone!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Phone: ${b.branchPhone}',
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF4B5563)),
+                              ),
+                            ],
+                            if (b.managerName != null && b.managerName!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Manager: ${b.managerName}',
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF1D4ED8)),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _openBranchEditor(existing: b),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: () => showSellVehicleTypeDialog(
+                      context,
+                      initialDealerId: dealer.id,
+                      initialBranchId: b.id,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFEFF6FF),
+                      foregroundColor: const Color(0xFF0038A8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      minimumSize: const Size(0, 32),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text(
+                      'Post Vehicle',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ],
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _openBranchEditor(existing: b),
               ),
             ),
           ),
