@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ class AuthUser {
   final String email;
   final String? phone;
   final String? city;
+  final String? avatarUrl;
   final String role;
 
   const AuthUser({
@@ -24,6 +26,7 @@ class AuthUser {
     required this.email,
     this.phone,
     this.city,
+    this.avatarUrl,
     this.role = 'customer',
   });
 
@@ -34,6 +37,7 @@ class AuthUser {
       email: (json['email'] ?? '').toString(),
       phone: json['phone']?.toString(),
       city: json['city']?.toString(),
+      avatarUrl: json['avatar_url']?.toString(),
       role: (json['role'] ?? 'customer').toString(),
     );
   }
@@ -44,8 +48,27 @@ class AuthUser {
         'email': email,
         'phone': phone,
         'city': city,
+        'avatar_url': avatarUrl,
         'role': role,
       };
+
+  AuthUser copyWith({
+    String? fullName,
+    String? phone,
+    String? city,
+    String? avatarUrl,
+    bool clearAvatar = false,
+  }) {
+    return AuthUser(
+      id: id,
+      fullName: fullName ?? this.fullName,
+      email: email,
+      phone: phone ?? this.phone,
+      city: city ?? this.city,
+      avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
+      role: role,
+    );
+  }
 }
 
 class AuthService {
@@ -281,6 +304,91 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_userKey, jsonEncode(updated.toJson()));
     return updated;
+  }
+
+  Future<AuthUser?> refreshMe() async {
+    final token = await getToken();
+    if (token == null || token.isEmpty) return null;
+    try {
+      final res = await http
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/auth/me'),
+            headers: await authHeaders(json: false),
+          )
+          .timeout(_httpTimeout);
+      final data = _decodeJsonResponse(res);
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          data['success'] == true &&
+          data['user'] is Map<String, dynamic>) {
+        final merged = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+        final current = _cachedUser;
+        final updated = current == null
+            ? merged
+            : current.copyWith(
+                fullName: merged.fullName,
+                avatarUrl: merged.avatarUrl,
+                clearAvatar: merged.avatarUrl == null || merged.avatarUrl!.isEmpty,
+              );
+        _cachedUser = updated;
+        currentUserNotifier.value = updated;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+        return updated;
+      }
+    } catch (_) {}
+    return _cachedUser;
+  }
+
+  Future<String> uploadAvatar(Uint8List bytes, String filename) async {
+    final token = await getToken();
+    final req = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}/users/avatar'),
+    );
+    req.headers.addAll(publicHeaders(json: false));
+    if (token != null && token.isNotEmpty) {
+      req.headers['Authorization'] = 'Bearer $token';
+    }
+    req.files.add(
+      http.MultipartFile.fromBytes('avatar', bytes, filename: filename),
+    );
+    final streamed = await req.send().timeout(_httpTimeout);
+    final body = await streamed.stream.bytesToString().timeout(_httpTimeout);
+    final res = http.Response(body, streamed.statusCode);
+    final data = _decodeJsonResponse(res);
+    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+      throw Exception(data['message'] ?? 'Failed to upload profile photo');
+    }
+    final avatarUrl = (data['avatar_url'] ?? '').toString();
+    if (_cachedUser != null) {
+      final updated = _cachedUser!.copyWith(avatarUrl: avatarUrl);
+      _cachedUser = updated;
+      currentUserNotifier.value = updated;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+    }
+    return avatarUrl;
+  }
+
+  Future<void> removeAvatar() async {
+    final res = await http
+        .delete(
+          Uri.parse('${ApiConfig.baseUrl}/users/avatar'),
+          headers: await authHeaders(json: false),
+        )
+        .timeout(_httpTimeout);
+    final data = _decodeJsonResponse(res);
+    if (res.statusCode < 200 || res.statusCode >= 300 || data['success'] != true) {
+      throw Exception(data['message'] ?? 'Failed to remove profile photo');
+    }
+    if (_cachedUser != null) {
+      final updated = _cachedUser!.copyWith(clearAvatar: true);
+      _cachedUser = updated;
+      currentUserNotifier.value = updated;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+    }
   }
 
   /// Ensures user is signed in; opens a centered curved Sign In / Sign Up dialog if not.

@@ -416,6 +416,72 @@ class _UsedListingCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                    if (listing.dealerIsGstVerified)
+                      Positioned(
+                        bottom: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.95),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x24000000),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.verified_rounded,
+                                color: Color(0xFF16A34A),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 4),
+                              if ((listing.dealerLogoUrl ?? '').isNotEmpty)
+                                ClipOval(
+                                  child: CachedNetworkImage(
+                                    imageUrl: listing.dealerLogoUrl!,
+                                    width: 20,
+                                    height: 20,
+                                    fit: BoxFit.cover,
+                                    errorWidget: (_, _, _) => Container(
+                                      width: 20,
+                                      height: 20,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFE0E7FF),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.storefront_rounded,
+                                        size: 13,
+                                        color: Color(0xFF0038A8),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFE0E7FF),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.storefront_rounded,
+                                    size: 13,
+                                    color: Color(0xFF0038A8),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     if (listing.photoUrls.length > 1)
                       Positioned(
                         bottom: 10,

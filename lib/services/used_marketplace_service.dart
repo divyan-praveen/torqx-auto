@@ -411,6 +411,68 @@ class UsedMarketplaceService {
     }
   }
 
+  Future<void> updateDealership(int dealerId, Map<String, dynamic> payload) async {
+    final res = await http.put(
+      Uri.parse('${ApiConfig.baseUrl}/dealers/$dealerId'),
+      headers: await AuthService.instance.authHeaders(),
+      body: jsonEncode(payload),
+    );
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
+      throw Exception(data['message'] ?? 'Failed to update dealership');
+    }
+    invalidateListingsCache();
+  }
+
+  Future<String> uploadDealerLogo(Uint8List bytes, String filename) async {
+    final token = await AuthService.instance.getToken();
+    final req = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}/dealers/logo'),
+    );
+    req.headers.addAll(AuthService.instance.publicHeaders(json: false));
+    if (token != null && token.isNotEmpty) {
+      req.headers['Authorization'] = 'Bearer $token';
+    }
+    req.files.add(
+      http.MultipartFile.fromBytes('logo', bytes, filename: filename),
+    );
+    final streamed = await req.send().timeout(const Duration(seconds: 45));
+    final body = await streamed.stream.bytesToString().timeout(const Duration(seconds: 20));
+    final data = _decodeMapResponse(http.Response(body, streamed.statusCode));
+    if (data['success'] != true) {
+      throw Exception(data['message'] ?? 'Failed to upload dealership logo');
+    }
+    final url = (data['logo_url'] ?? '').toString();
+    if (url.isEmpty) {
+      throw Exception('Server did not return a logo URL.');
+    }
+    return url;
+  }
+
+  Future<({String gstin, String legalName, String tradeName, String address, String status})>
+      verifyGstin(String gstin) async {
+    final clean = gstin.trim().toUpperCase();
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/gstin/verify'),
+          headers: await AuthService.instance.authHeaders(),
+          body: jsonEncode({'gstin': clean}),
+        )
+        .timeout(const Duration(seconds: 25));
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true || data['valid'] != true) {
+      throw Exception(data['message'] ?? 'GSTIN not found or invalid');
+    }
+    return (
+      gstin: (data['gstin'] ?? clean).toString(),
+      legalName: (data['legalName'] ?? '').toString(),
+      tradeName: (data['tradeName'] ?? '').toString(),
+      address: (data['address'] ?? '').toString(),
+      status: (data['status'] ?? '').toString(),
+    );
+  }
+
   Future<void> saveBranch({int? branchId, required Map<String, dynamic> payload}) async {
     final uri = branchId != null
         ? Uri.parse('${ApiConfig.baseUrl}/dealers/branches/$branchId')

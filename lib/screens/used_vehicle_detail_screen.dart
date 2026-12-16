@@ -711,12 +711,26 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
 
   Widget _buildIndividualCard(UsedVehicleListing item) {
     final hasPhone = item.contactPhone != null && item.contactPhone!.isNotEmpty;
+    final avatarUrl = (item.sellerAvatarUrl ?? '').trim();
     return Row(
       children: [
-        const CircleAvatar(
+        CircleAvatar(
           radius: 22,
-          backgroundColor: Color(0xFFE0E7FF),
-          child: Icon(Icons.person_outline_rounded, color: Color(0xFF0038A8)),
+          backgroundColor: const Color(0xFFE0E7FF),
+          child: avatarUrl.isNotEmpty
+              ? ClipOval(
+                  child: CachedNetworkImage(
+                    imageUrl: avatarUrl,
+                    width: 44,
+                    height: 44,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, _, _) => const Icon(
+                      Icons.person_outline_rounded,
+                      color: Color(0xFF0038A8),
+                    ),
+                  ),
+                )
+              : const Icon(Icons.person_outline_rounded, color: Color(0xFF0038A8)),
         ),
         const SizedBox(width: 12),
         Expanded(

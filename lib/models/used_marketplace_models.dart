@@ -26,6 +26,9 @@ class DealerProfile {
   final int ownerUserId;
   final String dealershipName;
   final String? gstin;
+  final bool isGstVerified;
+  final String? gstLegalName;
+  final String? gstRegisteredAddress;
   final String? logoUrl;
   final bool isVerified;
   final bool isActive;
@@ -35,6 +38,9 @@ class DealerProfile {
     required this.ownerUserId,
     required this.dealershipName,
     this.gstin,
+    this.isGstVerified = false,
+    this.gstLegalName,
+    this.gstRegisteredAddress,
     this.logoUrl,
     this.isVerified = false,
     this.isActive = true,
@@ -46,6 +52,9 @@ class DealerProfile {
       ownerUserId: _parseInt(json['owner_user_id']),
       dealershipName: (json['dealership_name'] ?? '').toString(),
       gstin: json['gstin']?.toString(),
+      isGstVerified: _parseBool(json['is_gst_verified']),
+      gstLegalName: json['gst_legal_name']?.toString(),
+      gstRegisteredAddress: json['gst_registered_address']?.toString(),
       logoUrl: json['logo_url']?.toString(),
       isVerified: _parseBool(json['is_verified']),
       isActive: json['is_active'] == null ? true : _parseBool(json['is_active']),
@@ -110,11 +119,14 @@ class UsedVehicleListing {
   final int id;
   final int sellerUserId;
   final String? sellerName;
+  final String? sellerAvatarUrl;
   final String sellerType; // 'individual' | 'dealer'
   final int? dealerId;
   final int? branchId;
   final String? dealershipName;
+  final String? dealerLogoUrl;
   final bool dealerIsVerified;
+  final bool dealerIsGstVerified;
   final String? branchName;
   final String? branchCity;
   final String? branchAddress;
@@ -154,11 +166,14 @@ class UsedVehicleListing {
     required this.id,
     required this.sellerUserId,
     this.sellerName,
+    this.sellerAvatarUrl,
     required this.sellerType,
     this.dealerId,
     this.branchId,
     this.dealershipName,
+    this.dealerLogoUrl,
     this.dealerIsVerified = false,
+    this.dealerIsGstVerified = false,
     this.branchName,
     this.branchCity,
     this.branchAddress,
@@ -207,11 +222,14 @@ class UsedVehicleListing {
       id: _parseInt(json['id']),
       sellerUserId: _parseInt(json['seller_user_id']),
       sellerName: json['seller_name']?.toString(),
+      sellerAvatarUrl: json['seller_avatar_url']?.toString(),
       sellerType: (json['seller_type'] ?? 'individual').toString(),
       dealerId: json['dealer_id'] != null ? _parseInt(json['dealer_id']) : null,
       branchId: json['branch_id'] != null ? _parseInt(json['branch_id']) : null,
       dealershipName: json['dealership_name']?.toString(),
+      dealerLogoUrl: json['dealer_logo_url']?.toString(),
       dealerIsVerified: _parseBool(json['dealer_is_verified']),
+      dealerIsGstVerified: _parseBool(json['dealer_is_gst_verified']),
       branchName: json['branch_name']?.toString(),
       branchCity: json['branch_city']?.toString(),
       branchAddress: json['branch_address']?.toString(),

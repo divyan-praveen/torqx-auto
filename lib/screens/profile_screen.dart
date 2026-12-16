@@ -1,5 +1,7 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../services/auth_service.dart';
 import '../widgets/location_picker_map_sheet.dart';
@@ -23,7 +25,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   AuthUser? _user;
   bool _loading = true;
   bool _saving = false;
+  bool _uploadingAvatar = false;
   bool _detectingCity = false;
+  final _picker = ImagePicker();
 
   @override
   void initState() {
@@ -53,6 +57,114 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (_cityCtrl.text.trim().isEmpty) {
       _detectCityFromGps(silent: true);
     }
+
+    final refreshed = await AuthService.instance.refreshMe();
+    if (mounted && refreshed != null) {
+      setState(() => _user = refreshed);
+    }
+  }
+
+  Future<void> _pickAndUploadAvatar(ImageSource source) async {
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      setState(() => _uploadingAvatar = true);
+      final bytes = await picked.readAsBytes();
+      await AuthService.instance.uploadAvatar(bytes, picked.name);
+      final updated = await AuthService.instance.getUser();
+      if (!mounted) return;
+      setState(() => _user = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile photo updated!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    setState(() => _uploadingAvatar = true);
+    try {
+      await AuthService.instance.removeAvatar();
+      final updated = await AuthService.instance.getUser();
+      if (!mounted) return;
+      setState(() => _user = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile photo removed.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
+  void _showAvatarPickerSheet() {
+    if (_uploadingAvatar) return;
+    final hasAvatar = (_user?.avatarUrl ?? '').isNotEmpty;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Profile Photo (Optional)',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF0038A8)),
+                title: const Text('Take Photo (Camera)'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadAvatar(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF0038A8)),
+                title: const Text('Choose from Gallery'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadAvatar(ImageSource.gallery);
+                },
+              ),
+              if (hasAvatar)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFDC2626)),
+                  title: const Text(
+                    'Remove Photo',
+                    style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w600),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _removeAvatar();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _detectCityFromGps({bool silent = false}) async {
@@ -215,16 +327,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           child: Column(
                             children: [
-                              CircleAvatar(
-                                radius: 34,
-                                backgroundColor: const Color(0xFFE0E7FF),
-                                child: Text(
-                                  initial,
-                                  style: const TextStyle(
-                                    color: Color(0xFF0038A8),
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 26,
-                                  ),
+                              GestureDetector(
+                                onTap: _showAvatarPickerSheet,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 34,
+                                      backgroundColor: const Color(0xFFE0E7FF),
+                                      child: _uploadingAvatar
+                                          ? const SizedBox(
+                                              width: 24,
+                                              height: 24,
+                                              child: CircularProgressIndicator(strokeWidth: 2.5),
+                                            )
+                                          : (user.avatarUrl ?? '').isNotEmpty
+                                              ? ClipOval(
+                                                  child: CachedNetworkImage(
+                                                    imageUrl: user.avatarUrl!,
+                                                    width: 68,
+                                                    height: 68,
+                                                    fit: BoxFit.cover,
+                                                    errorWidget: (_, _, _) => Text(
+                                                      initial,
+                                                      style: const TextStyle(
+                                                        color: Color(0xFF0038A8),
+                                                        fontWeight: FontWeight.w800,
+                                                        fontSize: 26,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                )
+                                              : Text(
+                                                  initial,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF0038A8),
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 26,
+                                                  ),
+                                                ),
+                                    ),
+                                    Positioned(
+                                      right: -2,
+                                      bottom: -2,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(5),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0038A8),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 2),
+                                        ),
+                                        child: const Icon(
+                                          Icons.camera_alt_rounded,
+                                          size: 13,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               const SizedBox(height: 12),
