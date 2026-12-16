@@ -505,18 +505,22 @@ class _UsedListingCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: Text(
                           '${listing.mfgYear} ${listing.displayTitle}',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                          maxLines: 2,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF111827),
+                          ),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -524,66 +528,69 @@ class _UsedListingCard extends StatelessWidget {
                       Text(
                         formatUsedRupees(listing.askingPrice),
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 15.5,
                           fontWeight: FontWeight.w900,
                           color: Color(0xFF0038A8),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${formatKmDriven(listing.kmDriven)} • ${listing.fuelType} • ${listing.transmission}',
-                    style: const TextStyle(fontSize: 13, color: Color(0xFF4B5563)),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 5),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      if (listing.isDealer) ...[
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                      Flexible(
+                        child: Text(
+                          '${formatKmDriven(listing.kmDriven)} • ${listing.fuelType} • ${listing.transmission}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 13.5, color: Color(0xFF6B7280)),
+                          const SizedBox(width: 2),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 115),
                             child: Text(
-                              '${listing.dealershipName ?? ''}${listing.branchCity != null ? ' (${listing.branchCity})' : ''}',
+                              _primaryLocationLabel(listing),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF1D4ED8),
-                              ),
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                      ] else
-                        const SizedBox.shrink(),
-                      Flexible(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF6B7280)),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                _primaryLocationLabel(listing),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.right,
-                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
-                              ),
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
                     ],
                   ),
+                  if (listing.dealerId != null && (listing.dealershipName ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${listing.dealershipName}${listing.branchCity != null ? ' (${listing.branchCity})' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1D4ED8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

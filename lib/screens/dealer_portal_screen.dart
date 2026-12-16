@@ -1904,11 +1904,12 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                                               ),
                                             ),
                                             Padding(
-                                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                                               child: Column(
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
                                                   Row(
+                                                    crossAxisAlignment: CrossAxisAlignment.center,
                                                     children: [
                                                       Expanded(
                                                         child: Text(
@@ -1927,40 +1928,52 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                                                         formatUsedRupees(l.askingPrice),
                                                         style: const TextStyle(
                                                           fontSize: 15.5,
-                                                          fontWeight: FontWeight.w800,
+                                                          fontWeight: FontWeight.w900,
                                                           color: Color(0xFF0038A8),
                                                         ),
                                                       ),
                                                     ],
                                                   ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    '${formatKmDriven(l.kmDriven)} • ${l.fuelType} • ${l.transmission}',
-                                                    style: const TextStyle(
-                                                      fontSize: 12.5,
-                                                      color: Color(0xFF6B7280),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 10),
+                                                  const SizedBox(height: 5),
                                                   Row(
-                                                    mainAxisAlignment: MainAxisAlignment.end,
+                                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                    crossAxisAlignment: CrossAxisAlignment.center,
                                                     children: [
-                                                      const Icon(
-                                                        Icons.location_on_outlined,
-                                                        size: 14,
-                                                        color: Color(0xFF6B7280),
-                                                      ),
-                                                      const SizedBox(width: 2),
                                                       Flexible(
                                                         child: Text(
-                                                          _primaryLocationLabel(l),
+                                                          '${formatKmDriven(l.kmDriven)} • ${l.fuelType} • ${l.transmission}',
                                                           maxLines: 1,
                                                           overflow: TextOverflow.ellipsis,
                                                           style: const TextStyle(
-                                                            fontSize: 12,
+                                                            fontSize: 12.5,
                                                             color: Color(0xFF6B7280),
                                                           ),
                                                         ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Row(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        children: [
+                                                          const Icon(
+                                                            Icons.location_on_outlined,
+                                                            size: 13.5,
+                                                            color: Color(0xFF6B7280),
+                                                          ),
+                                                          const SizedBox(width: 2),
+                                                          ConstrainedBox(
+                                                            constraints: const BoxConstraints(maxWidth: 115),
+                                                            child: Text(
+                                                              _primaryLocationLabel(l),
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              textAlign: TextAlign.right,
+                                                              style: const TextStyle(
+                                                                fontSize: 12.5,
+                                                                color: Color(0xFF6B7280),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
                                                       ),
                                                     ],
                                                   ),
