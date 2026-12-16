@@ -268,7 +268,26 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                       m.startingPriceLakh,
                       m.maxPriceLakh,
                     );
-                    final cleanFuelSummary = m.fuelTypes.join(', ');
+                    final normalizedFuels = <String>[];
+                    for (final raw in m.fuelTypes) {
+                      final lower = raw.toLowerCase();
+                      String label = raw.trim();
+                      if (lower.contains('electric') || lower == 'ev') {
+                        label = 'Electric';
+                      } else if (lower.contains('hybrid')) {
+                        label = 'Hybrid';
+                      } else if (lower.contains('cng')) {
+                        label = 'CNG';
+                      } else if (lower.contains('diesel')) {
+                        label = 'Diesel';
+                      } else if (lower.contains('petrol')) {
+                        label = 'Petrol';
+                      }
+                      if (label.isNotEmpty && !normalizedFuels.contains(label)) {
+                        normalizedFuels.add(label);
+                      }
+                    }
+                    final cleanFuelSummary = normalizedFuels.join(', ');
                     final bodyType = (m.bodyType ?? '').trim();
                     final summaryParts = [
                       if (cleanFuelSummary.isNotEmpty) cleanFuelSummary,
@@ -303,58 +322,31 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Container(
-                                  height: 175,
+                                  height: 165,
                                   width: double.infinity,
-                                  color: const Color(0xFFF8FAFC),
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                          vertical: 12,
-                                        ),
-                                        child: CachedNetworkImage(
-                                          imageUrl: m.cardImageUrl,
-                                          fit: BoxFit.contain,
-                                          memCacheWidth: 720,
-                                          placeholder: (_, _) => const SizedBox.shrink(),
-                                          errorWidget: (_, _, _) => const Center(
-                                            child: Icon(
-                                              Icons.directions_car_outlined,
-                                              size: 48,
-                                              color: Color(0xFF9CA3AF),
-                                            ),
-                                          ),
-                                        ),
+                                  color: Colors.white,
+                                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                                  child: CachedNetworkImage(
+                                    imageUrl: m.cardImageUrl,
+                                    fit: BoxFit.contain,
+                                    memCacheWidth: 720,
+                                    placeholder: (_, _) => const SizedBox.shrink(),
+                                    errorWidget: (_, _, _) => const Center(
+                                      child: Icon(
+                                        Icons.directions_car_outlined,
+                                        size: 48,
+                                        color: Color(0xFF9CA3AF),
                                       ),
-                                      Positioned(
-                                        bottom: 10,
-                                        right: 10,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xB3111827),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            '$vCount ${vCount == 1 ? 'variant' : 'variants'}',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
+                                const Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: Color(0xFFF1F5F9),
+                                ),
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+                                  padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
@@ -397,17 +389,18 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                 fontSize: 12.5,
+                                                fontWeight: FontWeight.w500,
                                                 color: Color(0xFF6B7280),
                                               ),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
-                                          const Text(
-                                            'View Details ›',
-                                            style: TextStyle(
+                                          Text(
+                                            '$vCount ${vCount == 1 ? 'Variant' : 'Variants'} ›',
+                                            style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
-                                              color: Color(0xFF0038A8),
+                                              color: Color(0xFF6B7280),
                                             ),
                                           ),
                                         ],
