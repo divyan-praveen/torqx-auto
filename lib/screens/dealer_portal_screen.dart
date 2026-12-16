@@ -1847,7 +1847,10 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                                         onTap: () {
                                           Navigator.of(context).push(
                                             MaterialPageRoute(
-                                              builder: (_) => UsedVehicleDetailScreen(listingId: l.id),
+                                              builder: (_) => UsedVehicleDetailScreen(
+                                                listingId: l.id,
+                                                initialListing: l,
+                                              ),
                                             ),
                                           );
                                         },

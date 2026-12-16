@@ -17,8 +17,13 @@ import 'used_chat_thread_screen.dart';
 
 class UsedVehicleDetailScreen extends StatefulWidget {
   final int listingId;
+  final UsedVehicleListing? initialListing;
 
-  const UsedVehicleDetailScreen({super.key, required this.listingId});
+  const UsedVehicleDetailScreen({
+    super.key,
+    required this.listingId,
+    this.initialListing,
+  });
 
   @override
   State<UsedVehicleDetailScreen> createState() => _UsedVehicleDetailScreenState();
@@ -37,7 +42,18 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    final initial = widget.initialListing;
+    if (initial != null) {
+      _listing = initial;
+      _loading = false;
+      final totalSlides = initial.photoUrls.isNotEmpty ? initial.photoUrls.length + 1 : 0;
+      if (totalSlides > 1) {
+        _carouselController = PageController(initialPage: totalSlides * 1000);
+      }
+      _load(silent: true);
+    } else {
+      _load();
+    }
   }
 
   @override
@@ -46,11 +62,13 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _load({bool silent = false}) async {
+    if (!silent || _listing == null) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final item = await UsedMarketplaceService.instance.fetchListingDetail(widget.listingId);
       String? logoUrl;
@@ -68,14 +86,16 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
         setState(() {
           _listing = item;
           _brandLogoUrl = logoUrl;
-          _photoIndex = 0;
+          if (!silent) _photoIndex = 0;
           _loading = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString().replaceFirst('Exception: ', '');
+          if (_listing == null) {
+            _error = e.toString().replaceFirst('Exception: ', '');
+          }
           _loading = false;
         });
       }

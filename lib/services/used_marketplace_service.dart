@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/used_marketplace_models.dart';
@@ -22,6 +23,46 @@ class UsedMarketplaceService {
   void invalidateListingsCache() {
     _listingsCache.clear();
     _myListingsCache = null;
+  }
+
+  String _diskFeedKey(String? category) {
+    final normalized = (category == 'bike') ? 'bike' : 'car';
+    return 'torqx_used_feed_cache_$normalized';
+  }
+
+  List<UsedVehicleListing>? getCachedListingsInMemory({
+    String? category,
+    String sort = 'newest',
+    int page = 1,
+  }) {
+    final params = <String, String>{
+      'sort': sort,
+      'page': '$page',
+      'limit': '24',
+    };
+    if (category != null && category != 'all') params['category'] = category;
+    final uri = Uri.parse('${ApiConfig.baseUrl}/used-vehicles').replace(queryParameters: params);
+    final cached = _listingsCache[uri.toString()];
+    if (cached != null && DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
+      return cached.items;
+    }
+    return null;
+  }
+
+  Future<List<UsedVehicleListing>> getCachedFeedFromDisk(String category) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_diskFeedKey(category));
+      if (raw == null || raw.trim().isEmpty) return const [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<Map>()
+          .map((e) => UsedVehicleListing.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<List<UsedVehicleListing>> fetchListings({
@@ -77,6 +118,26 @@ class UsedMarketplaceService {
     final list = (data['listings'] as List?) ?? [];
     final items = list.map((e) => UsedVehicleListing.fromJson(e as Map<String, dynamic>)).toList();
     _listingsCache[cacheKey] = _CachedListings(items: items, fetchedAt: DateTime.now());
+
+    final isDefaultFeed = (city == null || city.isEmpty || city == 'All India') &&
+        (brand == null || brand.isEmpty) &&
+        (fuelType == null || fuelType.isEmpty) &&
+        (transmission == null || transmission.isEmpty) &&
+        (sellerType == null || sellerType == 'all') &&
+        minPrice == null &&
+        maxPrice == null &&
+        maxKm == null &&
+        minYear == null &&
+        (search == null || search.trim().isEmpty) &&
+        sort == 'newest' &&
+        page == 1;
+    if (isDefaultFeed) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_diskFeedKey(category), jsonEncode(list));
+      } catch (_) {}
+    }
+
     return items;
   }
 

@@ -39,7 +39,6 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
     _load();
-    _loadUnreadCount();
   }
 
   @override
@@ -93,28 +92,66 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    final isDefaultUnfiltered = _searchCtrl.text.trim().isEmpty;
+
+    if (!forceRefresh && isDefaultUnfiltered) {
+      final memCached = UsedMarketplaceService.instance.getCachedListingsInMemory(
+        category: widget.category,
+      );
+      if (memCached != null && memCached.isNotEmpty) {
+        if (mounted) {
+          setState(() {
+            _listings = memCached;
+            _loading = false;
+            _error = null;
+          });
+        }
+      } else {
+        final diskCached = await UsedMarketplaceService.instance.getCachedFeedFromDisk(
+          widget.category,
+        );
+        if (mounted && diskCached.isNotEmpty && _listings.isEmpty) {
+          setState(() {
+            _listings = diskCached;
+            _loading = false;
+            _error = null;
+          });
+        }
+      }
+    }
+
+    if (mounted && _listings.isEmpty) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+
     try {
       final items = await UsedMarketplaceService.instance.fetchListings(
         category: widget.category,
         search: _searchCtrl.text,
-        forceRefresh: forceRefresh,
+        forceRefresh: forceRefresh || isDefaultUnfiltered,
       );
       if (mounted) {
         setState(() {
           _listings = items;
           _loading = false;
+          _error = null;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString().replaceFirst('Exception: ', '');
+          if (_listings.isEmpty) {
+            _error = e.toString().replaceFirst('Exception: ', '');
+          }
           _loading = false;
         });
+      }
+    } finally {
+      if (mounted) {
+        _loadUnreadCount();
       }
     }
   }
@@ -327,7 +364,10 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                 onTap: () async {
                                   await Navigator.of(context).push(
                                     MaterialPageRoute(
-                                      builder: (_) => UsedVehicleDetailScreen(listingId: _listings[i].id),
+                                      builder: (_) => UsedVehicleDetailScreen(
+                                        listingId: _listings[i].id,
+                                        initialListing: _listings[i],
+                                      ),
                                     ),
                                   );
                                   _load();
