@@ -474,29 +474,6 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   ),
                 ),
               ),
-              if (item.isAdminVerified)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.verified_rounded, size: 14, color: Color(0xFF059669)),
-                      SizedBox(width: 4),
-                      Text(
-                        'Verified',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF047857),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -908,9 +885,9 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                     item.dealershipName ?? 'Dealership',
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
-                  Text(
-                    item.dealerIsVerified ? 'Verified Dealer' : 'Dealership Partner',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1D4ED8)),
+                  const Text(
+                    'Dealership Partner',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1D4ED8)),
                   ),
                 ],
               ),

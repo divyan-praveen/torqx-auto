@@ -1519,7 +1519,6 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                             selected: _postAsDealer,
                             icon: Icons.storefront_rounded,
                             label: _dealer?.dealershipName ?? 'Dealership',
-                            showVerified: _dealer?.isGstVerified == true,
                             onTap: () {
                               setState(() {
                                 _userToggledPostingAs = true;
@@ -2201,14 +2200,12 @@ class _PostingAsTile extends StatelessWidget {
   final bool selected;
   final IconData icon;
   final String label;
-  final bool showVerified;
   final VoidCallback onTap;
 
   const _PostingAsTile({
     required this.selected,
     required this.icon,
     required this.label,
-    this.showVerified = false,
     required this.onTap,
   });
 
@@ -2249,14 +2246,6 @@ class _PostingAsTile extends StatelessWidget {
                   ),
                 ),
               ),
-              if (showVerified) ...[
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.verified_rounded,
-                  size: 16,
-                  color: Color(0xFF16A34A),
-                ),
-              ],
             ],
           ),
         ),

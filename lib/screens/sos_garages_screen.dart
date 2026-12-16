@@ -660,37 +660,6 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                           color: Color(0xFF111827),
                                         ),
                                       ),
-                                      if (g.isVerified)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFECFDF5),
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                          ),
-                                          child: const Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.check_circle_rounded,
-                                                size: 12,
-                                                color: Color(0xFF059669),
-                                              ),
-                                              SizedBox(width: 3),
-                                              Text(
-                                                'Verified',
-                                                style: TextStyle(
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Color(0xFF059669),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
                                     ],
                                   ),
                                 ),

@@ -443,38 +443,15 @@ class _UsedListingCard extends StatelessWidget {
                           color: const Color(0xFF9CA3AF),
                         ),
                       ),
-                    if (listing.isAdminVerified)
-                      Positioned(
-                        top: 10,
-                        left: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF065F46).withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.verified_rounded, size: 14, color: Color(0xFF6EE7B7)),
-                              SizedBox(width: 4),
-                              Text(
-                                'Verified',
-                                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (listing.dealerIsGstVerified)
+                    if ((listing.dealerLogoUrl ?? '').isNotEmpty)
                       Positioned(
                         bottom: 10,
                         left: 10,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.95),
-                            borderRadius: BorderRadius.circular(20),
+                            shape: BoxShape.circle,
                             boxShadow: const [
                               BoxShadow(
                                 color: Color(0x24000000),
@@ -483,54 +460,16 @@ class _UsedListingCard extends StatelessWidget {
                               ),
                             ],
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.verified_rounded,
-                                color: Color(0xFF16A34A),
-                                size: 18,
-                              ),
-                              const SizedBox(width: 4),
-                              if ((listing.dealerLogoUrl ?? '').isNotEmpty)
-                                ClipOval(
-                                  child: CachedNetworkImage(
-                                    imageUrl: listing.dealerLogoUrl!,
-                                    width: 20,
-                                    height: 20,
-                                    memCacheWidth: 96,
-                                    memCacheHeight: 96,
-                                    fit: BoxFit.cover,
-                                    errorWidget: (_, _, _) => Container(
-                                      width: 20,
-                                      height: 20,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFE0E7FF),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.storefront_rounded,
-                                        size: 13,
-                                        color: Color(0xFF0038A8),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              else
-                                Container(
-                                  width: 20,
-                                  height: 20,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFE0E7FF),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.storefront_rounded,
-                                    size: 13,
-                                    color: Color(0xFF0038A8),
-                                  ),
-                                ),
-                            ],
+                          child: ClipOval(
+                            child: CachedNetworkImage(
+                              imageUrl: listing.dealerLogoUrl!,
+                              width: 22,
+                              height: 22,
+                              memCacheWidth: 96,
+                              memCacheHeight: 96,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, _, _) => const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),

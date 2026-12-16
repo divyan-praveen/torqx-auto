@@ -283,7 +283,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                 const SizedBox(height: 2),
                 Text(
                   (logoUrl ?? '').isNotEmpty
-                      ? 'Shown on your verified listing badge'
+                      ? 'Shown on your dealership listing badge'
                       : 'Upload a small square logo for your showroom',
                   style: const TextStyle(color: Color(0xFF6B7280), fontSize: 11.5),
                 ),
@@ -320,19 +320,13 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.verified_rounded, size: 16, color: Color(0xFF16A34A)),
-              SizedBox(width: 6),
-              Text(
-                'GST Verified Details',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF065F46),
-                ),
-              ),
-            ],
+          const Text(
+            'GST Registered Details',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF065F46),
+            ),
           ),
           if ((legalName ?? '').isNotEmpty) ...[
             const SizedBox(height: 6),
@@ -873,29 +867,10 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               ),
                             )
-                          : (gstVerified && verifiedGstin == gstinCtrl.text.trim().toUpperCase())
-                              ? const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 10),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 18),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Verified',
-                                        style: TextStyle(
-                                          color: Color(0xFF16A34A),
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : TextButton(
-                                  onPressed: () => verifyInModal(gstinCtrl.text),
-                                  child: const Text('Verify'),
-                                ),
+                          : TextButton(
+                              onPressed: () => verifyInModal(gstinCtrl.text),
+                              child: const Text('Verify'),
+                            ),
                     ),
                   ),
                   if (gstVerified && verifiedGstin == gstinCtrl.text.trim().toUpperCase())
@@ -1341,29 +1316,10 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     )
-                  : (_gstVerified && _verifiedGstin == _gstinCtrl.text.trim().toUpperCase())
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 10),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 18),
-                              SizedBox(width: 4),
-                              Text(
-                                'Verified',
-                                style: TextStyle(
-                                  color: Color(0xFF16A34A),
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : TextButton(
-                          onPressed: () => _verifyGstinForForm(_gstinCtrl.text),
-                          child: const Text('Verify'),
-                        ),
+                  : TextButton(
+                      onPressed: () => _verifyGstinForForm(_gstinCtrl.text),
+                      child: const Text('Verify'),
+                    ),
             ),
           ),
           if (_gstVerified && _verifiedGstin == _gstinCtrl.text.trim().toUpperCase())
@@ -1542,20 +1498,6 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                       ),
                     ),
-                    if (dealer.isGstVerified)
-                      const Chip(
-                        avatar: Icon(Icons.verified_rounded, size: 16, color: Color(0xFF16A34A)),
-                        label: Text(
-                          'GST Verified',
-                          style: TextStyle(fontSize: 11.5, color: Color(0xFF065F46), fontWeight: FontWeight.w700),
-                        ),
-                        backgroundColor: Color(0xFFECFDF5),
-                      )
-                    else if (dealer.isVerified)
-                      const Chip(
-                        label: Text('Verified Dealer', style: TextStyle(fontSize: 11.5, color: Color(0xFF1D4ED8))),
-                        backgroundColor: Color(0xFFEFF6FF),
-                      ),
                   ],
                 ),
                 if (dealer.gstin != null && dealer.gstin!.isNotEmpty) ...[
@@ -1831,8 +1773,6 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                               itemBuilder: (_, i) {
                                 final l = _listings[i];
                                 final hasPhotos = l.photoUrls.isNotEmpty;
-                                final isGstVerified =
-                                    (_dealer?.isGstVerified ?? false) || l.dealerIsGstVerified;
                                 final logoUrl = (_dealer?.logoUrl ?? '').isNotEmpty
                                     ? _dealer!.logoUrl
                                     : l.dealerLogoUrl;
@@ -1895,18 +1835,15 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                                                         color: const Color(0xFF9CA3AF),
                                                       ),
                                                     ),
-                                                  if (isGstVerified)
+                                                  if ((logoUrl ?? '').isNotEmpty)
                                                     Positioned(
                                                       bottom: 10,
                                                       left: 10,
                                                       child: Container(
-                                                        padding: const EdgeInsets.symmetric(
-                                                          horizontal: 6,
-                                                          vertical: 4,
-                                                        ),
+                                                        padding: const EdgeInsets.all(2),
                                                         decoration: BoxDecoration(
                                                           color: Colors.white.withValues(alpha: 0.95),
-                                                          borderRadius: BorderRadius.circular(20),
+                                                          shape: BoxShape.circle,
                                                           boxShadow: const [
                                                             BoxShadow(
                                                               color: Color(0x24000000),
@@ -1915,54 +1852,17 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                                                             ),
                                                           ],
                                                         ),
-                                                        child: Row(
-                                                          mainAxisSize: MainAxisSize.min,
-                                                          children: [
-                                                            const Icon(
-                                                              Icons.verified_rounded,
-                                                              color: Color(0xFF16A34A),
-                                                              size: 18,
-                                                            ),
-                                                            const SizedBox(width: 4),
-                                                            if ((logoUrl ?? '').isNotEmpty)
-                                                              ClipOval(
-                                                                child: CachedNetworkImage(
-                                                                  imageUrl: logoUrl!,
-                                                                  width: 20,
-                                                                  height: 20,
-                                                                  memCacheWidth: 96,
-                                                                  memCacheHeight: 96,
-                                                                  fit: BoxFit.cover,
-                                                                  errorWidget: (_, _, _) => Container(
-                                                                    width: 20,
-                                                                    height: 20,
-                                                                    decoration: const BoxDecoration(
-                                                                      color: Color(0xFFE0E7FF),
-                                                                      shape: BoxShape.circle,
-                                                                    ),
-                                                                    child: const Icon(
-                                                                      Icons.storefront_rounded,
-                                                                      size: 13,
-                                                                      color: Color(0xFF0038A8),
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              )
-                                                            else
-                                                              Container(
-                                                                width: 20,
-                                                                height: 20,
-                                                                decoration: const BoxDecoration(
-                                                                  color: Color(0xFFE0E7FF),
-                                                                  shape: BoxShape.circle,
-                                                                ),
-                                                                child: const Icon(
-                                                                  Icons.storefront_rounded,
-                                                                  size: 13,
-                                                                  color: Color(0xFF0038A8),
-                                                                ),
-                                                              ),
-                                                          ],
+                                                        child: ClipOval(
+                                                          child: CachedNetworkImage(
+                                                            imageUrl: logoUrl!,
+                                                            width: 22,
+                                                            height: 22,
+                                                            memCacheWidth: 96,
+                                                            memCacheHeight: 96,
+                                                            fit: BoxFit.cover,
+                                                            errorWidget: (_, _, _) =>
+                                                                const SizedBox.shrink(),
+                                                          ),
                                                         ),
                                                       ),
                                                     ),
