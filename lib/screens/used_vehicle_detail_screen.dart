@@ -131,6 +131,39 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     );
   }
 
+  Future<void> _callBranch() async {
+    final listing = _listing;
+    if (listing == null) return;
+    if (!listing.showBranchPhone) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This branch has hidden direct phone calls.')),
+      );
+      return;
+    }
+    final cleanPhone = listing.dialableBranchPhone;
+    if (cleanPhone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Branch phone number is not available.')),
+      );
+      return;
+    }
+    final uri = Uri(scheme: 'tel', path: cleanPhone);
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open dialer for $cleanPhone')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to place call: $cleanPhone')),
+        );
+      }
+    }
+  }
+
   Future<void> _startChat({String? offerText}) async {
     if (_listing == null) return;
     if (!await AuthService.instance.ensureSignedIn(context)) return;
@@ -298,31 +331,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final phone = (item.contactPhone ?? '').trim();
-                          if (phone.isNotEmpty) {
-                            _callPhone(phone);
-                            return;
-                          }
-                          final messenger = ScaffoldMessenger.of(context);
-                          final signedIn = await AuthService.instance.ensureSignedIn(context);
-                          if (!mounted) return;
-                          if (signedIn) {
-                            await _load();
-                            if (!mounted) return;
-                            final reloadedPhone = (_listing?.contactPhone ?? '').trim();
-                            if (reloadedPhone.isNotEmpty) {
-                              _callPhone(reloadedPhone);
-                              return;
-                            }
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text('Branch phone is hidden. Starting chat instead...'),
-                              ),
-                            );
-                            _startChat();
-                          }
-                        },
+                        onPressed: _callBranch,
                         icon: const Icon(Icons.call_outlined, size: 18),
                         label: const Text(
                           'Call Branch',

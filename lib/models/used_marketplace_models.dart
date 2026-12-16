@@ -139,6 +139,8 @@ class UsedVehicleListing {
   final String? branchName;
   final String? branchCity;
   final String? branchAddress;
+  final String? branchPhone;
+  final bool showBranchPhone;
   final double? branchLatitude;
   final double? branchLongitude;
   final String vehicleCategory; // 'car' | 'bike'
@@ -189,6 +191,8 @@ class UsedVehicleListing {
     this.branchName,
     this.branchCity,
     this.branchAddress,
+    this.branchPhone,
+    this.showBranchPhone = true,
     this.branchLatitude,
     this.branchLongitude,
     required this.vehicleCategory,
@@ -226,6 +230,13 @@ class UsedVehicleListing {
   });
 
   bool get isDealer => sellerType == 'dealer';
+
+  String get dialableBranchPhone {
+    final raw = (branchPhone != null && branchPhone!.trim().isNotEmpty)
+        ? branchPhone!
+        : (contactPhone ?? '');
+    return raw.replaceAll(RegExp(r'[^0-9+]'), '');
+  }
 
   String get displayTitle {
     final parts = [brand, modelName, if (variantName != null && variantName!.isNotEmpty) variantName!];
@@ -265,6 +276,10 @@ class UsedVehicleListing {
       branchName: json['branch_name']?.toString(),
       branchCity: json['branch_city']?.toString(),
       branchAddress: json['branch_address']?.toString(),
+      branchPhone: (json['branch_phone'] ?? json['branchPhone'])?.toString(),
+      showBranchPhone: json['show_branch_phone'] == null
+          ? true
+          : (json['show_branch_phone'] == true || json['show_branch_phone'] == 1),
       branchLatitude: parsedBranchLat,
       branchLongitude: parsedBranchLng,
       vehicleCategory: (json['vehicle_category'] ?? 'car').toString(),
