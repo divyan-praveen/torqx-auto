@@ -258,9 +258,10 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
             )
           : _models.isEmpty
               ? Center(child: Text('No models found for ${widget.brand.brand}.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.all(14),
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
                   itemCount: _models.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final m = _models[index];
                     final vCount = _variantCounts[m.id] ?? 0;
@@ -271,7 +272,7 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                     final normalizedFuels = <String>[];
                     for (final raw in m.fuelTypes) {
                       final lower = raw.toLowerCase();
-                      String label = raw.trim();
+                      String label = '';
                       if (lower.contains('electric') || lower == 'ev') {
                         label = 'Electric';
                       } else if (lower.contains('hybrid')) {
@@ -282,134 +283,117 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                         label = 'Diesel';
                       } else if (lower.contains('petrol')) {
                         label = 'Petrol';
+                      } else {
+                        final trimmed = raw.trim();
+                        if (trimmed.isNotEmpty) {
+                          label = trimmed;
+                        }
                       }
                       if (label.isNotEmpty && !normalizedFuels.contains(label)) {
                         normalizedFuels.add(label);
                       }
                     }
                     final cleanFuelSummary = normalizedFuels.join(', ');
-                    final bodyType = (m.bodyType ?? '').trim();
-                    final summaryParts = [
-                      if (cleanFuelSummary.isNotEmpty) cleanFuelSummary,
-                      if (bodyType.isNotEmpty) bodyType,
-                      if (m.isDiscontinued) m.discontinuedLabel,
-                    ];
-                    final summaryText = summaryParts.join(' • ');
+                    final variantLabel =
+                        '$vCount ${vCount == 1 ? 'variant' : 'variants'}';
+                    final summaryText = cleanFuelSummary.isNotEmpty
+                        ? '$cleanFuelSummary • $variantLabel'
+                        : variantLabel;
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: Material(
-                          color: Colors.white,
-                          child: InkWell(
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ModelDetailScreen(
-                                    slug: m.slug,
-                                    initialModel: m,
-                                  ),
+                    return Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ModelDetailScreen(
+                                slug: m.slug,
+                                initialModel: m,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 96,
+                                height: 68,
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                              );
-                            },
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  height: 165,
-                                  width: double.infinity,
-                                  color: Colors.white,
-                                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                                  child: CachedNetworkImage(
-                                    imageUrl: m.cardImageUrl,
-                                    fit: BoxFit.contain,
-                                    memCacheWidth: 720,
-                                    placeholder: (_, _) => const SizedBox.shrink(),
-                                    errorWidget: (_, _, _) => const Center(
-                                      child: Icon(
-                                        Icons.directions_car_outlined,
-                                        size: 48,
-                                        color: Color(0xFF9CA3AF),
-                                      ),
+                                child: CachedNetworkImage(
+                                  imageUrl: m.cardImageUrl,
+                                  fit: BoxFit.contain,
+                                  memCacheWidth: 288,
+                                  placeholder: (_, _) => const SizedBox.shrink(),
+                                  errorWidget: (_, _, _) => const Center(
+                                    child: Icon(
+                                      Icons.directions_car_outlined,
+                                      size: 28,
+                                      color: Color(0xFF9CA3AF),
                                     ),
                                   ),
                                 ),
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Color(0xFFF1F5F9),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        crossAxisAlignment: CrossAxisAlignment.center,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              m.displayTitle,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 15.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF111827),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            priceRange,
-                                            style: const TextStyle(
-                                              fontSize: 14.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF0038A8),
-                                            ),
-                                          ),
-                                        ],
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      m.displayTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF111827),
                                       ),
-                                      const SizedBox(height: 5),
-                                      Row(
-                                        crossAxisAlignment: CrossAxisAlignment.center,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              summaryText.isNotEmpty
-                                                  ? summaryText
-                                                  : m.brand,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w500,
-                                                color: Color(0xFF6B7280),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            '$vCount ${vCount == 1 ? 'Variant' : 'Variants'} ›',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF6B7280),
-                                            ),
-                                          ),
-                                        ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      priceRange,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF0038A8),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      summaryText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: Color(0xFF6B7280),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 22,
+                                color: Color(0xFF6B7280),
+                              ),
+                            ],
                           ),
                         ),
                       ),
