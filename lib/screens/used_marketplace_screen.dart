@@ -528,12 +528,13 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     switch (sort) {
       case 'nearest':
         return 'Nearest First';
-      case 'price_asc':
-        return 'Price: Low to High';
-      case 'price_desc':
-        return 'Price: High to Low';
       case 'km_asc':
         return 'Lowest KM';
+      case 'price_asc':
+      case 'price_desc':
+        return (_buyerLat != null && _buyerLng != null)
+            ? 'Nearest First'
+            : 'Newest';
       case 'newest':
       default:
         return 'Newest';
@@ -544,8 +545,6 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     const options = [
       (key: 'nearest', label: 'Nearest First', icon: Icons.location_on_outlined),
       (key: 'newest', label: 'Newest', icon: Icons.schedule_rounded),
-      (key: 'price_asc', label: 'Price: Low to High', icon: Icons.arrow_upward_rounded),
-      (key: 'price_desc', label: 'Price: High to Low', icon: Icons.arrow_downward_rounded),
       (key: 'km_asc', label: 'Lowest KM', icon: Icons.speed_rounded),
     ];
     final picked = await showModalBottomSheet<String>(
@@ -600,6 +599,8 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   }
 
   Future<void> _showBudgetSheet() async {
+    final defaultResetSort =
+        (_buyerLat != null && _buyerLng != null) ? 'nearest' : 'newest';
     final result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
@@ -608,13 +609,18 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
         category: widget.category,
         initialMinPrice: _minPrice,
         initialMaxPrice: _maxPrice,
+        initialSortBy: _sortBy,
+        defaultResetSort: defaultResetSort,
       ),
     );
     if (result != null && result['applied'] == true && mounted) {
+      final nextSort = (result['sortBy'] as String?) ?? _sortBy;
       setState(() {
         _minPrice = result['minPrice'] as int?;
         _maxPrice = result['maxPrice'] as int?;
         _budgetLabel = result['label'] as String?;
+        _sortBy = nextSort;
+        _userChangedSort = true;
       });
       _load(forceRefresh: true);
     }
@@ -697,205 +703,238 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                     : 0.0,
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOut,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onChanged: (_) {
-                      if (_searchCtrl.text.isNotEmpty && !_showSearchBar) {
-                        setState(() => _showSearchBar = true);
-                      }
-                      _debounce?.cancel();
-                      _debounce = Timer(const Duration(milliseconds: 350), _load);
-                    },
-                    decoration: InputDecoration(
-                      hintText: isBike
-                          ? 'Search bike brand, model, city...'
-                          : 'Search car brand, model, city...',
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      isDense: true,
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFF111827), width: 1.2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: (_) {
+                          if (_searchCtrl.text.isNotEmpty && !_showSearchBar) {
+                            setState(() => _showSearchBar = true);
+                          }
+                          _debounce?.cancel();
+                          _debounce = Timer(const Duration(milliseconds: 350), _load);
+                        },
+                        decoration: InputDecoration(
+                          hintText: isBike
+                              ? 'Search bike brand, model, city...'
+                              : 'Search car brand, model, city...',
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          isDense: true,
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: Color(0xFF111827), width: 1.2),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                      child: Builder(
+                        builder: (_) {
+                          final isPriceSort =
+                              _sortBy == 'price_asc' || _sortBy == 'price_desc';
+                          final hasBudgetActive =
+                              _budgetLabel != null || isPriceSort;
+                          String? activeBudgetText;
+                          if (_budgetLabel != null && _sortBy == 'price_asc') {
+                            activeBudgetText = '$_budgetLabel • Low to High';
+                          } else if (_budgetLabel != null &&
+                              _sortBy == 'price_desc') {
+                            activeBudgetText = '$_budgetLabel • High to Low';
+                          } else if (_budgetLabel != null) {
+                            activeBudgetText = _budgetLabel;
+                          } else if (_sortBy == 'price_asc') {
+                            activeBudgetText = 'Price: Low to High';
+                          } else if (_sortBy == 'price_desc') {
+                            activeBudgetText = 'Price: High to Low';
+                          }
+
+                          return Row(
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: _showSortSheet,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _sortBy == 'nearest' ? Icons.location_on_rounded : Icons.sort_rounded,
+                                        size: 14,
+                                        color: const Color(0xFF111827),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        _sortLabel(_sortBy),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF111827),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: _showBrandSheet,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: _selectedBrand != null ? const Color(0xFFF3F4F6) : Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: _selectedBrand != null
+                                          ? const Color(0xFF111827)
+                                          : const Color(0xFFE5E7EB),
+                                      width: _selectedBrand != null ? 1.2 : 1,
+                                    ),
+                                  ),
+                                  child: _selectedBrand != null
+                                      ? Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _buildBrandLogoWidget(_selectedBrand!, size: 18),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              _selectedBrand!,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            GestureDetector(
+                                              onTap: () {
+                                                setState(() => _selectedBrand = null);
+                                                _load(forceRefresh: true);
+                                              },
+                                              child: const Icon(
+                                                Icons.close_rounded,
+                                                size: 15,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'Brand',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                            SizedBox(width: 3),
+                                            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: _showBudgetSheet,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: hasBudgetActive ? const Color(0xFFF3F4F6) : Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: hasBudgetActive
+                                          ? const Color(0xFF111827)
+                                          : const Color(0xFFE5E7EB),
+                                      width: hasBudgetActive ? 1.2 : 1,
+                                    ),
+                                  ),
+                                  child: hasBudgetActive
+                                      ? Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              activeBudgetText!,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            GestureDetector(
+                                              onTap: () {
+                                                setState(() {
+                                                  _minPrice = null;
+                                                  _maxPrice = null;
+                                                  _budgetLabel = null;
+                                                  if (isPriceSort) {
+                                                    _sortBy = (_buyerLat != null && _buyerLng != null)
+                                                        ? 'nearest'
+                                                        : 'newest';
+                                                  }
+                                                });
+                                                _load(forceRefresh: true);
+                                              },
+                                              child: const Icon(
+                                                Icons.close_rounded,
+                                                size: 15,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'Budget',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                            SizedBox(width: 3),
+                                            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-              child: Row(
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: _showSortSheet,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _sortBy == 'nearest' ? Icons.location_on_rounded : Icons.sort_rounded,
-                            size: 14,
-                            color: const Color(0xFF111827),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            _sortLabel(_sortBy),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF111827),
-                            ),
-                          ),
-                          const SizedBox(width: 3),
-                          const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: _showBrandSheet,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _selectedBrand != null ? const Color(0xFFF3F4F6) : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: _selectedBrand != null
-                              ? const Color(0xFF111827)
-                              : const Color(0xFFE5E7EB),
-                          width: _selectedBrand != null ? 1.2 : 1,
-                        ),
-                      ),
-                      child: _selectedBrand != null
-                          ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildBrandLogoWidget(_selectedBrand!, size: 18),
-                                const SizedBox(width: 6),
-                                Text(
-                                  _selectedBrand!,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() => _selectedBrand = null);
-                                    _load(forceRefresh: true);
-                                  },
-                                  child: const Icon(
-                                    Icons.close_rounded,
-                                    size: 15,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Brand',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                SizedBox(width: 3),
-                                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
-                              ],
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: _showBudgetSheet,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _budgetLabel != null ? const Color(0xFFF3F4F6) : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: _budgetLabel != null
-                              ? const Color(0xFF111827)
-                              : const Color(0xFFE5E7EB),
-                          width: _budgetLabel != null ? 1.2 : 1,
-                        ),
-                      ),
-                      child: _budgetLabel != null
-                          ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _budgetLabel!,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _minPrice = null;
-                                      _maxPrice = null;
-                                      _budgetLabel = null;
-                                    });
-                                    _load(forceRefresh: true);
-                                  },
-                                  child: const Icon(
-                                    Icons.close_rounded,
-                                    size: 15,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Budget',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                SizedBox(width: 3),
-                                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
-                              ],
-                            ),
-                    ),
-                  ),
-                ],
               ),
             ),
           Expanded(
@@ -1209,11 +1248,15 @@ class _BudgetFilterSheet extends StatefulWidget {
   final String category;
   final int? initialMinPrice;
   final int? initialMaxPrice;
+  final String initialSortBy;
+  final String defaultResetSort;
 
   const _BudgetFilterSheet({
     required this.category,
     required this.initialMinPrice,
     required this.initialMaxPrice,
+    required this.initialSortBy,
+    required this.defaultResetSort,
   });
 
   @override
@@ -1223,6 +1266,7 @@ class _BudgetFilterSheet extends StatefulWidget {
 class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
   late final TextEditingController _minController;
   late final TextEditingController _maxController;
+  late String _selectedSortBy;
 
   @override
   void initState() {
@@ -1233,6 +1277,7 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
     _maxController = TextEditingController(
       text: widget.initialMaxPrice != null ? '${widget.initialMaxPrice}' : '',
     );
+    _selectedSortBy = widget.initialSortBy;
   }
 
   @override
@@ -1268,7 +1313,68 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
       'minPrice': minPrice,
       'maxPrice': maxPrice,
       'label': label,
+      'sortBy': _selectedSortBy,
     });
+  }
+
+  Widget _buildPriceOrderPill({
+    required String label,
+    required IconData icon,
+    required String sortKey,
+  }) {
+    final isSelected = _selectedSortBy == sortKey;
+    return Expanded(
+      child: Material(
+        color: isSelected ? const Color(0xFFF3F4F6) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            setState(() {
+              _selectedSortBy =
+                  isSelected ? widget.defaultResetSort : sortKey;
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isSelected
+                    ? const Color(0xFF111827)
+                    : const Color(0xFFE5E7EB),
+                width: isSelected ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 15,
+                  color: isSelected
+                      ? const Color(0xFF111827)
+                      : const Color(0xFF4B5563),
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      color: const Color(0xFF111827),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildPresetCard({
@@ -1394,6 +1500,32 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
                         ),
                       ),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'PRICE ORDER',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _buildPriceOrderPill(
+                    label: 'Price: Low to High',
+                    icon: Icons.arrow_upward_rounded,
+                    sortKey: 'price_asc',
+                  ),
+                  const SizedBox(width: 8),
+                  _buildPriceOrderPill(
+                    label: 'Price: High to Low',
+                    icon: Icons.arrow_downward_rounded,
+                    sortKey: 'price_desc',
                   ),
                 ],
               ),
