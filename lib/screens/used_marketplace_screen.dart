@@ -559,6 +559,8 @@ class _UsedListingCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       if (listing.isDealer) ...[
                         Flexible(
@@ -582,20 +584,20 @@ class _UsedListingCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                       ] else
-                        const Spacer(),
+                        const SizedBox.shrink(),
                       Flexible(
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF6B7280)),
-                            const SizedBox(width: 2),
+                            const SizedBox(width: 3),
                             Flexible(
                               child: Text(
                                 _primaryLocationLabel(listing),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                                textAlign: TextAlign.right,
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
                               ),
                             ),
                           ],
