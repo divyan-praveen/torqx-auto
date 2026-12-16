@@ -273,35 +273,105 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             color: Colors.white,
             border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _actionBusy ? null : _showOfferDialog,
-                  icon: const Icon(Icons.local_offer_outlined, size: 18),
-                  label: const Text('Make an Offer'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
+          child: item.dealerId != null
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final phone = (item.contactPhone ?? '').trim();
+                          if (phone.isNotEmpty) {
+                            _callPhone(phone);
+                            return;
+                          }
+                          final messenger = ScaffoldMessenger.of(context);
+                          final signedIn = await AuthService.instance.ensureSignedIn(context);
+                          if (!mounted) return;
+                          if (signedIn) {
+                            await _load();
+                            if (!mounted) return;
+                            final reloadedPhone = (_listing?.contactPhone ?? '').trim();
+                            if (reloadedPhone.isNotEmpty) {
+                              _callPhone(reloadedPhone);
+                              return;
+                            }
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text('Branch phone is hidden. Starting chat instead...'),
+                              ),
+                            );
+                            _startChat();
+                          }
+                        },
+                        icon: const Icon(Icons.call_outlined, size: 18),
+                        label: const Text(
+                          'Call Branch',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0038A8),
+                          side: const BorderSide(color: Color(0xFF0038A8), width: 1.3),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => DealerStorefrontScreen(dealerId: item.dealerId!),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.storefront_outlined, size: 18),
+                        label: const Text(
+                          'View All Vehicles',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF0038A8),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _actionBusy ? null : _showOfferDialog,
+                        icon: const Icon(Icons.local_offer_outlined, size: 18),
+                        label: const Text('Make an Offer'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        onPressed: _actionBusy ? null : () => _startChat(),
+                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                        label: const Text('Chat with Seller'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF0038A8),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 2,
-                child: FilledButton.icon(
-                  onPressed: _actionBusy ? null : () => _startChat(),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  label: const Text('Chat with Seller'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0038A8),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
       body: ListView(
@@ -911,30 +981,6 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 12),
-        if (item.contactPhone != null && item.contactPhone!.isNotEmpty)
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => _callPhone(item.contactPhone!),
-              icon: const Icon(Icons.call_outlined, size: 18),
-              label: Text('Call Branch: ${item.contactPhone}'),
-            ),
-          ),
-        if (item.dealerId != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => DealerStorefrontScreen(dealerId: item.dealerId!),
-                  ),
-                );
-              },
-              child: Text('View All Vehicles at ${item.dealershipName ?? 'Dealership'} ›'),
-            ),
-          ),
       ],
     );
   }
