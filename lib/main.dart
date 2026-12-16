@@ -132,6 +132,12 @@ class TorqXAutoApp extends StatelessWidget {
             letterSpacing: 0.2,
           ),
         ),
+        tabBarTheme: const TabBarThemeData(
+          labelColor: Color(0xFF111827),
+          unselectedLabelColor: Color(0xFF6B7280),
+          indicatorColor: Color(0xFF111827),
+          dividerColor: Color(0xFFD4D4D8),
+        ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,

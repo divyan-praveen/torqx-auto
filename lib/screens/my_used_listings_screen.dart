@@ -379,9 +379,13 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
+          labelColor: const Color(0xFF111827),
+          unselectedLabelColor: const Color(0xFF6B7280),
+          labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+          indicatorColor: const Color(0xFF111827),
+          indicatorWeight: 2.5,
+          dividerColor: const Color(0xFFD4D4D8),
           tabs: [
             Tab(text: 'Active (${active.length})'),
             Tab(text: 'Expiring Soon (${expiring.length})'),
@@ -494,7 +498,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: days <= 5 ? const Color(0xFFD97706) : const Color(0xFF059669),
+                                  color: days <= 5 ? const Color(0xFFB45309) : const Color(0xFF15803D),
                                 ),
                               ),
                               if (item.canRenew) ...[
