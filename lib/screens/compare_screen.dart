@@ -8,6 +8,7 @@ import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/torqx_brand_header.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
+import 'model_detail_screen.dart';
 
 class CompareScreen extends StatefulWidget {
   final String category;
@@ -800,7 +801,20 @@ class _CompareScreenState extends State<CompareScreen> {
                                   : Column(
                                       children: [
                                         InkWell(
-                                          onTap: () => _pickVehicle(idx),
+                                          onTap: () {
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    ModelDetailScreen(
+                                                  slug: model.slug,
+                                                  initialModel: model,
+                                                  initialVariantId: variant?.id,
+                                                  initialVariantName:
+                                                      variant?.variantName,
+                                                ),
+                                              ),
+                                            );
+                                          },
                                           borderRadius:
                                               BorderRadius.circular(10),
                                           child: Column(
@@ -826,17 +840,28 @@ class _CompareScreenState extends State<CompareScreen> {
                                                   fontSize: 13,
                                                 ),
                                               ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                'Change Model',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color:
-                                                      theme.colorScheme.primary,
-                                                ),
-                                              ),
                                             ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        InkWell(
+                                          onTap: () => _pickVehicle(idx),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            child: Text(
+                                              'Change Model',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color:
+                                                    theme.colorScheme.primary,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                         if (variants.isNotEmpty) ...[

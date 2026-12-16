@@ -20,12 +20,14 @@ class ModelDetailScreen extends StatefulWidget {
   final String slug;
   final CatalogModel? initialModel;
   final int? initialVariantId;
+  final String? initialVariantName;
 
   const ModelDetailScreen({
     super.key,
     required this.slug,
     this.initialModel,
     this.initialVariantId,
+    this.initialVariantName,
   });
 
   @override
@@ -90,6 +92,25 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     super.dispose();
   }
 
+  int _resolveInitialVariantIndex(List<CatalogVariant> variants) {
+    if (variants.isEmpty) return 0;
+    if (widget.initialVariantId != null) {
+      final byId = variants.indexWhere((v) => v.id == widget.initialVariantId);
+      if (byId >= 0) return byId;
+    }
+    final targetName = widget.initialVariantName?.trim().toLowerCase();
+    if (targetName != null && targetName.isNotEmpty) {
+      final byName = variants.indexWhere(
+        (v) => v.variantName.trim().toLowerCase() == targetName,
+      );
+      if (byName >= 0) return byName;
+    }
+    if (_selectedVariantIndex >= 0 && _selectedVariantIndex < variants.length) {
+      return _selectedVariantIndex;
+    }
+    return 0;
+  }
+
   Future<void> _load() async {
     final detail = await CatalogDbService.instance.getModelDetail(widget.slug);
     final m = detail?.model ?? widget.initialModel;
@@ -102,12 +123,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       related = await CatalogDbService.instance.getRelatedVehicles(m);
     }
     if (!mounted) return;
-    int initialIdx = _selectedVariantIndex;
-    if (widget.initialVariantId != null && detail != null) {
-      final found = detail.variants
-          .indexWhere((v) => v.id == widget.initialVariantId);
-      if (found >= 0) initialIdx = found;
-    }
+    final initialIdx = detail != null
+        ? _resolveInitialVariantIndex(detail.variants)
+        : _selectedVariantIndex;
     setState(() {
       _detail = detail;
       _brandLogoUrl = logo;
@@ -146,12 +164,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           ? await CatalogDbService.instance.getRelatedVehicles(fresh.model)
           : _relatedVehicles;
       if (!mounted) return;
-      int freshIdx = _selectedVariantIndex;
-      if (widget.initialVariantId != null) {
-        final found = fresh.variants
-            .indexWhere((v) => v.id == widget.initialVariantId);
-        if (found >= 0) freshIdx = found;
-      }
+      final freshIdx = _resolveInitialVariantIndex(fresh.variants);
       setState(() {
         _detail = fresh;
         _relatedVehicles = freshRelated;
