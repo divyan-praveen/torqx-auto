@@ -66,9 +66,12 @@ class DealerBranch {
   final int id;
   final int dealerId;
   final String branchName;
+  final String? pincode;
   final String city;
   final String? state;
   final String? address;
+  final double? latitude;
+  final double? longitude;
   final String? branchPhone;
   final bool showBranchPhone;
   final int? managerUserId;
@@ -82,9 +85,12 @@ class DealerBranch {
     required this.id,
     required this.dealerId,
     required this.branchName,
+    this.pincode,
     required this.city,
     this.state,
     this.address,
+    this.latitude,
+    this.longitude,
     this.branchPhone,
     this.showBranchPhone = true,
     this.managerUserId,
@@ -100,9 +106,12 @@ class DealerBranch {
       id: _parseInt(json['id']),
       dealerId: _parseInt(json['dealer_id']),
       branchName: (json['branch_name'] ?? '').toString(),
+      pincode: json['pincode']?.toString(),
       city: (json['city'] ?? '').toString(),
       state: json['state']?.toString(),
       address: json['address']?.toString(),
+      latitude: json['latitude'] != null ? double.tryParse('${json['latitude']}') : null,
+      longitude: json['longitude'] != null ? double.tryParse('${json['longitude']}') : null,
       branchPhone: json['branch_phone']?.toString(),
       showBranchPhone: json['show_branch_phone'] == null ? true : _parseBool(json['show_branch_phone']),
       managerUserId: json['manager_user_id'] != null ? _parseInt(json['manager_user_id']) : null,

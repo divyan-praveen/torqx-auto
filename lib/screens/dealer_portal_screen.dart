@@ -1,9 +1,16 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../models/used_marketplace_models.dart';
+import '../services/auth_service.dart';
 import '../services/used_marketplace_service.dart';
+import '../widgets/location_picker_map_sheet.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'used_vehicle_detail_screen.dart';
 
@@ -25,12 +32,20 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
   final _dealerNameCtrl = TextEditingController();
   final _gstinCtrl = TextEditingController();
   final _branchNameCtrl = TextEditingController();
+  final _pincodeCtrl = TextEditingController();
   final _cityCtrl = TextEditingController();
   final _stateCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   bool _showBranchPhone = true;
   bool _registering = false;
+  bool _lookingUpPincode = false;
+  bool _cityStateLocked = false;
+  String? _pincodeWarning;
+  double? _branchLat;
+  double? _branchLng;
+  bool _fetchingGps = false;
+  String? _gpsError;
   final _picker = ImagePicker();
 
   // Dealership logo + live GSTIN verification state
@@ -50,7 +65,18 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
   @override
   void initState() {
     super.initState();
+    _initUserPhoneAndGps();
     _load();
+  }
+
+  Future<void> _initUserPhoneAndGps() async {
+    final user = AuthService.instance.currentUserNotifier.value ??
+        await AuthService.instance.getUser();
+    if (!mounted) return;
+    if ((user?.phone ?? '').trim().isNotEmpty && _phoneCtrl.text.trim().isEmpty) {
+      setState(() => _phoneCtrl.text = user!.phone!.trim());
+    }
+    _captureCurrentGpsForForm(silent: true);
   }
 
   @override
@@ -58,6 +84,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
     _dealerNameCtrl.dispose();
     _gstinCtrl.dispose();
     _branchNameCtrl.dispose();
+    _pincodeCtrl.dispose();
     _cityCtrl.dispose();
     _stateCtrl.dispose();
     _addressCtrl.dispose();
@@ -328,8 +355,229 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
     );
   }
 
+  Future<({String? city, String? state, String? warning})> _fetchPincodeInfo(
+    String pin,
+  ) async {
+    try {
+      final resp = await http
+          .get(Uri.parse('https://api.postalpincode.in/pincode/$pin'))
+          .timeout(const Duration(seconds: 10));
+      if (resp.statusCode == 200) {
+        final decoded = jsonDecode(resp.body);
+        if (decoded is List && decoded.isNotEmpty && decoded[0] is Map) {
+          final first = decoded[0] as Map;
+          final status = (first['Status'] ?? '').toString();
+          final postOffices = first['PostOffice'];
+          if (status == 'Success' && postOffices is List && postOffices.isNotEmpty) {
+            final po = postOffices[0] as Map;
+            final district = (po['District'] ?? '').toString().trim();
+            final division = (po['Division'] ?? '').toString().trim();
+            final state = (po['State'] ?? '').toString().trim();
+            final resolvedCity = district.isNotEmpty ? district : division;
+            if (resolvedCity.isNotEmpty || state.isNotEmpty) {
+              return (city: resolvedCity, state: state, warning: null);
+            }
+          }
+        }
+      }
+      return (
+        city: null,
+        state: null,
+        warning: 'PIN not found — please enter City & State manually',
+      );
+    } catch (_) {
+      return (
+        city: null,
+        state: null,
+        warning: 'Could not verify PIN — please enter City & State manually',
+      );
+    }
+  }
+
+  Future<({double? lat, double? lng, String? error})> _fetchDeviceGps() async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) {
+        return (lat: null, lng: null, error: 'Location services are disabled.');
+      }
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return (lat: null, lng: null, error: 'Location permission denied.');
+      }
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+      return (lat: pos.latitude, lng: pos.longitude, error: null);
+    } catch (_) {
+      return (lat: null, lng: null, error: 'Unable to get GPS location.');
+    }
+  }
+
+  Future<void> _lookupPincodeForForm(String pin) async {
+    setState(() {
+      _lookingUpPincode = true;
+      _pincodeWarning = null;
+    });
+    final res = await _fetchPincodeInfo(pin);
+    if (!mounted) return;
+    setState(() {
+      _lookingUpPincode = false;
+      if (res.city != null && res.state != null) {
+        _cityCtrl.text = res.city!;
+        _stateCtrl.text = res.state!;
+        _cityStateLocked = true;
+        _pincodeWarning = null;
+      } else {
+        _cityStateLocked = false;
+        _pincodeWarning = res.warning;
+      }
+    });
+  }
+
+  Future<void> _captureCurrentGpsForForm({bool silent = false}) async {
+    if (_fetchingGps) return;
+    setState(() {
+      _fetchingGps = true;
+      _gpsError = null;
+    });
+    final res = await _fetchDeviceGps();
+    if (!mounted) return;
+    setState(() {
+      _fetchingGps = false;
+      if (res.lat != null && res.lng != null) {
+        _branchLat = res.lat;
+        _branchLng = res.lng;
+        _gpsError = null;
+      } else if (!silent) {
+        _gpsError = res.error;
+      }
+    });
+  }
+
+  Future<void> _pickOnMapForForm() async {
+    final picked = await LocationPickerMapSheet.show(
+      context,
+      initialLat: _branchLat,
+      initialLng: _branchLng,
+      initialCity: _cityCtrl.text.trim(),
+      initialLocality: _addressCtrl.text.trim(),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _branchLat = picked.latitude;
+      _branchLng = picked.longitude;
+      _gpsError = null;
+    });
+  }
+
+  Widget _buildLocationPinCard({
+    required double? lat,
+    required double? lng,
+    required bool fetchingGps,
+    required String? gpsError,
+    required VoidCallback onUseGps,
+    required VoidCallback onPickMap,
+  }) {
+    final hasPin = lat != null && lng != null;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: hasPin ? const Color(0xFFECFDF5) : const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: hasPin ? const Color(0xFFA7F3D0) : const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                hasPin ? Icons.location_on_rounded : Icons.location_searching_rounded,
+                size: 18,
+                color: hasPin ? const Color(0xFF16A34A) : const Color(0xFF0038A8),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  hasPin
+                      ? '📍 GPS Pin Captured (${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)})'
+                      : 'Showroom Location Pin * (Required)',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: hasPin ? const Color(0xFF065F46) : const Color(0xFF111827),
+                  ),
+                ),
+              ),
+              if (fetchingGps)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          if ((gpsError ?? '').isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              gpsError!,
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: fetchingGps ? null : onUseGps,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.my_location_rounded, size: 15),
+                  label: const Text('Use Current GPS', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: onPickMap,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFE0E7FF),
+                    foregroundColor: const Color(0xFF0038A8),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.map_outlined, size: 15),
+                  label: const Text('Pick on Map', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _registerDealership() async {
     if (!_regFormKey.currentState!.validate()) return;
+    if (_branchLat == null || _branchLng == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please capture GPS or pick your showroom location on the map.'),
+        ),
+      );
+      return;
+    }
     setState(() => _registering = true);
     try {
       final cleanGstin = _gstinCtrl.text.trim().toUpperCase();
@@ -343,9 +591,13 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
           'gst_registered_address': _gstRegisteredAddress,
         if ((_logoUrl ?? '').isNotEmpty) 'logo_url': _logoUrl,
         'branch_name': _branchNameCtrl.text.trim(),
+        'pincode': _pincodeCtrl.text.trim(),
         'city': _cityCtrl.text.trim(),
         if (_stateCtrl.text.trim().isNotEmpty) 'state': _stateCtrl.text.trim(),
-        if (_addressCtrl.text.trim().isNotEmpty) 'address': _addressCtrl.text.trim(),
+        'branch_address': _addressCtrl.text.trim(),
+        'address': _addressCtrl.text.trim(),
+        'latitude': _branchLat,
+        'longitude': _branchLng,
         if (_phoneCtrl.text.trim().isNotEmpty) 'branch_phone': _phoneCtrl.text.trim(),
         'show_branch_phone': _showBranchPhone,
       });
@@ -564,121 +816,298 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
   }
 
   Future<void> _openBranchEditor({DealerBranch? existing}) async {
+    final user = AuthService.instance.currentUserNotifier.value ??
+        await AuthService.instance.getUser();
+    if (!mounted) return;
+    final accountPhone = (user?.phone ?? '').trim();
     final nameCtrl = TextEditingController(text: existing?.branchName ?? '');
+    final pinCtrl = TextEditingController(text: existing?.pincode ?? '');
     final cityCtrl = TextEditingController(text: existing?.city ?? '');
     final stateCtrl = TextEditingController(text: existing?.state ?? '');
     final addrCtrl = TextEditingController(text: existing?.address ?? '');
-    final phoneCtrl = TextEditingController(text: existing?.branchPhone ?? '');
+    final phoneCtrl = TextEditingController(
+      text: accountPhone.isNotEmpty ? accountPhone : (existing?.branchPhone ?? ''),
+    );
     final mgrCtrl = TextEditingController(
       text: existing?.managerPhone ?? existing?.managerEmail ?? '',
     );
     bool showPhone = existing?.showBranchPhone ?? true;
+    bool lookingUpPin = false;
+    bool cityStateLocked = (existing?.pincode ?? '').length == 6 &&
+        (existing?.city ?? '').isNotEmpty;
+    String? pinWarning;
+    double? lat = existing?.latitude;
+    double? lng = existing?.longitude;
+    bool fetchingGps = false;
+    String? gpsError;
+    bool autoGpsTriggered = false;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            20 + MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  existing == null ? 'Add Showroom Branch' : 'Edit Showroom Branch',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Branch Name *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: cityCtrl,
-                        decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: stateCtrl,
-                        decoration: const InputDecoration(labelText: 'State', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: addrCtrl,
-                  decoration: const InputDecoration(labelText: 'Address', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Branch Phone', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: mgrCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Assign Branch Manager (Phone or Email)',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-                  ),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Show Branch Phone to Buyers'),
-                  value: showPhone,
-                  onChanged: (v) => setModalState(() => showPhone = v),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty || cityCtrl.text.trim().isEmpty) {
-                      return;
-                    }
-                    try {
-                      await UsedMarketplaceService.instance.saveBranch(
-                        branchId: existing?.id,
-                        payload: {
-                          'branch_name': nameCtrl.text.trim(),
-                          'city': cityCtrl.text.trim(),
-                          'state': stateCtrl.text.trim(),
-                          'address': addrCtrl.text.trim(),
-                          'branch_phone': phoneCtrl.text.trim(),
-                          'show_branch_phone': showPhone,
-                          if (mgrCtrl.text.trim().isNotEmpty)
-                            'manager_identifier': mgrCtrl.text.trim(),
-                        },
-                      );
-                      if (ctx.mounted) Navigator.of(ctx).pop(true);
-                    } catch (e) {
-                      if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-                        );
-                      }
-                    }
-                  },
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
-                  child: const Text('Save Branch'),
-                ),
-              ],
+        builder: (ctx, setModalState) {
+          if (!autoGpsTriggered && lat == null && lng == null) {
+            autoGpsTriggered = true;
+            Future.microtask(() async {
+              if (!ctx.mounted) return;
+              setModalState(() => fetchingGps = true);
+              final res = await _fetchDeviceGps();
+              if (!ctx.mounted) return;
+              setModalState(() {
+                fetchingGps = false;
+                if (res.lat != null && res.lng != null) {
+                  lat = res.lat;
+                  lng = res.lng;
+                }
+              });
+            });
+          }
+
+          Future<void> lookupPin(String pin) async {
+            setModalState(() {
+              lookingUpPin = true;
+              pinWarning = null;
+            });
+            final res = await _fetchPincodeInfo(pin);
+            if (!ctx.mounted) return;
+            setModalState(() {
+              lookingUpPin = false;
+              if (res.city != null && res.state != null) {
+                cityCtrl.text = res.city!;
+                stateCtrl.text = res.state!;
+                cityStateLocked = true;
+                pinWarning = null;
+              } else {
+                cityStateLocked = false;
+                pinWarning = res.warning;
+              }
+            });
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              20 + MediaQuery.of(ctx).viewInsets.bottom,
             ),
-          ),
-        ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    existing == null ? 'Add Showroom Branch' : 'Edit Showroom Branch',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Branch Name * (e.g. Indiranagar HQ)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: pinCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (val) {
+                      if (val.length == 6) {
+                        lookupPin(val);
+                      } else if (cityStateLocked || pinWarning != null) {
+                        setModalState(() {
+                          cityStateLocked = false;
+                          pinWarning = null;
+                        });
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'PIN Code *',
+                      counterText: '',
+                      helperText: pinWarning,
+                      helperStyle: const TextStyle(color: Color(0xFFD97706)),
+                      border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                      suffixIcon: lookingUpPin
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: addrCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Branch Address * (Street, building, area)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: cityCtrl,
+                          readOnly: cityStateLocked,
+                          decoration: InputDecoration(
+                            labelText: 'City *',
+                            filled: cityStateLocked,
+                            fillColor: cityStateLocked ? const Color(0xFFF3F4F6) : null,
+                            border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: stateCtrl,
+                          readOnly: cityStateLocked,
+                          decoration: InputDecoration(
+                            labelText: 'State *',
+                            filled: cityStateLocked,
+                            fillColor: cityStateLocked ? const Color(0xFFF3F4F6) : null,
+                            border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    readOnly: true,
+                    enabled: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Branch Phone',
+                      helperText: 'Linked to your registered account number',
+                      filled: true,
+                      fillColor: Color(0xFFF3F4F6),
+                      suffixIcon: Icon(Icons.lock_outline, size: 18),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                    ),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Show Branch Phone to Logged-In Buyers'),
+                    value: showPhone,
+                    onChanged: (v) => setModalState(() => showPhone = v),
+                  ),
+                  const SizedBox(height: 6),
+                  _buildLocationPinCard(
+                    lat: lat,
+                    lng: lng,
+                    fetchingGps: fetchingGps,
+                    gpsError: gpsError,
+                    onUseGps: () async {
+                      setModalState(() {
+                        fetchingGps = true;
+                        gpsError = null;
+                      });
+                      final res = await _fetchDeviceGps();
+                      if (!ctx.mounted) return;
+                      setModalState(() {
+                        fetchingGps = false;
+                        if (res.lat != null && res.lng != null) {
+                          lat = res.lat;
+                          lng = res.lng;
+                        } else {
+                          gpsError = res.error;
+                        }
+                      });
+                    },
+                    onPickMap: () async {
+                      final picked = await LocationPickerMapSheet.show(
+                        ctx,
+                        initialLat: lat,
+                        initialLng: lng,
+                        initialCity: cityCtrl.text.trim(),
+                        initialLocality: addrCtrl.text.trim(),
+                      );
+                      if (picked != null && ctx.mounted) {
+                        setModalState(() {
+                          lat = picked.latitude;
+                          lng = picked.longitude;
+                          gpsError = null;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: mgrCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Assign Branch Manager (Phone or Email)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    onPressed: () async {
+                      if (nameCtrl.text.trim().isEmpty ||
+                          pinCtrl.text.trim().length != 6 ||
+                          addrCtrl.text.trim().isEmpty ||
+                          cityCtrl.text.trim().isEmpty) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('Branch Name, 6-digit PIN, Address, and City are required.'),
+                          ),
+                        );
+                        return;
+                      }
+                      if (lat == null || lng == null) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please capture GPS or pick the showroom location on the map.'),
+                          ),
+                        );
+                        return;
+                      }
+                      try {
+                        await UsedMarketplaceService.instance.saveBranch(
+                          branchId: existing?.id,
+                          payload: {
+                            'branch_name': nameCtrl.text.trim(),
+                            'pincode': pinCtrl.text.trim(),
+                            'city': cityCtrl.text.trim(),
+                            'state': stateCtrl.text.trim(),
+                            'branch_address': addrCtrl.text.trim(),
+                            'address': addrCtrl.text.trim(),
+                            'latitude': lat,
+                            'longitude': lng,
+                            if (phoneCtrl.text.trim().isNotEmpty)
+                              'branch_phone': phoneCtrl.text.trim(),
+                            'show_branch_phone': showPhone,
+                            if (mgrCtrl.text.trim().isNotEmpty)
+                              'manager_identifier': mgrCtrl.text.trim(),
+                          },
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+                          );
+                        }
+                      }
+                    },
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
+                    child: const Text('Save Branch'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
     if (saved == true) _load();
@@ -818,12 +1247,62 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
           ),
           const SizedBox(height: 10),
+          TextFormField(
+            controller: _pincodeCtrl,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (val) {
+              if (val.length == 6) {
+                _lookupPincodeForForm(val);
+              } else if (_cityStateLocked || _pincodeWarning != null) {
+                setState(() {
+                  _cityStateLocked = false;
+                  _pincodeWarning = null;
+                });
+              }
+            },
+            decoration: InputDecoration(
+              labelText: 'PIN Code *',
+              counterText: '',
+              helperText: _pincodeWarning,
+              helperStyle: const TextStyle(color: Color(0xFFD97706)),
+              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+              suffixIcon: _lookingUpPincode
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : null,
+            ),
+            validator: (v) => (v == null || v.trim().length != 6) ? 'Enter 6-digit PIN' : null,
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _addressCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Branch Address * (Street, building, area)',
+              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+            ),
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: TextFormField(
                   controller: _cityCtrl,
-                  decoration: const InputDecoration(labelText: 'City *', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
+                  readOnly: _cityStateLocked,
+                  decoration: InputDecoration(
+                    labelText: 'City *',
+                    filled: _cityStateLocked,
+                    fillColor: _cityStateLocked ? const Color(0xFFF3F4F6) : null,
+                    border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                  ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
               ),
@@ -831,27 +1310,46 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
               Expanded(
                 child: TextFormField(
                   controller: _stateCtrl,
-                  decoration: const InputDecoration(labelText: 'State', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
+                  readOnly: _cityStateLocked,
+                  decoration: InputDecoration(
+                    labelText: 'State *',
+                    filled: _cityStateLocked,
+                    fillColor: _cityStateLocked ? const Color(0xFFF3F4F6) : null,
+                    border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           TextFormField(
-            controller: _addressCtrl,
-            decoration: const InputDecoration(labelText: 'Branch Address', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-          ),
-          const SizedBox(height: 10),
-          TextFormField(
             controller: _phoneCtrl,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Branch Phone', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
+            readOnly: true,
+            enabled: false,
+            decoration: const InputDecoration(
+              labelText: 'Branch Phone',
+              helperText: 'Linked to your registered account number',
+              filled: true,
+              fillColor: Color(0xFFF3F4F6),
+              suffixIcon: Icon(Icons.lock_outline, size: 18),
+              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+            ),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Show Branch Phone to Logged-In Buyers'),
             value: _showBranchPhone,
             onChanged: (v) => setState(() => _showBranchPhone = v),
+          ),
+          const SizedBox(height: 6),
+          _buildLocationPinCard(
+            lat: _branchLat,
+            lng: _branchLng,
+            fetchingGps: _fetchingGps,
+            gpsError: _gpsError,
+            onUseGps: () => _captureCurrentGpsForForm(),
+            onPickMap: _pickOnMapForForm,
           ),
           const SizedBox(height: 16),
           FilledButton(
