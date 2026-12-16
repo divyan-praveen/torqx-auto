@@ -48,7 +48,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   int _heroPageIndex = 0;
   int _selectedVariantIndex = 0;
   String? _selectedVariantFuelFilter;
+  String? _selectedVariantTransmissionFilter;
   String _variantsSectionFuelFilter = 'All';
+  String _variantsSectionTransmissionFilter = 'All';
   bool _showAllVariants = false;
   String _selectedStateCode = 'KA';
   bool _isOnRoadExpanded = false;
@@ -59,7 +61,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   void initState() {
     super.initState();
     _selectedVariantFuelFilter = null;
+    _selectedVariantTransmissionFilter = null;
     _variantsSectionFuelFilter = 'All';
+    _variantsSectionTransmissionFilter = 'All';
     _showAllVariants = false;
     _initStateAndRules();
     _load();
@@ -76,7 +80,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.slug != widget.slug) {
       _selectedVariantFuelFilter = null;
+      _selectedVariantTransmissionFilter = null;
       _variantsSectionFuelFilter = 'All';
+      _variantsSectionTransmissionFilter = 'All';
       _showAllVariants = false;
       _selectedVariantIndex = 0;
       _isOnRoadExpanded = false;
@@ -459,6 +465,22 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return trimmed.isEmpty ? 'Other' : trimmed;
   }
 
+  String _normalizeTransmissionBucket(String rawTransmission) {
+    final t = rawTransmission.trim().toLowerCase();
+    if (t.isEmpty) return '';
+    if (t.contains('automatic') ||
+        t.contains('amt') ||
+        t.contains('cvt') ||
+        t.contains('dct') ||
+        t.contains('ivt') ||
+        t.contains('tc') ||
+        t.contains('dsg') ||
+        t.contains('torque converter')) {
+      return 'Automatic';
+    }
+    return 'Manual';
+  }
+
   void _showVariantPicker(List<CatalogVariant> variants) {
     if (variants.isEmpty) return;
     final orderedCategories = <String>[
@@ -477,6 +499,16 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     ];
     final showFuelFilters = fuelCategories.length >= 2;
 
+    const orderedTransmissions = ['Manual', 'Automatic'];
+    final presentTransmissions = variants
+        .map((v) => _normalizeTransmissionBucket(v.transmission))
+        .where((t) => t.isNotEmpty)
+        .toSet();
+    final transmissionCategories = orderedTransmissions
+        .where(presentTransmissions.contains)
+        .toList();
+    final showTransmissionFilters = transmissionCategories.length >= 2;
+
     final activeVariant =
         variants[_selectedVariantIndex.clamp(0, variants.length - 1)];
     String initialFuel = 'All';
@@ -491,6 +523,13 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       }
     }
     String selectedFuel = initialFuel;
+    String selectedTransmission = 'All';
+    if (_selectedVariantTransmissionFilter != null &&
+        (_selectedVariantTransmissionFilter == 'All' ||
+            transmissionCategories
+                .contains(_selectedVariantTransmissionFilter))) {
+      selectedTransmission = _selectedVariantTransmissionFilter!;
+    }
 
     showModalBottomSheet<int>(
       context: context,
@@ -501,15 +540,14 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            final filteredEntries = variants
-                .asMap()
-                .entries
-                .where(
-                  (e) =>
-                      selectedFuel == 'All' ||
-                      _normalizeFuelCategory(e.value.fuelType) == selectedFuel,
-                )
-                .toList();
+            final filteredEntries = variants.asMap().entries.where((e) {
+              final fuelMatch = selectedFuel == 'All' ||
+                  _normalizeFuelCategory(e.value.fuelType) == selectedFuel;
+              final transMatch = selectedTransmission == 'All' ||
+                  _normalizeTransmissionBucket(e.value.transmission) ==
+                      selectedTransmission;
+              return fuelMatch && transMatch;
+            }).toList();
 
             return SafeArea(
               child: Column(
@@ -602,7 +640,90 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  Flexible(
+                  if (showTransmissionFilters) ...[
+                    SizedBox(
+                      height: 36,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        itemCount: transmissionCategories.length + 1,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, chipIdx) {
+                          final label = chipIdx == 0
+                              ? 'All'
+                              : transmissionCategories[chipIdx - 1];
+                          final isActive = selectedTransmission == label;
+                          return GestureDetector(
+                            onTap: () {
+                              _selectedVariantTransmissionFilter = label;
+                              setModalState(() => selectedTransmission = label);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? const Color(0xFF111827)
+                                    : const Color(0xFFEFEFEF),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isActive
+                                        ? Colors.white
+                                        : const Color(0xFF374151),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (filteredEntries.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'No variants match this filter.',
+                            style: TextStyle(
+                              color: Color(0xFF6B7280),
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          TextButton(
+                            onPressed: () {
+                              _selectedVariantFuelFilter = 'All';
+                              _selectedVariantTransmissionFilter = 'All';
+                              setModalState(() {
+                                selectedFuel = 'All';
+                                selectedTransmission = 'All';
+                              });
+                            },
+                            child: const Text(
+                              'Reset Filters',
+                              style: TextStyle(
+                                color: Color(0xFF111827),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Flexible(
                     child: ListView.separated(
                       shrinkWrap: true,
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -2400,10 +2521,23 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       ...presentSet.where((c) => !orderedCategories.contains(c)),
     ];
 
+    const orderedTransmissions = ['Manual', 'Automatic'];
+    final presentTransmissions = variants
+        .map((v) => _normalizeTransmissionBucket(v.transmission))
+        .where((t) => t.isNotEmpty)
+        .toSet();
+    final transmissionCategories = orderedTransmissions
+        .where(presentTransmissions.contains)
+        .toList();
+
     final filteredEntries = variants.asMap().entries.where((e) {
       final v = e.value;
-      return _variantsSectionFuelFilter == 'All' ||
+      final fuelMatch = _variantsSectionFuelFilter == 'All' ||
           _normalizeFuelCategory(v.fuelType) == _variantsSectionFuelFilter;
+      final transMatch = _variantsSectionTransmissionFilter == 'All' ||
+          _normalizeTransmissionBucket(v.transmission) ==
+              _variantsSectionTransmissionFilter;
+      return fuelMatch && transMatch;
     }).toList();
 
     // Pin the currently selected variant to index 0 if present in the filtered list
@@ -2486,6 +2620,52 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               ),
             ),
           ],
+          if (transmissionCategories.length >= 2) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 32,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: transmissionCategories.length + 1,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, idx) {
+                  final label =
+                      idx == 0 ? 'All' : transmissionCategories[idx - 1];
+                  final active = _variantsSectionTransmissionFilter == label;
+                  return GestureDetector(
+                    onTap: () => setState(() {
+                      _variantsSectionTransmissionFilter = label;
+                      _showAllVariants = false;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? const Color(0xFF111827)
+                            : const Color(0xFFEFEFEF),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Center(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: active
+                                ? Colors.white
+                                : const Color(0xFF374151),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           if (_loading)
             const Padding(
@@ -2502,12 +2682,32 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               style: TextStyle(color: Color(0xFF6B7280)),
             )
           else if (filteredEntries.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Center(
-                child: Text(
-                  'No variants match this filter.',
-                  style: TextStyle(color: Color(0xFF6B7280), fontSize: 13),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'No variants match this filter.',
+                      style: TextStyle(color: Color(0xFF6B7280), fontSize: 13),
+                    ),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _variantsSectionFuelFilter = 'All';
+                        _variantsSectionTransmissionFilter = 'All';
+                        _showAllVariants = false;
+                      }),
+                      child: const Text(
+                        'Reset Filters',
+                        style: TextStyle(
+                          color: Color(0xFF111827),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )
