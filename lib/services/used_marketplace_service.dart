@@ -163,6 +163,31 @@ class UsedMarketplaceService {
     return items;
   }
 
+  Future<List<({String brand, int count})>> fetchAvailableUsedBrands({
+    String? category,
+  }) async {
+    final params = <String, String>{};
+    if (category != null && category != 'all') {
+      params['category'] = category;
+    }
+    final uri = Uri.parse('${ApiConfig.baseUrl}/used-vehicles/brands')
+        .replace(queryParameters: params.isNotEmpty ? params : null);
+    final res = await _getWithEdgeRetry(uri);
+    final data = _decodeMapResponse(res);
+    if (data['success'] != true) {
+      throw Exception(data['message'] ?? 'Failed to load brands');
+    }
+    final list = (data['brands'] as List?) ?? [];
+    return list
+        .whereType<Map>()
+        .map((e) => (
+              brand: (e['brand'] ?? '').toString().trim(),
+              count: int.tryParse('${e['count'] ?? 0}') ?? 0,
+            ))
+        .where((b) => b.brand.isNotEmpty)
+        .toList();
+  }
+
   Future<UsedVehicleListing> fetchListingDetail(int id) async {
     final res = await _getWithEdgeRetry(
       Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id'),

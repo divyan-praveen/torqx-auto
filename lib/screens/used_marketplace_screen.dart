@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
+import '../services/catalog_db_service.dart';
 import '../services/used_marketplace_service.dart';
 import '../widgets/sell_vehicle_type_dialog.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
@@ -39,12 +40,16 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   double? _buyerLng;
   String _sortBy = 'newest';
   bool _userChangedSort = false;
+  String? _selectedBrand;
+  List<({String brand, int count})> _availableBrands = const [];
+  Map<String, String> _brandLogoMap = const {};
 
   @override
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
     _load();
+    _loadAvailableBrands();
     _initBuyerLocation();
   }
 
@@ -93,7 +98,10 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.category != widget.category) {
       _showSearchBar = true;
+      _selectedBrand = null;
+      _availableBrands = const [];
       _load();
+      _loadAvailableBrands();
     }
   }
 
@@ -138,8 +146,221 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     } catch (_) {}
   }
 
+  Future<void> _loadAvailableBrands() async {
+    try {
+      final catalogBrands = await CatalogDbService.instance.getBrands(
+        category: widget.category,
+      );
+      if (mounted) {
+        final logoMap = <String, String>{};
+        for (final cb in catalogBrands) {
+          final key = cb.brand.trim().toLowerCase();
+          if (key.isNotEmpty && cb.logoUrl.trim().isNotEmpty) {
+            logoMap[key] = cb.logoUrl.trim();
+          }
+        }
+        setState(() => _brandLogoMap = logoMap);
+      }
+    } catch (_) {}
+
+    try {
+      final brands = await UsedMarketplaceService.instance.fetchAvailableUsedBrands(
+        category: widget.category,
+      );
+      if (mounted) {
+        setState(() => _availableBrands = brands);
+      }
+    } catch (_) {}
+  }
+
+  List<({String brand, int count})> _effectiveAvailableBrands() {
+    if (_availableBrands.isNotEmpty) return _availableBrands;
+    final counts = <String, int>{};
+    for (final l in _listings) {
+      final b = l.brand.trim();
+      if (b.isNotEmpty) {
+        counts[b] = (counts[b] ?? 0) + 1;
+      }
+    }
+    final list = counts.entries
+        .map((e) => (brand: e.key, count: e.value))
+        .toList()
+      ..sort((a, b) {
+        final cmp = b.count.compareTo(a.count);
+        return cmp != 0 ? cmp : a.brand.compareTo(b.brand);
+      });
+    return list;
+  }
+
+  String? _logoUrlForBrand(String brand) {
+    return _brandLogoMap[brand.trim().toLowerCase()];
+  }
+
+  Widget _buildBrandLogoWidget(String brand, {double size = 36}) {
+    final url = _logoUrlForBrand(brand);
+    final parts = brand.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final monogram = parts.length >= 2
+        ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+        : (brand.trim().length >= 2
+            ? brand.trim().substring(0, 2).toUpperCase()
+            : brand.trim().toUpperCase());
+
+    Widget fallback() => Container(
+          width: size,
+          height: size,
+          decoration: const BoxDecoration(
+            color: Color(0xFFEFF6FF),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            monogram,
+            style: TextStyle(
+              fontSize: size * 0.34,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF0038A8),
+            ),
+          ),
+        );
+
+    if (url == null || url.isEmpty) return fallback();
+
+    return ClipOval(
+      child: CachedNetworkImage(
+        imageUrl: url,
+        width: size,
+        height: size,
+        memCacheWidth: 96,
+        memCacheHeight: 96,
+        fit: BoxFit.contain,
+        errorWidget: (_, _, _) => fallback(),
+      ),
+    );
+  }
+
+  Future<void> _showBrandSheet() async {
+    final brands = _effectiveAvailableBrands();
+    final picked = await showModalBottomSheet<String?>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              const Text(
+                'Filter by Brand',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    ListTile(
+                      leading: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.apps_rounded, size: 20, color: Color(0xFF374151)),
+                      ),
+                      title: Text(
+                        'All Brands',
+                        style: TextStyle(
+                          fontWeight: _selectedBrand == null ? FontWeight.w800 : FontWeight.w500,
+                          color: _selectedBrand == null
+                              ? const Color(0xFF0038A8)
+                              : const Color(0xFF111827),
+                        ),
+                      ),
+                      trailing: _selectedBrand == null
+                          ? const Icon(Icons.check_rounded, color: Color(0xFF0038A8))
+                          : null,
+                      onTap: () => Navigator.pop(ctx, ''),
+                    ),
+                    for (final b in brands)
+                      ListTile(
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                          ),
+                          child: _buildBrandLogoWidget(b.brand, size: 30),
+                        ),
+                        title: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                b.brand,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: _selectedBrand?.toLowerCase() == b.brand.toLowerCase()
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: _selectedBrand?.toLowerCase() == b.brand.toLowerCase()
+                                      ? const Color(0xFF0038A8)
+                                      : const Color(0xFF111827),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '${b.count}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF4B5563),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        trailing: _selectedBrand?.toLowerCase() == b.brand.toLowerCase()
+                            ? const Icon(Icons.check_rounded, color: Color(0xFF0038A8))
+                            : null,
+                        onTap: () => Navigator.pop(ctx, b.brand),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedBrand = picked.isEmpty ? null : picked;
+    });
+    _load(forceRefresh: true);
+  }
+
   Future<void> _load({bool forceRefresh = false}) async {
-    final isDefaultUnfiltered = _searchCtrl.text.trim().isEmpty;
+    final isDefaultUnfiltered =
+        _searchCtrl.text.trim().isEmpty && _selectedBrand == null;
 
     if (!forceRefresh && isDefaultUnfiltered) {
       final memCached = UsedMarketplaceService.instance.getCachedListingsInMemory(
@@ -177,6 +398,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     try {
       final items = await UsedMarketplaceService.instance.fetchListings(
         category: widget.category,
+        brand: _selectedBrand,
         search: _searchCtrl.text,
         lat: _buyerLat,
         lng: _buyerLng,
@@ -421,43 +643,106 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                 ),
               ),
             ),
-            Padding(
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: _showSortSheet,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _sortBy == 'nearest' ? Icons.location_on_rounded : Icons.sort_rounded,
-                          size: 14,
-                          color: const Color(0xFF0038A8),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          _sortLabel(_sortBy),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF111827),
+              child: Row(
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _showSortSheet,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _sortBy == 'nearest' ? Icons.location_on_rounded : Icons.sort_rounded,
+                            size: 14,
+                            color: const Color(0xFF0038A8),
                           ),
-                        ),
-                        const SizedBox(width: 3),
-                        const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
-                      ],
+                          const SizedBox(width: 5),
+                          Text(
+                            _sortLabel(_sortBy),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _showBrandSheet,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _selectedBrand != null ? const Color(0xFFEFF6FF) : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _selectedBrand != null
+                              ? const Color(0xFF0038A8)
+                              : const Color(0xFFE5E7EB),
+                          width: _selectedBrand != null ? 1.2 : 1,
+                        ),
+                      ),
+                      child: _selectedBrand != null
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildBrandLogoWidget(_selectedBrand!, size: 18),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _selectedBrand!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0038A8),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() => _selectedBrand = null);
+                                    _load(forceRefresh: true);
+                                  },
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 15,
+                                    color: Color(0xFF0038A8),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Brand',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                SizedBox(width: 3),
+                                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                              ],
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ),
           Expanded(
