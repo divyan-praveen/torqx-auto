@@ -127,10 +127,10 @@ class _TypeChoiceCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE0E7FF),
+                  color: const Color(0xFFF3F4F6),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: const Color(0xFF0038A8), size: 26),
+                child: Icon(icon, color: const Color(0xFF111827), size: 26),
               ),
               const SizedBox(height: 10),
               Text(

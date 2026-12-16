@@ -240,7 +240,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                           Navigator.pop(sheetCtx);
                         },
                         style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF0038A8),
+                          foregroundColor: const Color(0xFF111827),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 4,
@@ -279,12 +279,12 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                         ),
                         decoration: BoxDecoration(
                           color: selected
-                              ? const Color(0xFFEFF6FF)
+                              ? const Color(0xFFF3F4F6)
                               : const Color(0xFFF9FAFB),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: selected
-                                ? const Color(0xFFBFDBFE)
+                                ? const Color(0xFFE5E7EB)
                                 : const Color(0xFFE5E7EB),
                           ),
                         ),
@@ -295,7 +295,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                               height: 32,
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? const Color(0xFF0038A8)
+                                    ? const Color(0xFF111827)
                                     : const Color(0xFFE5E7EB),
                                 borderRadius: BorderRadius.circular(10),
                               ),
@@ -332,7 +332,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                               const Icon(
                                 Icons.check_circle_rounded,
                                 size: 20,
-                                color: Color(0xFF0038A8),
+                                color: Color(0xFF111827),
                               ),
                           ],
                         ),
@@ -709,7 +709,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                 child: FilledButton.icon(
                   onPressed: onPrimary,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0038A8),
+                    backgroundColor: const Color(0xFF111827),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -739,15 +739,15 @@ class _EvChargingScreenState extends State<EvChargingScreen>
 
   Color _pinColorForStation(EvChargingStation station) {
     if (station.source == 'community' || station.source == 'verified_pin') {
-      return const Color(0xFF0D9488);
+      return const Color(0xFF15803D);
     }
     final text = '${station.operatorName} ${station.name}'.toLowerCase();
     if (text.contains('statiq')) return const Color(0xFF059669);
     if (text.contains('ather')) return const Color(0xFF111827);
-    if (text.contains('tata')) return const Color(0xFF0038A8);
+    if (text.contains('tata')) return const Color(0xFF111827);
     if (text.contains('zeon')) return const Color(0xFFD97706);
     if (text.contains('shell')) return const Color(0xFFDC2626);
-    return const Color(0xFF0038A8);
+    return const Color(0xFF111827);
   }
 
   bool get _hasActiveRouteOrSelection =>
@@ -854,7 +854,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
           trailing: TextButton.icon(
           onPressed: _showAddChargerSheet,
           style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF0038A8),
+            foregroundColor: const Color(0xFF111827),
             backgroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             minimumSize: Size.zero,
@@ -897,7 +897,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                           ),
                           decoration: BoxDecoration(
                             color: active
-                                ? const Color(0xFF0038A8)
+                                ? const Color(0xFF111827)
                                 : const Color(0xFFF3F4F6),
                             borderRadius: BorderRadius.circular(20),
                           ),
@@ -925,7 +925,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                       ),
                       decoration: BoxDecoration(
                         color: _selectedNetwork != 'All Networks'
-                            ? const Color(0xFF0038A8)
+                            ? const Color(0xFF111827)
                             : const Color(0xFFF3F4F6),
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -1044,7 +1044,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                         onPressed: _showAddChargerSheet,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor:
-                                              const Color(0xFF0038A8),
+                                              const Color(0xFF111827),
                                           foregroundColor: Colors.white,
                                         ),
                                         icon: const Icon(
@@ -1193,7 +1193,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                             size: 16,
                             color: usingGps
                                 ? const Color(0xFF059669)
-                                : const Color(0xFF0038A8),
+                                : const Color(0xFF111827),
                           ),
                           label: Text(
                             fetchingGps
@@ -1236,7 +1236,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                           selected: active,
                           onSelected: (_) =>
                               setModalState(() => selectedType = t),
-                          selectedColor: const Color(0xFF0038A8),
+                          selectedColor: const Color(0xFF111827),
                           backgroundColor: const Color(0xFFF3F4F6),
                           side: BorderSide.none,
                           showCheckmark: false,
@@ -1306,7 +1306,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                 }
                               },
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0038A8),
+                          backgroundColor: const Color(0xFF111827),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -1567,7 +1567,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF0038A8),
+                  color: Color(0xFF111827),
                 ),
               ),
               if (hasTariff)
@@ -1608,9 +1608,9 @@ class _EvChargingScreenState extends State<EvChargingScreen>
       fg = const Color(0xFF059669);
       statusLabel = 'Available';
     } else if (conn.status == 'charging') {
-      bg = const Color(0xFFEFF6FF);
-      border = const Color(0xFFBFDBFE);
-      fg = const Color(0xFF1D4ED8);
+      bg = const Color(0xFFF3F4F6);
+      border = const Color(0xFFE5E7EB);
+      fg = const Color(0xFF1F2937);
       statusLabel = 'Charging';
     } else {
       bg = const Color(0xFFFEF2F2);
@@ -1692,8 +1692,8 @@ class _EvChargingScreenState extends State<EvChargingScreen>
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isSelected
-              ? const Color(0xFF0038A8)
-              : (isExpanded ? const Color(0xFF93C5FD) : const Color(0xFFE5E7EB)),
+              ? const Color(0xFF111827)
+              : (isExpanded ? const Color(0xFFD1D5DB) : const Color(0xFFE5E7EB)),
           width: isSelected ? 1.6 : 1.0,
         ),
       ),
@@ -1755,7 +1755,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                 Icon(
                                   Icons.verified_rounded,
                                   size: 12,
-                                  color: Color(0xFF0D9488),
+                                  color: Color(0xFF15803D),
                                 ),
                                 SizedBox(width: 3),
                                 Text(
@@ -1763,7 +1763,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0D9488),
+                                    color: Color(0xFF15803D),
                                   ),
                                 ),
                               ],
@@ -1844,7 +1844,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: const Color(0xFFF3F4F6),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
@@ -1853,13 +1853,13 @@ class _EvChargingScreenState extends State<EvChargingScreen>
                           const Icon(
                             Icons.near_me_rounded,
                             size: 13,
-                            color: Color(0xFF0038A8),
+                            color: Color(0xFF111827),
                           ),
                           const SizedBox(width: 3),
                           Text(
                             _formatDistanceLabel(station.distanceKm!),
                             style: const TextStyle(
-                              color: Color(0xFF0038A8),
+                              color: Color(0xFF111827),
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -1957,7 +1957,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
               ),
               const SizedBox(width: 8),
               Material(
-                color: const Color(0xFF0038A8),
+                color: const Color(0xFF111827),
                 borderRadius: BorderRadius.circular(20),
                 child: InkWell(
                   onTap: () =>

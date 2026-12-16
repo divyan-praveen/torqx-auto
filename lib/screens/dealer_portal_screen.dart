@@ -141,12 +141,12 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
               ),
               const SizedBox(height: 8),
               ListTile(
-                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF0038A8)),
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF111827)),
                 title: const Text('Take Photo (Camera)'),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF0038A8)),
+                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF111827)),
                 title: const Text('Choose from Gallery'),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
@@ -244,7 +244,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
         children: [
           CircleAvatar(
             radius: 26,
-            backgroundColor: const Color(0xFFE0E7FF),
+            backgroundColor: const Color(0xFFF3F4F6),
             child: uploading
                 ? const SizedBox(
                     width: 20,
@@ -262,13 +262,13 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                           fit: BoxFit.cover,
                           errorWidget: (_, _, _) => const Icon(
                             Icons.storefront_rounded,
-                            color: Color(0xFF0038A8),
+                            color: Color(0xFF111827),
                           ),
                         ),
                       )
                     : const Icon(
                         Icons.storefront_rounded,
-                        color: Color(0xFF0038A8),
+                        color: Color(0xFF111827),
                       ),
           ),
           const SizedBox(width: 12),
@@ -632,14 +632,14 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.my_location_rounded, size: 14, color: Color(0xFF0038A8)),
+                                  Icon(Icons.my_location_rounded, size: 14, color: Color(0xFF111827)),
                                   SizedBox(width: 4),
                                   Text(
                                     'Use GPS',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0038A8),
+                                      color: Color(0xFF111827),
                                     ),
                                   ),
                                 ],
@@ -649,7 +649,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         ),
                         const SizedBox(width: 6),
                         Material(
-                          color: const Color(0xFF0038A8),
+                          color: const Color(0xFF111827),
                           elevation: 2,
                           borderRadius: BorderRadius.circular(20),
                           child: InkWell(
@@ -902,7 +902,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         }
                       }
                     },
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111827)),
                     child: const Text('Save Dealership'),
                   ),
                 ],
@@ -1208,7 +1208,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         }
                       }
                     },
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111827)),
                     child: const Text('Save Branch'),
                   ),
                 ],
@@ -1444,7 +1444,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
           FilledButton(
             onPressed: _registering ? null : _registerDealership,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF0038A8),
+              backgroundColor: const Color(0xFF111827),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: _registering
@@ -1473,7 +1473,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                   children: [
                     CircleAvatar(
                       radius: 22,
-                      backgroundColor: const Color(0xFFE0E7FF),
+                      backgroundColor: const Color(0xFFF3F4F6),
                       child: (dealer.logoUrl ?? '').isNotEmpty
                           ? ClipOval(
                               child: CachedNetworkImage(
@@ -1485,11 +1485,11 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                                 fit: BoxFit.cover,
                                 errorWidget: (_, _, _) => const Icon(
                                   Icons.storefront_rounded,
-                                  color: Color(0xFF0038A8),
+                                  color: Color(0xFF111827),
                                 ),
                               ),
                             )
-                          : const Icon(Icons.storefront_rounded, color: Color(0xFF0038A8)),
+                          : const Icon(Icons.storefront_rounded, color: Color(0xFF111827)),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -1523,7 +1523,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         initialBranchId: _branches.isNotEmpty ? _branches.first.id : null,
                       ),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0038A8),
+                        backgroundColor: const Color(0xFF111827),
                       ),
                       icon: const Icon(Icons.add_rounded, size: 18),
                       label: const Text('List Vehicle'),
@@ -1603,7 +1603,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 'Manager: ${b.managerName}',
-                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF1D4ED8)),
+                                style: const TextStyle(fontSize: 12.5, color: Color(0xFF1F2937)),
                               ),
                             ],
                           ],
@@ -1623,8 +1623,8 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                       initialBranchId: b.id,
                     ),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFEFF6FF),
-                      foregroundColor: const Color(0xFF0038A8),
+                      backgroundColor: const Color(0xFFF3F4F6),
+                      foregroundColor: const Color(0xFF111827),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       minimumSize: const Size(0, 32),
                     ),
@@ -1716,8 +1716,8 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0038A8),
-        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF2F3F5),
+        foregroundColor: const Color(0xFF111827),
         title: Text(
           _dealer?.dealershipName ?? widget.dealerName ?? 'Dealer Storefront',
           style: const TextStyle(fontWeight: FontWeight.w800),
@@ -1929,7 +1929,7 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                                                         style: const TextStyle(
                                                           fontSize: 15.5,
                                                           fontWeight: FontWeight.w900,
-                                                          color: Color(0xFF0038A8),
+                                                          color: Color(0xFF111827),
                                                         ),
                                                       ),
                                                     ],

@@ -135,7 +135,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
             children: [
               Container(
                 width: double.infinity,
-                color: const Color(0xFF0038A8),
+                color: const Color(0xFF111827),
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
                 child: SafeArea(
                   bottom: false,
@@ -160,7 +160,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                               Text(
                                 user.email,
                                 style: const TextStyle(
-                                  color: Color(0xFFDBEAFE),
+                                  color: Color(0xFFD1D5DB),
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -217,7 +217,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                               },
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF0038A8),
+                                foregroundColor: const Color(0xFF111827),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -254,7 +254,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                       _DrawerItem(
                         icon: Icons.add_circle_outline_rounded,
                         label: 'List Vehicle',
-                        color: const Color(0xFF0038A8),
+                        color: const Color(0xFF111827),
                         onTap: () {
                           final dealer = _dealer!;
                           final firstBranchId =
@@ -271,7 +271,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                       _DrawerItem(
                         icon: Icons.storefront_rounded,
                         label: 'View Public Storefront',
-                        color: const Color(0xFF0038A8),
+                        color: const Color(0xFF111827),
                         onTap: () => _pushPage(
                           context,
                           DealerStorefrontScreen(
@@ -354,7 +354,7 @@ class _DrawerItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color ?? const Color(0xFF1F2937);
     return ListTile(
-      leading: Icon(icon, color: color ?? const Color(0xFF0038A8), size: 22),
+      leading: Icon(icon, color: color ?? const Color(0xFF111827), size: 22),
       title: Text(
         label,
         style: TextStyle(

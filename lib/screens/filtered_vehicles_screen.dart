@@ -248,7 +248,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                         const Icon(
                           Icons.check_rounded,
                           size: 16,
-                          color: Color(0xFF0038A8),
+                          color: Color(0xFF111827),
                         )
                       else
                         const SizedBox(width: 16),
@@ -321,7 +321,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: filterCount > 0
-                            ? const Color(0xFF0038A8)
+                            ? const Color(0xFF111827)
                             : const Color(0xFFF3F4F6),
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -409,7 +409,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0038A8),
+                                color: const Color(0xFF111827),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Row(
@@ -622,7 +622,7 @@ class _FilteredVehicleCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0038A8),
+                          color: Color(0xFF111827),
                         ),
                       ),
                     ],
@@ -671,7 +671,7 @@ class _FilteredVehicleCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: isSelectedFuel
-                                  ? const Color(0xFF0038A8)
+                                  ? const Color(0xFF111827)
                                   : const Color(0xFFF3F4F6),
                               borderRadius: BorderRadius.circular(8),
                             ),

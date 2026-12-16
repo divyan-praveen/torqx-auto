@@ -580,7 +580,7 @@ class _CompareScreenState extends State<CompareScreen> {
                                   trailing: isSelected
                                       ? const Icon(
                                           Icons.check_circle,
-                                          color: Color(0xFF0038A8),
+                                          color: Color(0xFF111827),
                                         )
                                       : null,
                                   onTap: () => Navigator.of(ctx).pop(v),
@@ -1153,7 +1153,7 @@ class _CompareScreenState extends State<CompareScreen> {
         right: v2 != null
             ? PriceFormatter.formatLakh(v2.exShowroomPriceLakh)
             : m2.formattedPrice,
-        valueColor: const Color(0xFF0038A8),
+        valueColor: const Color(0xFF111827),
         valueWeight: FontWeight.w700,
       ),
       _CompareRow(
@@ -1533,7 +1533,7 @@ class _VariantFilterChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF0038A8) : const Color(0xFFF1F5F9),
+          color: active ? const Color(0xFF111827) : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Text(

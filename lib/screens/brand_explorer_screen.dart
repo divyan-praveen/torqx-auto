@@ -79,7 +79,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                     onChanged: _filter,
                     decoration: InputDecoration(
                       hintText: 'Search',
-                      prefixIcon: const Icon(Icons.search, color: Color(0xFF0038A8)),
+                      prefixIcon: const Icon(Icons.search, color: Color(0xFF111827)),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.close, size: 18),
@@ -370,7 +370,7 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                                       style: const TextStyle(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w800,
-                                        color: Color(0xFF0038A8),
+                                        color: Color(0xFF111827),
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -432,16 +432,16 @@ class _BrandMonogramBadge extends StatelessWidget {
         height: 34,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xFFEFF6FF),
+          color: const Color(0xFFF3F4F6),
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFBFDBFE)),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
         ),
         child: Text(
           _initials(),
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF0038A8),
+            color: Color(0xFF111827),
           ),
         ),
       ),

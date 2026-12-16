@@ -316,7 +316,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
         title: Text(
           'Used ${item.brand} ${item.modelName}',
           style: const TextStyle(
-            color: Colors.white,
+            color: Color(0xFF111827),
             fontSize: 17,
             fontWeight: FontWeight.w700,
           ),
@@ -355,8 +355,8 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF0038A8),
-                          side: const BorderSide(color: Color(0xFF0038A8), width: 1.3),
+                          foregroundColor: const Color(0xFF111827),
+                          side: const BorderSide(color: Color(0xFF111827), width: 1.3),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
@@ -379,7 +379,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0038A8),
+                          backgroundColor: const Color(0xFF111827),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -409,7 +409,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                         label: const Text('Chat with Seller'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0038A8),
+                          backgroundColor: const Color(0xFF111827),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
@@ -449,7 +449,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                                 ? Icons.two_wheeler_rounded
                                 : Icons.directions_car_filled_rounded,
                             size: 15,
-                            color: const Color(0xFF0038A8),
+                            color: const Color(0xFF111827),
                           ),
                         ),
                       )
@@ -461,7 +461,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                               ? Icons.two_wheeler_rounded
                               : Icons.directions_car_filled_rounded,
                           size: 15,
-                          color: const Color(0xFF0038A8),
+                          color: const Color(0xFF111827),
                         ),
                       ),
                     Text(
@@ -636,7 +636,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF0038A8),
+                        color: Color(0xFF111827),
                       ),
                     ),
                   ],
@@ -738,7 +738,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
+                          color: const Color(0xFFF3F4F6),
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Row(
@@ -747,7 +747,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                             const Icon(
                               Icons.check_circle_rounded,
                               size: 14,
-                              color: Color(0xFF0038A8),
+                              color: Color(0xFF111827),
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -755,7 +755,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF1E3A8A),
+                                color: Color(0xFF1F2937),
                               ),
                             ),
                           ],
@@ -854,8 +854,8 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         CircleMarker(
                           point: LatLng(lat, lng),
                           radius: 38,
-                          color: const Color(0xFF0038A8).withValues(alpha: 0.16),
-                          borderColor: const Color(0xFF0038A8).withValues(alpha: 0.45),
+                          color: const Color(0xFF111827).withValues(alpha: 0.12),
+                          borderColor: const Color(0xFF111827).withValues(alpha: 0.40),
                           borderStrokeWidth: 1.5,
                         ),
                       ],
@@ -902,7 +902,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
       children: [
         CircleAvatar(
           radius: 22,
-          backgroundColor: const Color(0xFFE0E7FF),
+          backgroundColor: const Color(0xFFF3F4F6),
           child: avatarUrl.isNotEmpty
               ? ClipOval(
                   child: CachedNetworkImage(
@@ -914,11 +914,11 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                     fit: BoxFit.cover,
                     errorWidget: (_, _, _) => const Icon(
                       Icons.person_outline_rounded,
-                      color: Color(0xFF0038A8),
+                      color: Color(0xFF111827),
                     ),
                   ),
                 )
-              : const Icon(Icons.person_outline_rounded, color: Color(0xFF0038A8)),
+              : const Icon(Icons.person_outline_rounded, color: Color(0xFF111827)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -941,8 +941,8 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
               }
             },
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFEFF6FF),
-              foregroundColor: const Color(0xFF0038A8),
+              backgroundColor: const Color(0xFFF3F4F6),
+              foregroundColor: const Color(0xFF111827),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             ),
             icon: const Icon(Icons.call_outlined, size: 16),
@@ -966,7 +966,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
         Row(
           children: [
             CircleAvatar(
-              backgroundColor: const Color(0xFFEFF6FF),
+              backgroundColor: const Color(0xFFF3F4F6),
               child: (item.dealerLogoUrl ?? '').isNotEmpty
                   ? ClipOval(
                       child: CachedNetworkImage(
@@ -978,11 +978,11 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         fit: BoxFit.cover,
                         errorWidget: (_, _, _) => const Icon(
                           Icons.storefront_rounded,
-                          color: Color(0xFF1D4ED8),
+                          color: Color(0xFF1F2937),
                         ),
                       ),
                     )
-                  : const Icon(Icons.storefront_rounded, color: Color(0xFF1D4ED8)),
+                  : const Icon(Icons.storefront_rounded, color: Color(0xFF1F2937)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -995,7 +995,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   ),
                   const Text(
                     'Dealership Partner',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1D4ED8)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
                   ),
                 ],
               ),
@@ -1074,14 +1074,14 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.directions_rounded, size: 16, color: Color(0xFF0038A8)),
+                              Icon(Icons.directions_rounded, size: 16, color: Color(0xFF111827)),
                               SizedBox(width: 4),
                               Text(
                                 'Open in Maps',
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0038A8),
+                                  color: Color(0xFF111827),
                                 ),
                               ),
                             ],
@@ -1146,7 +1146,7 @@ class _FrostedSummarySlideCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0x880038A8), Color(0xAA0A235C)],
+              colors: [Color(0xD91F2937), Color(0xEB111827)],
             ),
           ),
         ),
@@ -1226,7 +1226,7 @@ class _FrostedSummarySlideCard extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            color: Color(0xFFBFDBFE),
+            color: Color(0xFFE5E7EB),
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -1256,7 +1256,7 @@ class _FrostedSummarySlideCard extends StatelessWidget {
   Widget _featureCheckItem(String label) {
     return Row(
       children: [
-        const Icon(Icons.check_rounded, color: Color(0xFF93C5FD), size: 16),
+        const Icon(Icons.check_rounded, color: Color(0xFFD1D5DB), size: 16),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
@@ -1643,7 +1643,7 @@ class _UsedVehicleFullScreenGalleryState
                     children: [
                       if (_isZoomed)
                         Material(
-                          color: const Color(0xFF0038A8),
+                          color: const Color(0xFF111827),
                           borderRadius: BorderRadius.circular(99),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(99),
@@ -1713,7 +1713,7 @@ class _UsedVehicleFullScreenGalleryState
                                         borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
                                           color: active
-                                              ? const Color(0xFF38BDF8)
+                                              ? const Color(0xFFD1D5DB)
                                               : Colors.transparent,
                                           width: 2.2,
                                         ),
@@ -1735,7 +1735,7 @@ class _UsedVehicleFullScreenGalleryState
                                                     ),
                                                   ),
                                                   Container(
-                                                    color: const Color(0xAA0038A8),
+                                                    color: const Color(0xAA111827),
                                                     alignment: Alignment.center,
                                                     child: Icon(
                                                       widget.listing.features.isNotEmpty

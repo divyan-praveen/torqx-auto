@@ -486,7 +486,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF0038A8),
+              backgroundColor: const Color(0xFF111827),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
@@ -566,12 +566,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                         if (i == filtered.length) {
                           return ListTile(
                             leading: const CircleAvatar(
-                              backgroundColor: Color(0xFFEFF6FF),
-                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
+                              backgroundColor: Color(0xFFF3F4F6),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF111827), size: 18),
                             ),
                             title: const Text(
                               'Other (Enter manually)',
-                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0038A8)),
+                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF111827)),
                             ),
                             onTap: () => Navigator.of(ctx).pop('__OTHER__'),
                           );
@@ -699,12 +699,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                         if (i == filtered.length) {
                           return ListTile(
                             leading: const CircleAvatar(
-                              backgroundColor: Color(0xFFEFF6FF),
-                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
+                              backgroundColor: Color(0xFFF3F4F6),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF111827), size: 18),
                             ),
                             title: const Text(
                               'Other (Enter manually)',
-                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0038A8)),
+                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF111827)),
                             ),
                             onTap: () => Navigator.of(ctx).pop('__OTHER__'),
                           );
@@ -845,12 +845,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                         if (i == filtered.length) {
                           return ListTile(
                             leading: const CircleAvatar(
-                              backgroundColor: Color(0xFFEFF6FF),
-                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
+                              backgroundColor: Color(0xFFF3F4F6),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF111827), size: 18),
                             ),
                             title: const Text(
                               'Other (Enter manually)',
-                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0038A8)),
+                              style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF111827)),
                             ),
                             onTap: () => Navigator.of(ctx).pop('__OTHER__'),
                           );
@@ -961,7 +961,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.4),
+        borderSide: const BorderSide(color: Color(0xFF111827), width: 1.4),
       ),
     );
   }
@@ -1054,12 +1054,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE0E7FF),
+                            color: const Color(0xFFF3F4F6),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
                             Icons.camera_alt_outlined,
-                            color: Color(0xFF0038A8),
+                            color: Color(0xFF111827),
                             size: 20,
                           ),
                         ),
@@ -1099,12 +1099,12 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE0E7FF),
+                            color: const Color(0xFFF3F4F6),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
                             Icons.photo_library_outlined,
-                            color: Color(0xFF0038A8),
+                            color: Color(0xFF111827),
                             size: 20,
                           ),
                         ),
@@ -1388,7 +1388,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               child: FilledButton(
                 onPressed: _submitting ? null : _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0038A8),
+                  backgroundColor: const Color(0xFF111827),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -1444,7 +1444,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                             ? Icons.two_wheeler_rounded
                             : Icons.directions_car_filled_rounded,
                         size: 16,
-                        color: const Color(0xFF0038A8),
+                        color: const Color(0xFF111827),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -1475,14 +1475,14 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.storefront_outlined, size: 15, color: Color(0xFF0038A8)),
+                          Icon(Icons.storefront_outlined, size: 15, color: Color(0xFF111827)),
                           SizedBox(width: 6),
                           Text(
                             'Dealer Portal ›',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF0038A8),
+                              color: Color(0xFF111827),
                             ),
                           ),
                         ],
@@ -1593,7 +1593,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                     child: FilledButton(
                       onPressed: _lookingUpPlate ? null : _autoFillFromPlate,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0038A8),
+                        backgroundColor: const Color(0xFF111827),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -1640,19 +1640,19 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                                     errorWidget: (_, _, _) => Container(
                                       width: 64,
                                       height: 44,
-                                      color: const Color(0xFFE0E7FF),
-                                      child: const Icon(Icons.directions_car_filled_rounded, color: Color(0xFF0038A8)),
+                                      color: const Color(0xFFF3F4F6),
+                                      child: const Icon(Icons.directions_car_filled_rounded, color: Color(0xFF111827)),
                                     ),
                                   )
                                 : Container(
                                     width: 64,
                                     height: 44,
-                                    color: const Color(0xFFE0E7FF),
+                                    color: const Color(0xFFF3F4F6),
                                     child: Icon(
                                       _category == 'bike'
                                           ? Icons.two_wheeler_rounded
                                           : Icons.directions_car_filled_rounded,
-                                      color: const Color(0xFF0038A8),
+                                      color: const Color(0xFF111827),
                                     ),
                                   ),
                           ),
@@ -1845,7 +1845,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF0038A8).withValues(alpha: 0.9),
+                                  color: const Color(0xFF111827).withValues(alpha: 0.9),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: const Text(
@@ -1882,7 +1882,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF0038A8).withValues(alpha: 0.9),
+                                  color: const Color(0xFF111827).withValues(alpha: 0.9),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: const Text(
@@ -1920,9 +1920,9 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                           child: const Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add_a_photo_outlined, color: Color(0xFF0038A8), size: 22),
+                              Icon(Icons.add_a_photo_outlined, color: Color(0xFF111827), size: 22),
                               SizedBox(height: 4),
-                              Text('Add', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF0038A8))),
+                              Text('Add', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF111827))),
                             ],
                           ),
                         ),
@@ -1947,16 +1947,16 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? const Color(0xFF0038A8) : const Color(0xFF374151),
+                        color: selected ? const Color(0xFF111827) : const Color(0xFF374151),
                       ),
                     ),
                     selected: selected,
                     showCheckmark: true,
-                    checkmarkColor: const Color(0xFF0038A8),
+                    checkmarkColor: const Color(0xFF111827),
                     selectedColor: const Color(0xFFEEF2FF),
                     backgroundColor: const Color(0xFFF8FAFC),
                     side: BorderSide(
-                      color: selected ? const Color(0xFF0038A8) : const Color(0xFFE2E8F0),
+                      color: selected ? const Color(0xFF111827) : const Color(0xFFE2E8F0),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
@@ -2037,7 +2037,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                                         style: const TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
-                                          color: Color(0xFF0038A8),
+                                          color: Color(0xFF111827),
                                         ),
                                       ),
                                     ],
@@ -2212,11 +2212,11 @@ class _PostingAsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFFEFF6FF) : const Color(0xFFF9FAFB),
+      color: selected ? const Color(0xFFF3F4F6) : const Color(0xFFF9FAFB),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: selected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
+          color: selected ? const Color(0xFF111827) : const Color(0xFFE5E7EB),
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -2231,7 +2231,7 @@ class _PostingAsTile extends StatelessWidget {
               Icon(
                 icon,
                 size: 18,
-                color: selected ? const Color(0xFF0038A8) : const Color(0xFF4B5563),
+                color: selected ? const Color(0xFF111827) : const Color(0xFF4B5563),
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -2242,7 +2242,7 @@ class _PostingAsTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: selected ? const Color(0xFF0038A8) : const Color(0xFF1F2937),
+                    color: selected ? const Color(0xFF111827) : const Color(0xFF1F2937),
                   ),
                 ),
               ),

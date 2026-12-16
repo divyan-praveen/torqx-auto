@@ -25,12 +25,12 @@ class UsedValuationCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0038A8), Color(0xFF0A235C)],
+          colors: [Color(0xFF1F2937), Color(0xFF111827)],
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0038A8).withValues(alpha: 0.22),
+            color: const Color(0xFF111827).withValues(alpha: 0.22),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -61,7 +61,7 @@ class UsedValuationCard extends StatelessWidget {
               Text(
                 '-${result.depreciationPct.toStringAsFixed(0)}% dep.',
                 style: const TextStyle(
-                  color: Color(0xFFBFDBFE),
+                  color: Color(0xFFE5E7EB),
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -102,7 +102,7 @@ class UsedValuationCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 if (onUseRecommendedPrice != null)
                   Material(
-                    color: const Color(0xFFEEF2FF),
+                    color: const Color(0xFFF3F4F6),
                     borderRadius: BorderRadius.circular(99),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(99),
@@ -115,7 +115,7 @@ class UsedValuationCard extends StatelessWidget {
                         child: Text(
                           'Use $fairText',
                           style: const TextStyle(
-                            color: Color(0xFF0038A8),
+                            color: Color(0xFF111827),
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                           ),
@@ -127,7 +127,7 @@ class UsedValuationCard extends StatelessWidget {
                   Text(
                     fairText,
                     style: const TextStyle(
-                      color: Color(0xFF0038A8),
+                      color: Color(0xFF111827),
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -159,7 +159,7 @@ class UsedValuationCard extends StatelessWidget {
           Text(
             result.summaryNote,
             style: const TextStyle(
-              color: Color(0xFFBFDBFE),
+              color: Color(0xFFE5E7EB),
               fontSize: 11.5,
               height: 1.35,
             ),
@@ -173,7 +173,7 @@ class UsedValuationCard extends StatelessWidget {
               Icon(
                 Icons.info_outline_rounded,
                 size: 14,
-                color: Color(0xFF93C5FD),
+                color: Color(0xFFD1D5DB),
               ),
               SizedBox(width: 6),
               Expanded(
@@ -182,7 +182,7 @@ class UsedValuationCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     height: 1.35,
-                    color: Color(0xFFDBEAFE),
+                    color: Color(0xFFD1D5DB),
                   ),
                 ),
               ),
@@ -215,7 +215,7 @@ class _ImpactStat extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              color: Color(0xFF93C5FD),
+              color: Color(0xFFD1D5DB),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),

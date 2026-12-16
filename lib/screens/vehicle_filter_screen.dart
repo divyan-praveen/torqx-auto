@@ -33,7 +33,7 @@ class VehicleFilterScreen extends StatefulWidget {
 }
 
 class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
-  static const Color _accentColor = Color(0xFF0038A8);
+  static const Color _accentColor = Color(0xFF111827);
   static const Color _railBg = Color(0xFFF8FAFC);
 
   late VehicleFilterCriteria _draft;
@@ -393,7 +393,7 @@ class _VehicleFilterScreenState extends State<VehicleFilterScreen> {
                 child: ElevatedButton(
                   onPressed: _applyAndProceed,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0038A8),
+                    backgroundColor: const Color(0xFF111827),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 14),

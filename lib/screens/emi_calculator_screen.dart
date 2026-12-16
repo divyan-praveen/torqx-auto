@@ -50,7 +50,8 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0038A8),
+        backgroundColor: const Color(0xFFF2F3F5),
+        foregroundColor: const Color(0xFF111827),
         title: const Text('EMI Calculator'),
       ),
       body: ListView(
@@ -63,12 +64,12 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF0038A8), Color(0xFF0A235C)],
+                colors: [Color(0xFF1F2937), Color(0xFF111827)],
               ),
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF0038A8).withValues(alpha: 0.22),
+                  color: const Color(0xFF111827).withValues(alpha: 0.22),
                   blurRadius: 16,
                   offset: const Offset(0, 6),
                 ),
@@ -107,7 +108,7 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                 Text(
                   'for ${_tenureMonths ~/ 12} years at ${_interestRate.toStringAsFixed(1)}% p.a.',
                   style: const TextStyle(
-                    color: Color(0xFFBFDBFE),
+                    color: Color(0xFFE5E7EB),
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -187,7 +188,7 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                       ),
                     ),
                     Material(
-                      color: const Color(0xFFEFF6FF),
+                      color: const Color(0xFFF3F4F6),
                       borderRadius: BorderRadius.circular(10),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10),
@@ -205,14 +206,14 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 13,
-                                  color: Color(0xFF0038A8),
+                                  color: Color(0xFF111827),
                                 ),
                               ),
                               const SizedBox(width: 5),
                               const Icon(
                                 Icons.edit_outlined,
                                 size: 14,
-                                color: Color(0xFF0038A8),
+                                color: Color(0xFF111827),
                               ),
                             ],
                           ),
@@ -226,7 +227,7 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                   min: 0.5,
                   max: 60.0,
                   divisions: 119,
-                  activeColor: const Color(0xFF0038A8),
+                  activeColor: const Color(0xFF111827),
                   onChanged: (v) => setState(() => _vehiclePriceLakh = v),
                 ),
                 const SizedBox(height: 6),
@@ -239,7 +240,7 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                   min: 10,
                   max: 80,
                   divisions: 14,
-                  activeColor: const Color(0xFF0038A8),
+                  activeColor: const Color(0xFF111827),
                   onChanged: (v) => setState(() => _downPaymentPct = v),
                 ),
                 const SizedBox(height: 6),
@@ -252,7 +253,7 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                   min: 6.5,
                   max: 16.0,
                   divisions: 19,
-                  activeColor: const Color(0xFF0038A8),
+                  activeColor: const Color(0xFF111827),
                   onChanged: (v) => setState(() => _interestRate = v),
                 ),
                 const SizedBox(height: 8),
@@ -278,14 +279,14 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                       labelStyle: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: selected
-                            ? const Color(0xFF0038A8)
+                            ? const Color(0xFF111827)
                             : const Color(0xFF374151),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                         side: BorderSide(
                           color: selected
-                              ? const Color(0xFF0038A8)
+                              ? const Color(0xFF111827)
                               : const Color(0xFFE2E8F0),
                         ),
                       ),
@@ -340,7 +341,7 @@ class _SliderHeader extends StatelessWidget {
           style: const TextStyle(
             fontWeight: FontWeight.w800,
             fontSize: 13.5,
-            color: Color(0xFF0038A8),
+            color: Color(0xFF111827),
           ),
         ),
       ],
@@ -363,7 +364,7 @@ class _BreakdownCell extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              color: Color(0xFF93C5FD),
+              color: Color(0xFFD1D5DB),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -463,7 +464,7 @@ class _EditVehiclePriceDialogState extends State<_EditVehiclePriceDialog> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: const BorderSide(
-                    color: Color(0xFF0038A8),
+                    color: Color(0xFF111827),
                     width: 1.5,
                   ),
                 ),
@@ -486,7 +487,7 @@ class _EditVehiclePriceDialogState extends State<_EditVehiclePriceDialog> {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF0038A8),
+                      color: Color(0xFF111827),
                     ),
                   ),
                   backgroundColor: const Color(0xFFEEF2FF),
@@ -523,7 +524,7 @@ class _EditVehiclePriceDialogState extends State<_EditVehiclePriceDialog> {
                   child: FilledButton(
                     onPressed: _apply,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF0038A8),
+                      backgroundColor: const Color(0xFF111827),
                       minimumSize: const Size.fromHeight(44),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),

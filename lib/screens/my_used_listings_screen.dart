@@ -153,7 +153,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                     child: FilledButton(
                       onPressed: () => Navigator.of(ctx).pop(true),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0038A8),
+                        backgroundColor: const Color(0xFF111827),
                         minimumSize: const Size.fromHeight(44),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -210,7 +210,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                 child: FilledButton(
                   onPressed: () => Navigator.of(ctx).pop('torqx_auto'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0038A8),
+                    backgroundColor: const Color(0xFF111827),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -225,8 +225,8 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(ctx).pop('other'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0038A8),
-                    side: const BorderSide(color: Color(0xFF0038A8)),
+                    foregroundColor: const Color(0xFF111827),
+                    side: const BorderSide(color: Color(0xFF111827)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -292,7 +292,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                       Navigator.of(ctx).pop((status: 'sold', soldVia: 'torqx_auto')),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFFEEF2FF),
-                    foregroundColor: const Color(0xFF0038A8),
+                    foregroundColor: const Color(0xFF111827),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -371,7 +371,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                 MaterialPageRoute(builder: (_) => const DealerPortalScreen()),
               );
             },
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF111827)),
             icon: const Icon(Icons.storefront_outlined, size: 18),
             label: const Text('Dealer Portal'),
           ),
@@ -395,7 +395,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
           final posted = await showSellVehicleTypeDialog(context);
           if (posted == true) _load();
         },
-        backgroundColor: const Color(0xFF0038A8),
+        backgroundColor: const Color(0xFF111827),
         foregroundColor: Colors.white,
         child: const Icon(Icons.add),
       ),
@@ -483,7 +483,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                             Text(
                               formatUsedRupees(item.askingPrice),
                               style: const TextStyle(
-                                color: Color(0xFF0038A8),
+                                color: Color(0xFF111827),
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -593,8 +593,8 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                               child: FilledButton.tonal(
                                 onPressed: () => _confirmMarkSold(item),
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFFE0E7FF),
-                                  foregroundColor: const Color(0xFF1E3A8A),
+                                  backgroundColor: const Color(0xFFF3F4F6),
+                                  foregroundColor: const Color(0xFF1F2937),
                                   padding: const EdgeInsets.symmetric(horizontal: 8),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10),

@@ -133,7 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 8),
               ListTile(
-                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF0038A8)),
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF111827)),
                 title: const Text('Take Photo (Camera)'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -141,7 +141,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF0038A8)),
+                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF111827)),
                 title: const Text('Choose from Gallery'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -303,7 +303,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0038A8),
+        backgroundColor: const Color(0xFFF2F3F5),
+        foregroundColor: const Color(0xFF111827),
         title: const Text('My Profile'),
       ),
       body: _loading
@@ -334,7 +335,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   children: [
                                     CircleAvatar(
                                       radius: 34,
-                                      backgroundColor: const Color(0xFFE0E7FF),
+                                      backgroundColor: const Color(0xFFF3F4F6),
                                       child: _uploadingAvatar
                                           ? const SizedBox(
                                               width: 24,
@@ -351,7 +352,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                     errorWidget: (_, _, _) => Text(
                                                       initial,
                                                       style: const TextStyle(
-                                                        color: Color(0xFF0038A8),
+                                                        color: Color(0xFF111827),
                                                         fontWeight: FontWeight.w800,
                                                         fontSize: 26,
                                                       ),
@@ -361,7 +362,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                               : Text(
                                                   initial,
                                                   style: const TextStyle(
-                                                    color: Color(0xFF0038A8),
+                                                    color: Color(0xFF111827),
                                                     fontWeight: FontWeight.w800,
                                                     fontSize: 26,
                                                   ),
@@ -373,7 +374,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       child: Container(
                                         padding: const EdgeInsets.all(5),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF0038A8),
+                                          color: const Color(0xFF111827),
                                           shape: BoxShape.circle,
                                           border: Border.all(color: Colors.white, width: 2),
                                         ),
@@ -424,7 +425,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   'TorqX Auto Member',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: Color(0xFF0038A8),
+                                    color: Color(0xFF111827),
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -502,7 +503,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           )
                                         : const Icon(
                                             Icons.my_location_rounded,
-                                            color: Color(0xFF0038A8),
+                                            color: Color(0xFF111827),
                                           ),
                                   ),
                                 ),
@@ -513,7 +514,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 child: FilledButton(
                                   onPressed: _saving ? null : _saveProfile,
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0038A8),
+                                    backgroundColor: const Color(0xFF111827),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(16),
                                     ),
@@ -546,7 +547,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ListTile(
                                 leading: const Icon(
                                   Icons.inventory_2_outlined,
-                                  color: Color(0xFF0038A8),
+                                  color: Color(0xFF111827),
                                 ),
                                 title: const Text(
                                   'My Used Car/Bike Listings',
@@ -563,7 +564,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ListTile(
                                 leading: const Icon(
                                   Icons.storefront_outlined,
-                                  color: Color(0xFF0038A8),
+                                  color: Color(0xFF111827),
                                 ),
                                 title: const Text(
                                   'Dealer & Branch Portal',
@@ -628,7 +629,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFF111827), width: 1.5),
       ),
     );
   }

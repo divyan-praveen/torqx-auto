@@ -246,7 +246,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                   polylines: [
                     Polyline(
                       points: widget.routePoints,
-                      color: const Color(0xFF0038A8),
+                      color: const Color(0xFF1F2937),
                       strokeWidth: 4.5,
                       borderColor: Colors.white,
                       borderStrokeWidth: 1.5,
@@ -273,8 +273,8 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                               height: haloSize,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFF3B82F6).withValues(
-                                  alpha: 0.32 - (t * 0.18),
+                                color: const Color(0xFF111827).withValues(
+                                  alpha: 0.25 - (t * 0.14),
                                 ),
                               ),
                             ),
@@ -283,7 +283,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                               height: 16,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFF2563EB),
+                                color: const Color(0xFF111827),
                                 border: Border.all(
                                   color: Colors.white,
                                   width: 2.5,
@@ -347,7 +347,7 @@ class TorqxSplitPinMapState extends State<TorqxSplitPinMap>
                       height: 38,
                       child: Icon(
                         Icons.my_location_rounded,
-                        color: Color(0xFF0038A8),
+                        color: Color(0xFF111827),
                         size: 20,
                       ),
                     ),

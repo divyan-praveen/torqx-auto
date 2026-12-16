@@ -1061,7 +1061,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: Color(0xFF0038A8),
+                    color: Color(0xFF111827),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -1137,7 +1137,7 @@ class _MetaChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF0038A8)),
+          Icon(icon, size: 14, color: const Color(0xFF111827)),
           const SizedBox(width: 5),
           Text(
             label,

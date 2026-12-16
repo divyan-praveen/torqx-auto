@@ -211,8 +211,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         trailing: Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
+            color: Colors.white,
             borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -296,7 +297,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         decoration: InputDecoration(
           hintText: 'Search cars, bikes, or breakdown help...',
           hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-          prefixIcon: const Icon(Icons.search, color: Color(0xFF0038A8)),
+          prefixIcon: const Icon(Icons.search, color: Color(0xFF111827)),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.close, size: 18),
@@ -681,7 +682,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildExplorePopularFiltersSection(bool isCars) {
-    const accentColor = Color(0xFF0038A8);
+    const accentColor = Color(0xFF111827);
     final tabs = <({String label, IconData icon})>[
       (
         label: 'Body Type',
@@ -1033,7 +1034,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return const SizedBox.shrink();
     }
 
-    const accentColor = Color(0xFF0038A8);
+    const accentColor = Color(0xFF111827);
     final sectionTitle = isCars ? 'Compare Cars' : 'Compare Bikes';
 
     return Padding(
@@ -1446,16 +1447,16 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         height: 34,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xFFEFF6FF),
+          color: const Color(0xFFF3F4F6),
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFBFDBFE)),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
         ),
         child: Text(
           initials,
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF0038A8),
+            color: Color(0xFF111827),
           ),
         ),
       ),
@@ -1550,7 +1551,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFF0038A8),
+                            color: Color(0xFF111827),
                             fontWeight: FontWeight.w700,
                             fontSize: 12.5,
                           ),
@@ -1696,15 +1697,15 @@ class _CategoryPill extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
+          color: selected ? const Color(0xFF111827) : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           label,
           style: TextStyle(
             color: selected
-                ? const Color(0xFF0038A8)
-                : Colors.white.withValues(alpha: 0.88),
+                ? Colors.white
+                : const Color(0xFF4B5563),
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             fontSize: 13,
           ),
@@ -1742,11 +1743,11 @@ class _TabStrip extends StatelessWidget {
               duration: const Duration(milliseconds: 160),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: active ? const Color(0xFF0038A8) : Colors.white,
+                color: active ? const Color(0xFF111827) : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: active
-                      ? const Color(0xFF0038A8)
+                      ? const Color(0xFF111827)
                       : const Color(0xFFE5E7EB),
                 ),
               ),

@@ -254,8 +254,8 @@ class _TorqxMuscleCarPainter extends CustomPainter {
       }
     }
 
-    drawStreak(960, 40, 178, const Color(0xFF38BDF8).withValues(alpha: 0.45), 2.5);
-    drawStreak(980, 80, 266, const Color(0xFF38BDF8).withValues(alpha: 0.78), 2.2);
+    drawStreak(960, 40, 178, const Color(0xFFD1D5DB).withValues(alpha: 0.45), 2.5);
+    drawStreak(980, 80, 266, const Color(0xFFD1D5DB).withValues(alpha: 0.78), 2.2);
     drawStreak(920, 60, 376, Colors.white.withValues(alpha: 0.42), 1.8);
   }
 
@@ -370,10 +370,10 @@ class _TorqxMuscleCarPainter extends CustomPainter {
       const Offset(0, 192),
       const Offset(0, 385),
       const [
-        Color(0xFF2563EB),
-        Color(0xFF0038A8),
-        Color(0xFF0038A8),
-        Color(0xFF0A235C),
+        Color(0xFF374151),
+        Color(0xFF1F2937),
+        Color(0xFF1F2937),
+        Color(0xFF111827),
       ],
       const [0.0, 0.25, 0.78, 1.0],
     );
@@ -382,7 +382,7 @@ class _TorqxMuscleCarPainter extends CustomPainter {
     canvas.drawPath(
       bodyPath,
       Paint()
-        ..color = const Color(0xFF0A235C)
+        ..color = const Color(0xFF111827)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0,
     );
@@ -394,11 +394,11 @@ class _TorqxMuscleCarPainter extends CustomPainter {
       ..cubicTo(160, 300, 180, 304, 210, 304)
       ..cubicTo(180, 308, 150, 312, 112, 322)
       ..close();
-    canvas.drawPath(spoilerPath, Paint()..color = const Color(0xFF2563EB));
+    canvas.drawPath(spoilerPath, Paint()..color = const Color(0xFF374151));
     canvas.drawPath(
       spoilerPath,
       Paint()
-        ..color = const Color(0xFF0A235C)
+        ..color = const Color(0xFF111827)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2,
     );
@@ -410,11 +410,11 @@ class _TorqxMuscleCarPainter extends CustomPainter {
       ..lineTo(832, 276)
       ..lineTo(845, 294)
       ..close();
-    canvas.drawPath(scoopPath, Paint()..color = const Color(0xFF2563EB));
+    canvas.drawPath(scoopPath, Paint()..color = const Color(0xFF374151));
     canvas.drawPath(
       scoopPath,
       Paint()
-        ..color = const Color(0xFF0A235C)
+        ..color = const Color(0xFF111827)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4,
     );
@@ -422,7 +422,7 @@ class _TorqxMuscleCarPainter extends CustomPainter {
       const Offset(774, 279),
       const Offset(828, 279),
       Paint()
-        ..color = const Color(0xFF38BDF8).withValues(alpha: 0.85)
+        ..color = const Color(0xFFD1D5DB).withValues(alpha: 0.85)
         ..strokeWidth = 1.4,
     );
 
@@ -688,7 +688,7 @@ class _TorqxMuscleCarPainter extends CustomPainter {
     canvas.drawCircle(
       Offset.zero,
       4,
-      Paint()..color = const Color(0xFF38BDF8),
+      Paint()..color = const Color(0xFFD1D5DB),
     );
 
     canvas.restore();

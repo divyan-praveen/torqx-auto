@@ -289,15 +289,15 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
+        color: const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
       child: Row(
         children: [
           const Icon(
             Icons.my_location_rounded,
-            color: Color(0xFF0038A8),
+            color: Color(0xFF111827),
             size: 20,
           ),
           const SizedBox(width: 10),
@@ -307,7 +307,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 12.5,
-                color: Color(0xFF1E3A8A),
+                color: Color(0xFF1F2937),
               ),
             ),
           ),
@@ -432,7 +432,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                 child: FilledButton.icon(
                   onPressed: onPrimary,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0038A8),
+                    backgroundColor: const Color(0xFF111827),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -634,7 +634,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: isSelected
-                                  ? const Color(0xFF0038A8)
+                                  ? const Color(0xFF111827)
                                   : const Color(0xFFE5E7EB),
                               width: isSelected ? 1.6 : 1.0,
                             ),
@@ -671,7 +671,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
+                                      color: const Color(0xFFF3F4F6),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Row(
@@ -680,13 +680,13 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                         const Icon(
                                           Icons.near_me_rounded,
                                           size: 13,
-                                          color: Color(0xFF0038A8),
+                                          color: Color(0xFF111827),
                                         ),
                                         const SizedBox(width: 3),
                                         Text(
                                           _formatDistanceLabel(g.distanceKm!),
                                           style: const TextStyle(
-                                            color: Color(0xFF0038A8),
+                                            color: Color(0xFF111827),
                                             fontWeight: FontWeight.w700,
                                             fontSize: 12,
                                           ),
@@ -798,7 +798,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                           width: 38,
                                           height: 38,
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF0038A8),
+                                            color: const Color(0xFF111827),
                                             borderRadius:
                                                 BorderRadius.circular(11),
                                           ),

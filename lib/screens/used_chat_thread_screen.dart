@@ -227,7 +227,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
 
   Widget _buildStatusIcon(String status, {bool isOffer = false}) {
     if (status == 'read') {
-      return const Icon(Icons.done_all_rounded, size: 15, color: Color(0xFF38BDF8));
+      return const Icon(Icons.done_all_rounded, size: 15, color: Color(0xFFD1D5DB));
     }
     final muted = isOffer ? const Color(0xFF6B7280) : Colors.white70;
     if (status == 'delivered') {
@@ -247,7 +247,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
           if (widget.isSeller)
             TextButton.icon(
               onPressed: _sharePhone,
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFF111827)),
               icon: const Icon(Icons.call_outlined, size: 18),
               label: const Text('Share My Number'),
             ),
@@ -296,7 +296,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
                               decoration: BoxDecoration(
                                 color: m.messageType == 'offer'
                                     ? const Color(0xFFFEF3C7)
-                                    : (isMe ? const Color(0xFF0038A8) : Colors.white),
+                                    : (isMe ? const Color(0xFF111827) : Colors.white),
                                 borderRadius: BorderRadius.circular(14),
                                 border: m.messageType == 'offer'
                                     ? Border.all(color: const Color(0xFFF59E0B))
@@ -402,7 +402,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     onPressed: _sending ? null : () => _send(_msgCtrl.text),
-                    style: IconButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
+                    style: IconButton.styleFrom(backgroundColor: const Color(0xFF111827)),
                     icon: const Icon(Icons.send_rounded, color: Colors.white),
                   ),
                 ],

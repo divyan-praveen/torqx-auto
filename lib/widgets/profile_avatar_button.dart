@@ -41,11 +41,11 @@ class ProfileAvatarButton extends StatelessWidget {
           },
           icon: CircleAvatar(
             radius: 15,
-            backgroundColor: const Color(0xFFE0E7FF),
+            backgroundColor: const Color(0xFFF3F4F6),
             child: Text(
               initial,
               style: const TextStyle(
-                color: Color(0xFF0038A8),
+                color: Color(0xFF111827),
                 fontWeight: FontWeight.w800,
                 fontSize: 13.5,
               ),

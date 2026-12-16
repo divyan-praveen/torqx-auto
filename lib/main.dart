@@ -40,7 +40,7 @@ class TorqXAutoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primary = Color(0xFF0038A8);
+    const primary = Color(0xFF111827);
     const accent = Color(0xFFE11D48);
     const surface = Color(0xFFF2F3F5);
 
@@ -57,6 +57,7 @@ class TorqXAutoApp extends StatelessWidget {
           surface: surface,
         ),
         scaffoldBackgroundColor: surface,
+        cardColor: Colors.white,
         inputDecorationTheme: InputDecorationTheme(
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
@@ -116,16 +117,16 @@ class TorqXAutoApp extends StatelessWidget {
           ),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0038A8),
-          foregroundColor: Colors.white,
+          backgroundColor: Color(0xFFF2F3F5),
+          foregroundColor: Color(0xFF111827),
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
-          systemOverlayStyle: SystemUiOverlayStyle.light,
-          iconTheme: IconThemeData(color: Colors.white, size: 22),
-          actionsIconTheme: IconThemeData(color: Colors.white, size: 22),
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
+          iconTheme: IconThemeData(color: Color(0xFF111827), size: 22),
+          actionsIconTheme: IconThemeData(color: Color(0xFF111827), size: 22),
           titleTextStyle: TextStyle(
-            color: Colors.white,
+            color: Color(0xFF111827),
             fontSize: 18,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.2,
@@ -135,13 +136,13 @@ class TorqXAutoApp extends StatelessWidget {
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           elevation: 3,
-          indicatorColor: const Color(0xFFEFF6FF),
+          indicatorColor: const Color(0xFFE5E7EB),
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
             final selected = states.contains(WidgetState.selected);
             return TextStyle(
               fontSize: 12,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? primary : const Color(0xFF4B5563),
+              color: selected ? primary : const Color(0xFF6B7280),
             );
           }),
         ),
@@ -318,16 +319,16 @@ class _MainShellState extends State<MainShell> {
             elevation: 3,
             indicatorColor: _currentIndex == 3
                 ? const Color(0xFFFFF1F2)
-                : const Color(0xFFEFF6FF),
+                : const Color(0xFFE5E7EB),
             labelTextStyle: WidgetStateProperty.resolveWith((states) {
               final selected = states.contains(WidgetState.selected);
               final activeColor = _currentIndex == 3
                   ? const Color(0xFFE11D48)
-                  : const Color(0xFF0038A8);
+                  : const Color(0xFF111827);
               return TextStyle(
                 fontSize: 12,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? activeColor : const Color(0xFF4B5563),
+                color: selected ? activeColor : const Color(0xFF6B7280),
               );
             }),
           ),
@@ -347,29 +348,29 @@ class _MainShellState extends State<MainShell> {
             elevation: 3,
             indicatorColor: _currentIndex == 3
                 ? const Color(0xFFFFF1F2)
-                : const Color(0xFFEFF6FF),
+                : const Color(0xFFE5E7EB),
             destinations: const [
               NavigationDestination(
-                icon: Icon(Icons.explore_outlined, color: Color(0xFF4B5563)),
-                selectedIcon: Icon(Icons.explore, color: Color(0xFF0038A8)),
+                icon: Icon(Icons.explore_outlined, color: Color(0xFF6B7280)),
+                selectedIcon: Icon(Icons.explore, color: Color(0xFF111827)),
                 label: 'Explore',
               ),
               NavigationDestination(
-                icon: Icon(Icons.directions_car_outlined, color: Color(0xFF4B5563)),
-                selectedIcon: Icon(Icons.directions_car, color: Color(0xFF0038A8)),
+                icon: Icon(Icons.directions_car_outlined, color: Color(0xFF6B7280)),
+                selectedIcon: Icon(Icons.directions_car, color: Color(0xFF111827)),
                 label: 'Used',
               ),
               NavigationDestination(
                 icon: Icon(
                   Icons.compare_arrows_outlined,
-                  color: Color(0xFF4B5563),
+                  color: Color(0xFF6B7280),
                 ),
                 selectedIcon:
-                    Icon(Icons.compare_arrows, color: Color(0xFF0038A8)),
+                    Icon(Icons.compare_arrows, color: Color(0xFF111827)),
                 label: 'Compare',
               ),
               NavigationDestination(
-                icon: Icon(Icons.sos_outlined, color: Color(0xFF4B5563)),
+                icon: Icon(Icons.sos_outlined, color: Color(0xFF6B7280)),
                 selectedIcon: Icon(Icons.sos, color: Color(0xFFE11D48)),
                 label: 'SOS Garages',
               ),
