@@ -28,6 +28,8 @@ class LocationPickerMapSheet extends StatefulWidget {
   final double? initialLng;
   final String? initialCity;
   final String? initialLocality;
+  final String title;
+  final String confirmLabel;
 
   const LocationPickerMapSheet({
     super.key,
@@ -35,6 +37,8 @@ class LocationPickerMapSheet extends StatefulWidget {
     this.initialLng,
     this.initialCity,
     this.initialLocality,
+    this.title = 'Pin Vehicle Location',
+    this.confirmLabel = 'Confirm Vehicle Location',
   });
 
   static Future<PickedLocationResult?> show(
@@ -43,6 +47,8 @@ class LocationPickerMapSheet extends StatefulWidget {
     double? initialLng,
     String? initialCity,
     String? initialLocality,
+    String title = 'Pin Vehicle Location',
+    String confirmLabel = 'Confirm Vehicle Location',
   }) {
     return showModalBottomSheet<PickedLocationResult>(
       context: context,
@@ -59,6 +65,8 @@ class LocationPickerMapSheet extends StatefulWidget {
           initialLng: initialLng,
           initialCity: initialCity,
           initialLocality: initialLocality,
+          title: title,
+          confirmLabel: confirmLabel,
         ),
       ),
     );
@@ -279,10 +287,10 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Pin Vehicle Location',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  widget.title,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                 ),
               ),
               IconButton(
@@ -342,28 +350,32 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
         Expanded(
           child: Stack(
             children: [
-              FlutterMap(
-                mapController: _mapCtrl,
-                options: MapOptions(
-                  initialCenter: _center,
-                  initialZoom: 15,
-                  onPositionChanged: (pos, hasGesture) {
-                    _center = pos.center;
-                    if (hasGesture) {
-                      _panDebounce?.cancel();
-                      _panDebounce = Timer(
-                        const Duration(milliseconds: 450),
-                        () => _resolveAddress(_center),
-                      );
-                    }
-                  },
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.torqx.auto',
+              Container(
+                color: const Color(0xFFE5E7EB),
+                child: FlutterMap(
+                  mapController: _mapCtrl,
+                  options: MapOptions(
+                    initialCenter: _center,
+                    initialZoom: 15,
+                    backgroundColor: const Color(0xFFE5E7EB),
+                    onPositionChanged: (pos, hasGesture) {
+                      _center = pos.center;
+                      if (hasGesture) {
+                        _panDebounce?.cancel();
+                        _panDebounce = Timer(
+                          const Duration(milliseconds: 450),
+                          () => _resolveAddress(_center),
+                        );
+                      }
+                    },
                   ),
-                ],
+                  children: [
+                    TileLayer(
+                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.torqx.consumer',
+                    ),
+                  ],
+                ),
               ),
               const IgnorePointer(
                 child: Center(
@@ -485,9 +497,9 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: const Text(
-                    'Confirm Vehicle Location',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  child: Text(
+                    widget.confirmLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),

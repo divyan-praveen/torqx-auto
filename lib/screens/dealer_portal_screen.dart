@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/used_marketplace_models.dart';
 import '../services/auth_service.dart';
@@ -468,6 +470,8 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
       initialLng: _branchLng,
       initialCity: _cityCtrl.text.trim(),
       initialLocality: _addressCtrl.text.trim(),
+      title: 'Pin Showroom Location',
+      confirmLabel: 'Confirm Showroom Location',
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -489,79 +493,197 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: hasPin ? const Color(0xFFECFDF5) : const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: hasPin ? const Color(0xFFA7F3D0) : const Color(0xFFE5E7EB),
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                hasPin ? Icons.location_on_rounded : Icons.location_searching_rounded,
-                size: 18,
-                color: hasPin ? const Color(0xFF16A34A) : const Color(0xFF0038A8),
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFECFDF5),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.my_location_rounded,
+                  size: 16,
+                  color: Color(0xFF059669),
+                ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  hasPin
-                      ? '📍 GPS Pin Captured (${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)})'
-                      : 'Showroom Location Pin * (Required)',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: hasPin ? const Color(0xFF065F46) : const Color(0xFF111827),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Location Coordinates',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      hasPin
+                          ? '${lat.toStringAsFixed(5)}° N, ${lng.toStringAsFixed(5)}° E'
+                          : 'Tap Use GPS or Adjust Pin',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: hasPin ? const Color(0xFF059669) : const Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (fetchingGps)
                 const SizedBox(
-                  width: 14,
-                  height: 14,
+                  width: 16,
+                  height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else if (hasPin)
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Color(0xFF059669),
+                  size: 20,
                 ),
             ],
           ),
           if ((gpsError ?? '').isNotEmpty) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               gpsError!,
               style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626)),
             ),
           ],
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: fetchingGps ? null : onUseGps,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 145,
+              width: double.infinity,
+              child: Stack(
+                children: [
+                  if (hasPin)
+                    Container(
+                      color: const Color(0xFFE5E7EB),
+                      child: FlutterMap(
+                        key: ValueKey('${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}'),
+                        options: MapOptions(
+                          initialCenter: LatLng(lat, lng),
+                          initialZoom: 15.5,
+                          backgroundColor: const Color(0xFFE5E7EB),
+                          interactionOptions: const InteractionOptions(
+                            flags: InteractiveFlag.none,
+                          ),
+                        ),
+                        children: [
+                          TileLayer(
+                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            userAgentPackageName: 'com.torqx.consumer',
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Container(
+                      color: const Color(0xFFE5E7EB),
+                      alignment: Alignment.center,
+                      child: Text(
+                        fetchingGps ? 'Fetching GPS location...' : 'No location selected yet',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF4B5563),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  if (hasPin)
+                    const IgnorePointer(
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: 24),
+                          child: Icon(
+                            Icons.location_on_rounded,
+                            size: 38,
+                            color: Color(0xFFDC2626),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Material(
+                          color: Colors.white,
+                          elevation: 2,
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: fetchingGps ? null : onUseGps,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.my_location_rounded, size: 14, color: Color(0xFF0038A8)),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Use GPS',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0038A8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Material(
+                          color: const Color(0xFF0038A8),
+                          elevation: 2,
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: onPickMap,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.open_in_full_rounded, size: 14, color: Colors.white),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Adjust Pin',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  icon: const Icon(Icons.my_location_rounded, size: 15),
-                  label: const Text('Use Current GPS', style: TextStyle(fontSize: 12)),
-                ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: onPickMap,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFE0E7FF),
-                    foregroundColor: const Color(0xFF0038A8),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.map_outlined, size: 15),
-                  label: const Text('Pick on Map', style: TextStyle(fontSize: 12)),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -985,14 +1107,12 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: phoneCtrl,
-                    readOnly: true,
-                    enabled: false,
+                    keyboardType: TextInputType.phone,
+                    maxLength: 10,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
-                      labelText: 'Branch Phone',
-                      helperText: 'Linked to your registered account number',
-                      filled: true,
-                      fillColor: Color(0xFFF3F4F6),
-                      suffixIcon: Icon(Icons.lock_outline, size: 18),
+                      labelText: 'Branch Phone *',
+                      counterText: '',
                       border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                     ),
                   ),
@@ -1032,6 +1152,8 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         initialLng: lng,
                         initialCity: cityCtrl.text.trim(),
                         initialLocality: addrCtrl.text.trim(),
+                        title: 'Pin Showroom Location',
+                        confirmLabel: 'Confirm Showroom Location',
                       );
                       if (picked != null && ctx.mounted) {
                         setModalState(() {
@@ -1060,6 +1182,14 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         ScaffoldMessenger.of(ctx).showSnackBar(
                           const SnackBar(
                             content: Text('Branch Name, 6-digit PIN, Address, and City are required.'),
+                          ),
+                        );
+                        return;
+                      }
+                      if (phoneCtrl.text.trim().length != 10) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please enter a valid 10-digit Branch Phone number.'),
                           ),
                         );
                         return;
@@ -1325,16 +1455,16 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
           const SizedBox(height: 10),
           TextFormField(
             controller: _phoneCtrl,
-            readOnly: true,
-            enabled: false,
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: const InputDecoration(
-              labelText: 'Branch Phone',
-              helperText: 'Linked to your registered account number',
-              filled: true,
-              fillColor: Color(0xFFF3F4F6),
-              suffixIcon: Icon(Icons.lock_outline, size: 18),
+              labelText: 'Branch Phone *',
+              counterText: '',
               border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
             ),
+            validator: (v) =>
+                (v == null || v.trim().length != 10) ? 'Enter 10-digit phone' : null,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
