@@ -240,114 +240,173 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
 
   Future<void> _showBrandSheet() async {
     final brands = _effectiveAvailableBrands();
+    final isBike = widget.category == 'bike';
+
+    Widget buildBrandRow({
+      required bool isSelected,
+      required Widget logo,
+      required String title,
+      String? countLabel,
+      required VoidCallback onTap,
+    }) {
+      return Material(
+        color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isSelected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
+                width: isSelected ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: isSelected ? Colors.white : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                  ),
+                  alignment: Alignment.center,
+                  child: logo,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                      color: const Color(0xFF111827),
+                    ),
+                  ),
+                ),
+                if (countLabel != null) ...[
+                  Text(
+                    countLabel,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Icon(
+                  isSelected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 20,
+                  color: isSelected ? const Color(0xFF0038A8) : const Color(0xFFD1D5DB),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final picked = await showModalBottomSheet<String?>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(ctx).size.height * 0.65,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 12),
-              const Text(
-                'Filter by Brand',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          10,
+          16,
+          20 + MediaQuery.of(ctx).viewPadding.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD1D5DB),
+                borderRadius: BorderRadius.circular(2),
               ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    ListTile(
-                      leading: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF3F4F6),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.apps_rounded, size: 20, color: Color(0xFF374151)),
-                      ),
-                      title: Text(
-                        'All Brands',
-                        style: TextStyle(
-                          fontWeight: _selectedBrand == null ? FontWeight.w800 : FontWeight.w500,
-                          color: _selectedBrand == null
-                              ? const Color(0xFF0038A8)
-                              : const Color(0xFF111827),
-                        ),
-                      ),
-                      trailing: _selectedBrand == null
-                          ? const Icon(Icons.check_rounded, color: Color(0xFF0038A8))
-                          : null,
-                      onTap: () => Navigator.pop(ctx, ''),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Filter by Brand',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
                     ),
-                    for (final b in brands)
-                      ListTile(
-                        leading: Container(
-                          width: 36,
-                          height: 36,
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFE5E7EB)),
-                          ),
-                          child: _buildBrandLogoWidget(b.brand, size: 30),
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                b.brand,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: _selectedBrand?.toLowerCase() == b.brand.toLowerCase()
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  color: _selectedBrand?.toLowerCase() == b.brand.toLowerCase()
-                                      ? const Color(0xFF0038A8)
-                                      : const Color(0xFF111827),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF3F4F6),
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              child: Text(
-                                '${b.count}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF4B5563),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        trailing: _selectedBrand?.toLowerCase() == b.brand.toLowerCase()
-                            ? const Icon(Icons.check_rounded, color: Color(0xFF0038A8))
-                            : null,
-                        onTap: () => Navigator.pop(ctx, b.brand),
-                      ),
-                  ],
+                  ),
                 ),
+                Material(
+                  color: const Color(0xFFF3F4F6),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.pop(ctx),
+                    child: const SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.6,
               ),
-              const SizedBox(height: 8),
-            ],
-          ),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  buildBrandRow(
+                    isSelected: _selectedBrand == null,
+                    logo: const Icon(
+                      Icons.apps_rounded,
+                      size: 20,
+                      color: Color(0xFF0038A8),
+                    ),
+                    title: 'All Brands',
+                    onTap: () => Navigator.pop(ctx, ''),
+                  ),
+                  for (final b in brands) ...[
+                    const SizedBox(height: 8),
+                    buildBrandRow(
+                      isSelected: _selectedBrand?.toLowerCase() == b.brand.toLowerCase(),
+                      logo: _buildBrandLogoWidget(b.brand, size: 28),
+                      title: b.brand,
+                      countLabel:
+                          '${b.count} ${isBike ? (b.count == 1 ? 'bike' : 'bikes') : (b.count == 1 ? 'car' : 'cars')}',
+                      onTap: () => Navigator.pop(ctx, b.brand),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
