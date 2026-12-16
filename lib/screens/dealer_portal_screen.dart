@@ -1703,8 +1703,13 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
 
 class DealerStorefrontScreen extends StatefulWidget {
   final int dealerId;
+  final String? dealerName;
 
-  const DealerStorefrontScreen({super.key, required this.dealerId});
+  const DealerStorefrontScreen({
+    super.key,
+    required this.dealerId,
+    this.dealerName,
+  });
 
   @override
   State<DealerStorefrontScreen> createState() => _DealerStorefrontScreenState();
@@ -1772,7 +1777,7 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
         backgroundColor: const Color(0xFF0038A8),
         foregroundColor: Colors.white,
         title: Text(
-          _dealer?.dealershipName ?? 'Dealer Storefront',
+          _dealer?.dealershipName ?? widget.dealerName ?? 'Dealer Storefront',
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),

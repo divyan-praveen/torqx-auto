@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/used_marketplace_models.dart';
 import '../screens/dealer_portal_screen.dart';
 import '../screens/emi_calculator_screen.dart';
 import '../screens/ev_charging_screen.dart';
@@ -9,11 +10,58 @@ import '../screens/sos_garages_screen.dart';
 import '../screens/used_chats_inbox_screen.dart';
 import '../screens/used_valuation_screen.dart';
 import '../services/auth_service.dart';
+import '../services/used_marketplace_service.dart';
+import '../widgets/sell_vehicle_type_dialog.dart';
 
-class TorqXAppDrawer extends StatelessWidget {
+class TorqXAppDrawer extends StatefulWidget {
   final VoidCallback? onOpenSosTab;
 
   const TorqXAppDrawer({super.key, this.onOpenSosTab});
+
+  @override
+  State<TorqXAppDrawer> createState() => _TorqXAppDrawerState();
+}
+
+class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
+  DealerProfile? _dealer;
+  List<DealerBranch> _branches = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    AuthService.instance.currentUserNotifier.addListener(_onUserChanged);
+    _loadDealership();
+  }
+
+  @override
+  void dispose() {
+    AuthService.instance.currentUserNotifier.removeListener(_onUserChanged);
+    super.dispose();
+  }
+
+  void _onUserChanged() {
+    _loadDealership();
+  }
+
+  Future<void> _loadDealership() async {
+    if (AuthService.instance.currentUserNotifier.value == null) {
+      if (mounted && (_dealer != null || _branches.isNotEmpty)) {
+        setState(() {
+          _dealer = null;
+          _branches = const [];
+        });
+      }
+      return;
+    }
+    try {
+      final res = await UsedMarketplaceService.instance.fetchMyDealership();
+      if (!mounted) return;
+      setState(() {
+        _dealer = res.dealer;
+        _branches = [...res.branches, ...res.managedBranches];
+      });
+    } catch (_) {}
+  }
 
   Future<void> _pushAuthed(BuildContext context, Widget page) async {
     final nav = Navigator.of(context);
@@ -69,10 +117,6 @@ class TorqXAppDrawer extends StatelessWidget {
       child: ValueListenableBuilder<AuthUser?>(
         valueListenable: AuthService.instance.currentUserNotifier,
         builder: (context, user, _) {
-          final initial = (user != null && user.fullName.trim().isNotEmpty)
-              ? user.fullName.trim()[0].toUpperCase()
-              : 'U';
-
           return Column(
             children: [
               Container(
@@ -88,19 +132,6 @@ class TorqXAppDrawer extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              CircleAvatar(
-                                radius: 26,
-                                backgroundColor: const Color(0xFFE0E7FF),
-                                child: Text(
-                                  initial,
-                                  style: const TextStyle(
-                                    color: Color(0xFF0038A8),
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 21,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
                               Text(
                                 user.fullName,
                                 style: const TextStyle(
@@ -205,6 +236,37 @@ class TorqXAppDrawer extends StatelessWidget {
                       label: 'Dealer & Branch Portal',
                       onTap: () => _pushAuthed(context, const DealerPortalScreen()),
                     ),
+                    if (_dealer != null) ...[
+                      _DrawerItem(
+                        icon: Icons.add_circle_outline_rounded,
+                        label: 'List Vehicle',
+                        color: const Color(0xFF0038A8),
+                        onTap: () {
+                          final dealer = _dealer!;
+                          final firstBranchId =
+                              _branches.isNotEmpty ? _branches.first.id : null;
+                          final rootCtx = Navigator.of(context).context;
+                          Navigator.of(context).pop();
+                          showSellVehicleTypeDialog(
+                            rootCtx,
+                            initialDealerId: dealer.id,
+                            initialBranchId: firstBranchId,
+                          );
+                        },
+                      ),
+                      _DrawerItem(
+                        icon: Icons.storefront_rounded,
+                        label: 'View Public Storefront',
+                        color: const Color(0xFF0038A8),
+                        onTap: () => _pushPage(
+                          context,
+                          DealerStorefrontScreen(
+                            dealerId: _dealer!.id,
+                            dealerName: _dealer!.dealershipName,
+                          ),
+                        ),
+                      ),
+                    ],
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                       child: Divider(height: 1),
@@ -219,8 +281,8 @@ class TorqXAppDrawer extends StatelessWidget {
                       label: 'SOS Breakdown Garages',
                       onTap: () {
                         Navigator.of(context).pop();
-                        if (onOpenSosTab != null) {
-                          onOpenSosTab!();
+                        if (widget.onOpenSosTab != null) {
+                          widget.onOpenSosTab!();
                         } else {
                           Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const SosGaragesScreen()),
