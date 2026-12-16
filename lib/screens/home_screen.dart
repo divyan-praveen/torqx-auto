@@ -202,7 +202,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final isCars = _category == 'car';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       drawer: TorqXAppDrawer(onOpenSosTab: widget.onOpenSosTab),
       appBar: TorqXBrandHeader(
         showBrandLogo: true,

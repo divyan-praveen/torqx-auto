@@ -1317,13 +1317,13 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         : null;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: TorqXBrandHeader(
         title: model?.displayTitle ?? 'Vehicle Details',
         showBackButton: true,
         trailing: model != null
             ? IconButton(
-                icon: const Icon(Icons.share_outlined, color: Colors.white),
+                icon: const Icon(Icons.share_outlined, color: Color(0xFF111827)),
                 onPressed: () {
                   final pricePart = model.startingPriceLakh > 0
                       ? ' (${model.formattedPrice})'
@@ -1932,7 +1932,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFECFDF5),
+                                color: const Color(0xFFDCFCE7),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
@@ -1943,7 +1943,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF059669),
+                                      color: Color(0xFF15803D),
                                     ),
                                   ),
                                   const SizedBox(width: 2),
@@ -1952,7 +1952,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                         ? Icons.keyboard_arrow_up_rounded
                                         : Icons.keyboard_arrow_down_rounded,
                                     size: 16,
-                                    color: const Color(0xFF059669),
+                                    color: const Color(0xFF15803D),
                                   ),
                                 ],
                               ),
@@ -1966,7 +1966,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF059669),
+                          color: Color(0xFF111827),
                         ),
                       ),
                     ],

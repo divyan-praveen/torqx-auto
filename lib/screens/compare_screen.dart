@@ -733,7 +733,7 @@ class _CompareScreenState extends State<CompareScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: TorqXBrandHeader(
         title: 'Compare Vehicles',
         showBackButton: widget.showBackButton,

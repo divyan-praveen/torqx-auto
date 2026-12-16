@@ -648,7 +648,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
         body: Column(
           children: [
             Container(
-              color: const Color(0xFFF2F3F5),
+              color: const Color(0xFFE4E4E4),
               child: SafeArea(
                 bottom: false,
                 child: SizedBox(

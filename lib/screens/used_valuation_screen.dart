@@ -316,9 +316,9 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
     final years = List.generate(32, (i) => 2026 - i); // 2026 down to 1995
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF2F3F5),
+        backgroundColor: const Color(0xFFE4E4E4),
         foregroundColor: const Color(0xFF111827),
         title: const Text('Used Vehicle Valuation'),
       ),

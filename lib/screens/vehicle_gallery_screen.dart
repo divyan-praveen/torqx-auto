@@ -75,7 +75,7 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: TorqXBrandHeader(
         title: '${widget.model.displayTitle} Gallery',
         showBackButton: true,

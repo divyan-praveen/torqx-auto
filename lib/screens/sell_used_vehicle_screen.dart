@@ -1365,7 +1365,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         _brandCtrl.text.trim().isNotEmpty && _modelCtrl.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: AppBar(
         title: Text(
           widget.existingListing != null

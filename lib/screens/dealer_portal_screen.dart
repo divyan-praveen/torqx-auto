@@ -1714,9 +1714,9 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF2F3F5),
+        backgroundColor: const Color(0xFFE4E4E4),
         foregroundColor: const Color(0xFF111827),
         title: Text(
           _dealer?.dealershipName ?? widget.dealerName ?? 'Dealer Storefront',

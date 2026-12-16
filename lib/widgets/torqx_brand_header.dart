@@ -19,7 +19,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
     this.trailing,
   });
 
-  static const Color brandNavy = Color(0xFFF2F3F5);
+  static const Color brandNavy = Color(0xFFE4E4E4);
   static const double barHeight = 56.0;
 
   @override

@@ -42,7 +42,7 @@ class TorqXAutoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const primary = Color(0xFF111827);
     const accent = Color(0xFFE11D48);
-    const surface = Color(0xFFF2F3F5);
+    const surface = Color(0xFFE4E4E4);
 
     return MaterialApp(
       navigatorKey: PushNotificationService.navigatorKey,
@@ -117,7 +117,7 @@ class TorqXAutoApp extends StatelessWidget {
           ),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF2F3F5),
+          backgroundColor: Color(0xFFE4E4E4),
           foregroundColor: Color(0xFF111827),
           elevation: 0,
           scrolledUnderElevation: 0,

@@ -139,7 +139,7 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: AppBar(
         title: const Text(
           'Marketplace Inbox',

@@ -60,7 +60,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: const TorqXBrandHeader(
         title: 'Brands',
         showBackButton: true,
@@ -247,7 +247,7 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: TorqXBrandHeader(
         title: widget.brand.brand,
         showBackButton: true,

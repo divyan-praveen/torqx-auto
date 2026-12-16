@@ -310,7 +310,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F3F5),
+      backgroundColor: const Color(0xFFE4E4E4),
       appBar: AppBar(
         centerTitle: false,
         title: Text(
