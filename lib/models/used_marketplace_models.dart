@@ -237,10 +237,8 @@ class UsedVehicleListing {
 
   String? get formattedDistance {
     if (distanceKm == null) return null;
-    if (distanceKm! < 1.0) {
-      return '${(distanceKm! * 1000).round()} m';
-    }
-    return '${distanceKm!.toStringAsFixed(1)} km';
+    if (distanceKm! < 5.0) return 'Nearby';
+    return '${distanceKm! >= 10 ? distanceKm!.round() : distanceKm!.toStringAsFixed(1)} km';
   }
 
   String get dialableBranchPhone {

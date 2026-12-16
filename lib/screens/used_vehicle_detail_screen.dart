@@ -772,7 +772,12 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             ),
           ],
 
-          const SizedBox(height: 12),
+          if (item.dealerId == null && item.latitude != null && item.longitude != null) ...[
+            const SizedBox(height: 12),
+            _buildApproximateLocationCard(item),
+            const SizedBox(height: 10),
+          ] else
+            const SizedBox(height: 12),
           // Seller Card
           Container(
             padding: const EdgeInsets.all(16),
@@ -781,6 +786,88 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
               borderRadius: BorderRadius.circular(24),
             ),
             child: item.isDealer ? _buildDealerCard(item) : _buildIndividualCard(item),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildApproximateLocationCard(UsedVehicleListing item) {
+    final lat = item.latitude!;
+    final lng = item.longitude!;
+    final loc = (item.locality ?? '').trim();
+    final areaLabel = '${loc.isNotEmpty ? '$loc, ' : ''}${item.city}';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              height: 115,
+              width: double.infinity,
+              child: Container(
+                color: const Color(0xFFE5E7EB),
+                child: FlutterMap(
+                  options: MapOptions(
+                    initialCenter: LatLng(lat, lng),
+                    initialZoom: 13.5,
+                    backgroundColor: const Color(0xFFE5E7EB),
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.none,
+                    ),
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.torqx.consumer',
+                    ),
+                    CircleLayer(
+                      circles: [
+                        CircleMarker(
+                          point: LatLng(lat, lng),
+                          radius: 38,
+                          color: const Color(0xFF0038A8).withValues(alpha: 0.16),
+                          borderColor: const Color(0xFF0038A8).withValues(alpha: 0.45),
+                          borderStrokeWidth: 1.5,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: areaLabel,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                    fontSize: 12.5,
+                  ),
+                ),
+                const TextSpan(
+                  text: ' · Location is approximate',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF6B7280),
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
