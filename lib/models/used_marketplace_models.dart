@@ -147,6 +147,7 @@ class UsedVehicleListing {
   final String? registrationRto;
   final bool isPlateVerified;
   final bool isAdminVerified;
+  final bool canRenew;
   final String city;
   final String? locality;
   final double? latitude;
@@ -194,6 +195,7 @@ class UsedVehicleListing {
     this.registrationRto,
     this.isPlateVerified = false,
     this.isAdminVerified = false,
+    this.canRenew = false,
     required this.city,
     this.locality,
     this.latitude,
@@ -218,6 +220,12 @@ class UsedVehicleListing {
   }
 
   factory UsedVehicleListing.fromJson(Map<String, dynamic> json) {
+    final parsedDaysRemaining =
+        json['days_remaining'] != null ? _parseInt(json['days_remaining']) : null;
+    final parsedCanRenew = json['can_renew'] != null
+        ? _parseBool(json['can_renew'])
+        : (parsedDaysRemaining != null && parsedDaysRemaining <= 2);
+
     return UsedVehicleListing(
       id: _parseInt(json['id']),
       sellerUserId: _parseInt(json['seller_user_id']),
@@ -250,6 +258,7 @@ class UsedVehicleListing {
       registrationRto: json['registration_rto']?.toString(),
       isPlateVerified: _parseBool(json['is_plate_verified']),
       isAdminVerified: _parseBool(json['is_admin_verified']),
+      canRenew: parsedCanRenew,
       city: (json['city'] ?? '').toString(),
       locality: json['locality']?.toString(),
       latitude: json['latitude'] != null ? double.tryParse('${json['latitude']}') : null,
@@ -261,7 +270,7 @@ class UsedVehicleListing {
       showPhoneToLoggedIn: _parseBool(json['show_phone_to_logged_in']),
       status: (json['status'] ?? 'active').toString(),
       renewalCount: _parseInt(json['renewal_count']),
-      daysRemaining: json['days_remaining'] != null ? _parseInt(json['days_remaining']) : null,
+      daysRemaining: parsedDaysRemaining,
       expiresAt: json['expires_at']?.toString(),
       createdAt: json['created_at']?.toString(),
     );

@@ -488,7 +488,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                               ),
                             ),
                             const SizedBox(height: 4),
-                            if (item.status == 'active')
+                            if (item.status == 'active') ...[
                               Text(
                                 '$days days left',
                                 style: TextStyle(
@@ -496,8 +496,27 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                                   fontWeight: FontWeight.w700,
                                   color: days <= 5 ? const Color(0xFFD97706) : const Color(0xFF059669),
                                 ),
-                              )
-                            else
+                              ),
+                              if (item.canRenew) ...[
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: const Color(0xFFFDE68A)),
+                                  ),
+                                  child: const Text(
+                                    '28+ days • Ready to Renew',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ] else
                               Text(
                                 item.status.toUpperCase(),
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF6B7280)),
@@ -514,7 +533,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                       child: Row(
                         children: [
                           if (item.status == 'active') ...[
-                            Flexible(
+                            Expanded(
                               child: SizedBox(
                                 height: 36,
                                 child: OutlinedButton.icon(
@@ -544,28 +563,30 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                             ),
                             const SizedBox(width: 6),
                           ],
-                          Expanded(
-                            child: SizedBox(
-                              height: 36,
-                              child: OutlinedButton.icon(
-                                onPressed: () => _confirmRenew(item),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
+                          if (item.canRenew) ...[
+                            Expanded(
+                              child: SizedBox(
+                                height: 36,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _confirmRenew(item),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
                                   ),
-                                ),
-                                icon: const Icon(Icons.refresh_rounded, size: 14),
-                                label: const Text(
-                                  'Renew',
-                                  style: TextStyle(fontSize: 12),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  icon: const Icon(Icons.refresh_rounded, size: 14),
+                                  label: const Text(
+                                    'Renew',
+                                    style: TextStyle(fontSize: 12),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
+                            const SizedBox(width: 6),
+                          ],
                           Expanded(
                             child: SizedBox(
                               height: 36,

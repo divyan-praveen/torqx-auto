@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
+import '../screens/my_used_listings_screen.dart';
 import '../screens/used_chat_thread_screen.dart';
 import 'auth_service.dart';
 
@@ -223,12 +224,21 @@ class PushNotificationService {
 
   static void _handleNotificationTap(Map<String, dynamic> data) {
     final type = data['type']?.toString();
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+
+    if (type == 'listing_renewal_due') {
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => const MyUsedListingsScreen(),
+        ),
+      );
+      return;
+    }
+
     if (type != null && type != 'used_chat') return;
     final chatId = int.tryParse('${data['chat_id'] ?? ''}');
     if (chatId == null || chatId <= 0) return;
-
-    final nav = navigatorKey.currentState;
-    if (nav == null) return;
 
     if (activeChatId == chatId) return;
 
