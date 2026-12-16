@@ -257,6 +257,8 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                           imageUrl: logoUrl!,
                           width: 52,
                           height: 52,
+                          memCacheWidth: 96,
+                          memCacheHeight: 96,
                           fit: BoxFit.cover,
                           errorWidget: (_, _, _) => const Icon(
                             Icons.storefront_rounded,
@@ -1522,6 +1524,8 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                                 imageUrl: dealer.logoUrl!,
                                 width: 44,
                                 height: 44,
+                                memCacheWidth: 96,
+                                memCacheHeight: 96,
                                 fit: BoxFit.cover,
                                 errorWidget: (_, _, _) => const Icon(
                                   Icons.storefront_rounded,
@@ -1823,6 +1827,7 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                                               imageUrl: l.photoUrls.first,
                                               width: 64,
                                               height: 54,
+                                              memCacheWidth: 192,
                                               fit: BoxFit.cover,
                                             )
                                           : Container(

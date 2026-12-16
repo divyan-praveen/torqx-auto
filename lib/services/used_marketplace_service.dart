@@ -266,7 +266,7 @@ class UsedMarketplaceService {
     try {
       final first = await http
           .get(uri, headers: effectiveHeaders)
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 15));
       if (!_shouldRetryEdgeResponse(first)) {
         return first;
       }
@@ -276,7 +276,7 @@ class UsedMarketplaceService {
     await Future<void>.delayed(const Duration(milliseconds: 900));
     return http
         .get(uri, headers: effectiveHeaders)
-        .timeout(const Duration(seconds: 25));
+        .timeout(const Duration(seconds: 15));
   }
 
   dynamic _safeDecodeJson(http.Response res) {
@@ -348,10 +348,12 @@ class UsedMarketplaceService {
   }
 
   Future<void> renewListing(int id) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id/renew'),
-      headers: await AuthService.instance.authHeaders(),
-    );
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id/renew'),
+          headers: await AuthService.instance.authHeaders(),
+        )
+        .timeout(const Duration(seconds: 30));
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to renew listing');
@@ -360,14 +362,16 @@ class UsedMarketplaceService {
   }
 
   Future<void> updateListingStatus(int id, String status, {String? soldVia}) async {
-    final res = await http.put(
-      Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id/status'),
-      headers: await AuthService.instance.authHeaders(),
-      body: jsonEncode({
-        'status': status,
-        'sold_via': ?soldVia,
-      }),
-    );
+    final res = await http
+        .put(
+          Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id/status'),
+          headers: await AuthService.instance.authHeaders(),
+          body: jsonEncode({
+            'status': status,
+            'sold_via': ?soldVia,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to update status');
@@ -400,11 +404,13 @@ class UsedMarketplaceService {
   }
 
   Future<void> registerDealership(Map<String, dynamic> payload) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/dealers/register'),
-      headers: await AuthService.instance.authHeaders(),
-      body: jsonEncode(payload),
-    );
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/dealers/register'),
+          headers: await AuthService.instance.authHeaders(),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 30));
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to register dealership');
@@ -412,11 +418,13 @@ class UsedMarketplaceService {
   }
 
   Future<void> updateDealership(int dealerId, Map<String, dynamic> payload) async {
-    final res = await http.put(
-      Uri.parse('${ApiConfig.baseUrl}/dealers/$dealerId'),
-      headers: await AuthService.instance.authHeaders(),
-      body: jsonEncode(payload),
-    );
+    final res = await http
+        .put(
+          Uri.parse('${ApiConfig.baseUrl}/dealers/$dealerId'),
+          headers: await AuthService.instance.authHeaders(),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 30));
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to update dealership');
@@ -479,8 +487,12 @@ class UsedMarketplaceService {
         : Uri.parse('${ApiConfig.baseUrl}/dealers/branches');
     final headers = await AuthService.instance.authHeaders();
     final res = branchId != null
-        ? await http.put(uri, headers: headers, body: jsonEncode(payload))
-        : await http.post(uri, headers: headers, body: jsonEncode(payload));
+        ? await http
+            .put(uri, headers: headers, body: jsonEncode(payload))
+            .timeout(const Duration(seconds: 30))
+        : await http
+            .post(uri, headers: headers, body: jsonEncode(payload))
+            .timeout(const Duration(seconds: 30));
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to save branch');
@@ -511,15 +523,17 @@ class UsedMarketplaceService {
   // ── In-App Chat ──
 
   Future<int> startChat(int listingId, {String? initialMessage}) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/used-chats/start'),
-      headers: await AuthService.instance.authHeaders(),
-      body: jsonEncode({
-        'listing_id': listingId,
-        if (initialMessage != null && initialMessage.trim().isNotEmpty)
-          'initial_message': initialMessage.trim(),
-      }),
-    );
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/used-chats/start'),
+          headers: await AuthService.instance.authHeaders(),
+          body: jsonEncode({
+            'listing_id': listingId,
+            if (initialMessage != null && initialMessage.trim().isNotEmpty)
+              'initial_message': initialMessage.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to start chat');
@@ -572,14 +586,16 @@ class UsedMarketplaceService {
     required String content,
     String messageType = 'text',
   }) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/used-chats/$chatId/messages'),
-      headers: await AuthService.instance.authHeaders(),
-      body: jsonEncode({
-        'message_type': messageType,
-        'content': content.trim(),
-      }),
-    );
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/used-chats/$chatId/messages'),
+          headers: await AuthService.instance.authHeaders(),
+          body: jsonEncode({
+            'message_type': messageType,
+            'content': content.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to send message');
@@ -588,10 +604,12 @@ class UsedMarketplaceService {
   }
 
   Future<UsedChatMessage> sharePhoneInChat(int chatId) async {
-    final res = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/used-chats/$chatId/share-phone'),
-      headers: await AuthService.instance.authHeaders(),
-    );
+    final res = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/used-chats/$chatId/share-phone'),
+          headers: await AuthService.instance.authHeaders(),
+        )
+        .timeout(const Duration(seconds: 30));
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to share phone');

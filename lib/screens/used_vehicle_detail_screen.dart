@@ -723,6 +723,8 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                     imageUrl: avatarUrl,
                     width: 44,
                     height: 44,
+                    memCacheWidth: 96,
+                    memCacheHeight: 96,
                     fit: BoxFit.cover,
                     errorWidget: (_, _, _) => const Icon(
                       Icons.person_outline_rounded,

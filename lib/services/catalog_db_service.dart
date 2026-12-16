@@ -308,23 +308,8 @@ class CatalogDbService {
       byteData.offsetInBytes,
       byteData.lengthInBytes,
     );
-    final decoded = utf8.decode(gzip.decode(gzBytes));
-    final payload = jsonDecode(decoded) as Map<String, dynamic>;
-
-    final rawModels = (payload['models'] as List<dynamic>? ?? const [])
-        .whereType<Map>()
-        .map((m) => CatalogModel.fromMap(Map<String, dynamic>.from(m)))
-        .toList();
-    final rawVariants = (payload['variants'] as List<dynamic>? ?? const [])
-        .whereType<Map>()
-        .map((v) => CatalogVariant.fromMap(Map<String, dynamic>.from(v)))
-        .toList();
-    final rawBrands = (payload['brands'] as List<dynamic>? ?? const [])
-        .whereType<Map>()
-        .map((b) => CatalogBrand.fromMap(Map<String, dynamic>.from(b)))
-        .toList();
-
-    await _replaceCatalogData(db, rawModels, rawVariants, rawBrands);
+    final parsed = await compute(_parseCompressedCatalogSeed, gzBytes);
+    await _replaceCatalogData(db, parsed.models, parsed.variants, parsed.brands);
   }
 
   Future<void> _replaceCatalogData(
@@ -337,31 +322,57 @@ class CatalogDbService {
       await txn.delete('variants');
       await txn.delete('models');
       await txn.delete('brands');
-
-      final batch = txn.batch();
-      for (final model in models) {
-        batch.insert(
-          'models',
-          model.toSqliteMap(),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      for (final variant in variants) {
-        batch.insert(
-          'variants',
-          variant.toSqliteMap(),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      for (final brand in brands) {
-        batch.insert(
-          'brands',
-          brand.toSqliteMap(),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      await batch.commit(noResult: true);
     });
+
+    const chunkSize = 250;
+
+    for (int i = 0; i < brands.length; i += chunkSize) {
+      final end = (i + chunkSize < brands.length) ? i + chunkSize : brands.length;
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        for (int j = i; j < end; j++) {
+          batch.insert(
+            'brands',
+            brands[j].toSqliteMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        await batch.commit(noResult: true);
+      });
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    for (int i = 0; i < models.length; i += chunkSize) {
+      final end = (i + chunkSize < models.length) ? i + chunkSize : models.length;
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        for (int j = i; j < end; j++) {
+          batch.insert(
+            'models',
+            models[j].toSqliteMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        await batch.commit(noResult: true);
+      });
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    for (int i = 0; i < variants.length; i += chunkSize) {
+      final end = (i + chunkSize < variants.length) ? i + chunkSize : variants.length;
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        for (int j = i; j < end; j++) {
+          batch.insert(
+            'variants',
+            variants[j].toSqliteMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        await batch.commit(noResult: true);
+      });
+      await Future<void>.delayed(Duration.zero);
+    }
   }
 
   /// Silent background sync from `/api/catalog/sync` without blocking UI.
@@ -380,24 +391,10 @@ class CatalogDbService {
       final response = await http.get(uri).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) return false;
 
-      final jsonMap = jsonDecode(response.body) as Map<String, dynamic>;
-      if (jsonMap['success'] != true) return false;
+      final parsed = await compute(_parseCatalogSyncJson, response.body);
+      if (!parsed.success || parsed.models.isEmpty) return false;
 
-      final models = (jsonMap['models'] as List<dynamic>? ?? const [])
-          .whereType<Map>()
-          .map((m) => CatalogModel.fromMap(Map<String, dynamic>.from(m)))
-          .toList();
-      final variants = (jsonMap['variants'] as List<dynamic>? ?? const [])
-          .whereType<Map>()
-          .map((v) => CatalogVariant.fromMap(Map<String, dynamic>.from(v)))
-          .toList();
-      final brands = (jsonMap['brands'] as List<dynamic>? ?? const [])
-          .whereType<Map>()
-          .map((b) => CatalogBrand.fromMap(Map<String, dynamic>.from(b)))
-          .toList();
-
-      if (models.isEmpty) return false;
-      await _replaceCatalogData(db, models, variants, brands);
+      await _replaceCatalogData(db, parsed.models, parsed.variants, parsed.brands);
       _lastSyncCompletedAt = DateTime.now();
       syncVersion.value++;
       return true;
@@ -593,16 +590,11 @@ class CatalogDbService {
       final response = await http.get(uri).timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) return null;
 
-      final jsonMap = jsonDecode(response.body) as Map<String, dynamic>;
-      if (jsonMap['success'] != true || jsonMap['model'] is! Map) return null;
+      final parsed = await compute(_parseModelDetailJson, response.body);
+      if (parsed == null) return null;
 
-      final model = CatalogModel.fromMap(
-        Map<String, dynamic>.from(jsonMap['model'] as Map),
-      );
-      final variants = (jsonMap['variants'] as List<dynamic>? ?? const [])
-          .whereType<Map>()
-          .map((v) => CatalogVariant.fromMap(Map<String, dynamic>.from(v)))
-          .toList();
+      final model = parsed.model;
+      final variants = parsed.variants;
 
       await db.transaction((txn) async {
         await txn.insert(
@@ -612,19 +604,27 @@ class CatalogDbService {
         );
         if (variants.isNotEmpty) {
           await txn.delete('variants', where: 'model_id = ?', whereArgs: [model.id]);
+        }
+      });
+
+      const chunkSize = 250;
+      for (int i = 0; i < variants.length; i += chunkSize) {
+        final end = (i + chunkSize < variants.length) ? i + chunkSize : variants.length;
+        await db.transaction((txn) async {
           final batch = txn.batch();
-          for (final variant in variants) {
+          for (int j = i; j < end; j++) {
             batch.insert(
               'variants',
-              variant.toSqliteMap(),
+              variants[j].toSqliteMap(),
               conflictAlgorithm: ConflictAlgorithm.replace,
             );
           }
           await batch.commit(noResult: true);
-        }
-      });
+        });
+        await Future<void>.delayed(Duration.zero);
+      }
 
-      return CatalogModelDetail(model: model, variants: variants);
+      return parsed;
     } catch (e) {
       debugPrint('[CatalogDbService] fetchAndCacheModelDetail skipped: $e');
       return null;
@@ -1471,4 +1471,65 @@ class CatalogDbService {
     }
     return a;
   }
+}
+
+({List<CatalogModel> models, List<CatalogVariant> variants, List<CatalogBrand> brands})
+    _parseCompressedCatalogSeed(Uint8List gzBytes) {
+  final decoded = utf8.decode(gzip.decode(gzBytes));
+  final payload = jsonDecode(decoded) as Map<String, dynamic>;
+  return (
+    models: (payload['models'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((m) => CatalogModel.fromMap(Map<String, dynamic>.from(m)))
+        .toList(),
+    variants: (payload['variants'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((v) => CatalogVariant.fromMap(Map<String, dynamic>.from(v)))
+        .toList(),
+    brands: (payload['brands'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((b) => CatalogBrand.fromMap(Map<String, dynamic>.from(b)))
+        .toList(),
+  );
+}
+
+({bool success, List<CatalogModel> models, List<CatalogVariant> variants, List<CatalogBrand> brands})
+    _parseCatalogSyncJson(String body) {
+  final jsonMap = jsonDecode(body) as Map<String, dynamic>;
+  if (jsonMap['success'] != true) {
+    return (
+      success: false,
+      models: const <CatalogModel>[],
+      variants: const <CatalogVariant>[],
+      brands: const <CatalogBrand>[],
+    );
+  }
+  return (
+    success: true,
+    models: (jsonMap['models'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((m) => CatalogModel.fromMap(Map<String, dynamic>.from(m)))
+        .toList(),
+    variants: (jsonMap['variants'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((v) => CatalogVariant.fromMap(Map<String, dynamic>.from(v)))
+        .toList(),
+    brands: (jsonMap['brands'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((b) => CatalogBrand.fromMap(Map<String, dynamic>.from(b)))
+        .toList(),
+  );
+}
+
+CatalogModelDetail? _parseModelDetailJson(String body) {
+  final jsonMap = jsonDecode(body) as Map<String, dynamic>;
+  if (jsonMap['success'] != true || jsonMap['model'] is! Map) return null;
+  final model = CatalogModel.fromMap(
+    Map<String, dynamic>.from(jsonMap['model'] as Map),
+  );
+  final variants = (jsonMap['variants'] as List<dynamic>? ?? const [])
+      .whereType<Map>()
+      .map((v) => CatalogVariant.fromMap(Map<String, dynamic>.from(v)))
+      .toList();
+  return CatalogModelDetail(model: model, variants: variants);
 }

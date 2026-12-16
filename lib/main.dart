@@ -163,6 +163,7 @@ class _MainShellState extends State<MainShell> {
   final GlobalKey<SosGaragesScreenState> _sosKey =
       GlobalKey<SosGaragesScreenState>();
   int _currentIndex = 0;
+  final Set<int> _visitedTabs = {0};
   String _activeCategory = 'car';
   DateTime? _lastBackPressTime;
   Timer? _unreadPollTimer;
@@ -236,7 +237,10 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _openSosTab() {
-    setState(() => _currentIndex = 3);
+    setState(() {
+      _visitedTabs.add(3);
+      _currentIndex = 3;
+    });
     _sosKey.currentState?.refreshIfEmpty();
   }
 
@@ -302,7 +306,10 @@ class _MainShellState extends State<MainShell> {
       child: Scaffold(
         body: IndexedStack(
           index: _currentIndex,
-          children: pages,
+          children: [
+            for (int i = 0; i < pages.length; i++)
+              _visitedTabs.contains(i) ? pages[i] : const SizedBox.shrink(),
+          ],
         ),
         bottomNavigationBar: NavigationBarTheme(
           data: NavigationBarThemeData(
@@ -327,7 +334,10 @@ class _MainShellState extends State<MainShell> {
           child: NavigationBar(
             selectedIndex: _currentIndex,
             onDestinationSelected: (idx) {
-              setState(() => _currentIndex = idx);
+              setState(() {
+                _visitedTabs.add(idx);
+                _currentIndex = idx;
+              });
               if (idx == 3) {
                 _sosKey.currentState?.refreshIfEmpty();
               }

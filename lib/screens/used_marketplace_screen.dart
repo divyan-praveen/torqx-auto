@@ -376,6 +376,7 @@ class _UsedListingCard extends StatelessWidget {
                       CachedNetworkImage(
                         imageUrl: listing.photoUrls.first,
                         fit: BoxFit.cover,
+                        memCacheWidth: 720,
                         placeholder: (_, _) => Container(color: const Color(0xFFF1F5F9)),
                         errorWidget: (_, _, _) => Container(
                           color: const Color(0xFFF1F5F9),
@@ -448,6 +449,8 @@ class _UsedListingCard extends StatelessWidget {
                                     imageUrl: listing.dealerLogoUrl!,
                                     width: 20,
                                     height: 20,
+                                    memCacheWidth: 96,
+                                    memCacheHeight: 96,
                                     fit: BoxFit.cover,
                                     errorWidget: (_, _, _) => Container(
                                       width: 20,
