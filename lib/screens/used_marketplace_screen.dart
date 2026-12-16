@@ -41,6 +41,9 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   String _sortBy = 'newest';
   bool _userChangedSort = false;
   String? _selectedBrand;
+  int? _minPrice;
+  int? _maxPrice;
+  String? _budgetLabel;
   List<({String brand, int count})> _availableBrands = const [];
   Map<String, String> _brandLogoMap = const {};
 
@@ -99,6 +102,9 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     if (oldWidget.category != widget.category) {
       _showSearchBar = true;
       _selectedBrand = null;
+      _minPrice = null;
+      _maxPrice = null;
+      _budgetLabel = null;
       _availableBrands = const [];
       _load();
       _loadAvailableBrands();
@@ -418,8 +424,10 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
-    final isDefaultUnfiltered =
-        _searchCtrl.text.trim().isEmpty && _selectedBrand == null;
+    final isDefaultUnfiltered = _searchCtrl.text.trim().isEmpty &&
+        _selectedBrand == null &&
+        _minPrice == null &&
+        _maxPrice == null;
 
     if (!forceRefresh && isDefaultUnfiltered) {
       final memCached = UsedMarketplaceService.instance.getCachedListingsInMemory(
@@ -458,6 +466,8 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
       final items = await UsedMarketplaceService.instance.fetchListings(
         category: widget.category,
         brand: _selectedBrand,
+        minPrice: _minPrice,
+        maxPrice: _maxPrice,
         search: _searchCtrl.text,
         lat: _buyerLat,
         lng: _buyerLng,
@@ -518,10 +528,6 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     switch (sort) {
       case 'nearest':
         return 'Nearest First';
-      case 'price_asc':
-        return 'Price: Low to High';
-      case 'price_desc':
-        return 'Price: High to Low';
       case 'km_asc':
         return 'Lowest KM';
       case 'newest':
@@ -534,8 +540,6 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     const options = [
       (key: 'nearest', label: 'Nearest First', icon: Icons.location_on_outlined),
       (key: 'newest', label: 'Newest', icon: Icons.schedule_rounded),
-      (key: 'price_asc', label: 'Price: Low to High', icon: Icons.arrow_upward_rounded),
-      (key: 'price_desc', label: 'Price: High to Low', icon: Icons.arrow_downward_rounded),
       (key: 'km_asc', label: 'Lowest KM', icon: Icons.speed_rounded),
     ];
     final picked = await showModalBottomSheet<String>(
@@ -586,6 +590,286 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     if (picked == 'nearest' && (_buyerLat == null || _buyerLng == null)) {
       await _initBuyerLocation(requestIfDenied: true);
     }
+    _load(forceRefresh: true);
+  }
+
+  String _formatCompactRupees(int amount) {
+    if (amount >= 100000) {
+      final lakhs = amount / 100000;
+      final str = lakhs == lakhs.roundToDouble()
+          ? lakhs.toInt().toString()
+          : lakhs.toStringAsFixed(1);
+      return '₹${str}L';
+    }
+    if (amount >= 1000) {
+      return '₹${(amount / 1000).round()}K';
+    }
+    return '₹$amount';
+  }
+
+  Future<void> _showBudgetSheet() async {
+    final isBike = widget.category == 'bike';
+    final presets = isBike
+        ? const [
+            (label: 'Under ₹40,000', min: null, max: 40000),
+            (label: '₹40,000 – ₹75,000', min: 40000, max: 75000),
+            (label: '₹75,000 – ₹1.2 Lakh', min: 75000, max: 120000),
+            (label: 'Above ₹1.2 Lakh', min: 120000, max: null),
+          ]
+        : const [
+            (label: 'Under ₹2 Lakh', min: null, max: 200000),
+            (label: '₹2 Lakh – ₹5 Lakh', min: 200000, max: 500000),
+            (label: '₹5 Lakh – ₹10 Lakh', min: 500000, max: 1000000),
+            (label: '₹10 Lakh – ₹15 Lakh', min: 1000000, max: 1500000),
+            (label: 'Above ₹15 Lakh', min: 1500000, max: null),
+          ];
+
+    final minCtrl = TextEditingController(
+      text: _minPrice != null ? '$_minPrice' : '',
+    );
+    final maxCtrl = TextEditingController(
+      text: _maxPrice != null ? '$_maxPrice' : '',
+    );
+
+    Widget buildPresetCard({
+      required String label,
+      required bool isSelected,
+      required VoidCallback onTap,
+    }) {
+      return Material(
+        color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isSelected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
+                width: isSelected ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                      color: const Color(0xFF111827),
+                    ),
+                  ),
+                ),
+                Icon(
+                  isSelected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 20,
+                  color: isSelected ? const Color(0xFF0038A8) : const Color(0xFFD1D5DB),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final result = await showModalBottomSheet<({int? min, int? max, String? label})>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          10,
+          16,
+          20 + MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.of(ctx).viewPadding.bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.78,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD1D5DB),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Filter by Budget',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ),
+                    Material(
+                      color: const Color(0xFFF3F4F6),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => Navigator.pop(ctx),
+                        child: const SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: Color(0xFF4B5563),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                buildPresetCard(
+                  label: 'Any Budget',
+                  isSelected: _minPrice == null && _maxPrice == null,
+                  onTap: () => Navigator.pop(ctx, (min: null, max: null, label: null)),
+                ),
+                for (final p in presets) ...[
+                  const SizedBox(height: 8),
+                  buildPresetCard(
+                    label: p.label,
+                    isSelected: _minPrice == p.min && _maxPrice == p.max,
+                    onTap: () => Navigator.pop(
+                      ctx,
+                      (min: p.min, max: p.max, label: p.label),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const Text(
+                  'CUSTOM BUDGET (₹)',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: minCtrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        decoration: InputDecoration(
+                          labelText: 'Min ₹',
+                          isDense: true,
+                          filled: true,
+                          fillColor: const Color(0xFFF9FAFB),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: maxCtrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        decoration: InputDecoration(
+                          labelText: 'Max ₹',
+                          isDense: true,
+                          filled: true,
+                          fillColor: const Color(0xFFF9FAFB),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () {
+                    final parsedMin = int.tryParse(minCtrl.text.trim());
+                    final parsedMax = int.tryParse(maxCtrl.text.trim());
+                    if (parsedMin == null && parsedMax == null) {
+                      Navigator.pop(ctx, (min: null, max: null, label: null));
+                      return;
+                    }
+                    int? finalMin = parsedMin;
+                    int? finalMax = parsedMax;
+                    if (finalMin != null && finalMax != null && finalMin > finalMax) {
+                      final tmp = finalMin;
+                      finalMin = finalMax;
+                      finalMax = tmp;
+                    }
+                    final String label;
+                    if (finalMin != null && finalMax != null) {
+                      label = '${_formatCompactRupees(finalMin)} – ${_formatCompactRupees(finalMax)}';
+                    } else if (finalMin != null) {
+                      label = 'Above ${_formatCompactRupees(finalMin)}';
+                    } else {
+                      label = 'Under ${_formatCompactRupees(finalMax!)}';
+                    }
+                    Navigator.pop(ctx, (min: finalMin, max: finalMax, label: label));
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0038A8),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Apply Custom Budget',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    minCtrl.dispose();
+    maxCtrl.dispose();
+    if (result == null || !mounted) return;
+    setState(() {
+      _minPrice = result.min;
+      _maxPrice = result.max;
+      _budgetLabel = result.label;
+    });
     _load(forceRefresh: true);
   }
 
@@ -789,6 +1073,69 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                               children: [
                                 Text(
                                   'Brand',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                SizedBox(width: 3),
+                                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _showBudgetSheet,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _budgetLabel != null ? const Color(0xFFEFF6FF) : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _budgetLabel != null
+                              ? const Color(0xFF0038A8)
+                              : const Color(0xFFE5E7EB),
+                          width: _budgetLabel != null ? 1.2 : 1,
+                        ),
+                      ),
+                      child: _budgetLabel != null
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _budgetLabel!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0038A8),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _minPrice = null;
+                                      _maxPrice = null;
+                                      _budgetLabel = null;
+                                    });
+                                    _load(forceRefresh: true);
+                                  },
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 15,
+                                    color: Color(0xFF0038A8),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Budget',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
