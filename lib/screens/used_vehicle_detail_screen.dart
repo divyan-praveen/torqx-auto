@@ -286,11 +286,27 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
         : item.city;
 
     final secondarySpecItems = <Widget>[
-      _SpecCell(label: 'Transmission', value: item.transmission),
-      _SpecCell(label: 'Ownership', value: _ownerLabel(item.ownerNumber)),
-      _SpecCell(label: 'RTO', value: item.maskedPlate ?? item.registrationRto ?? 'N/A'),
+      _SpecCell(
+        icon: Icons.settings_outlined,
+        label: 'Transmission',
+        value: item.transmission,
+      ),
+      _SpecCell(
+        icon: Icons.person_outline_rounded,
+        label: 'Ownership',
+        value: _ownerLabel(item.ownerNumber),
+      ),
+      _SpecCell(
+        icon: Icons.badge_outlined,
+        label: 'RTO',
+        value: item.maskedPlate ?? item.registrationRto ?? 'N/A',
+      ),
       if (item.color != null && item.color!.trim().isNotEmpty)
-        _SpecCell(label: 'Color', value: item.color!.trim()),
+        _SpecCell(
+          icon: Icons.palette_outlined,
+          label: 'Color',
+          value: item.color!.trim(),
+        ),
     ];
 
     return Scaffold(
@@ -642,6 +658,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                 children: [
                   Expanded(
                     child: _PrimaryStatColumn(
+                      icon: Icons.calendar_today_outlined,
                       label: 'Year',
                       value: '${item.mfgYear}',
                     ),
@@ -649,6 +666,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   const VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE5E7EB)),
                   Expanded(
                     child: _PrimaryStatColumn(
+                      icon: Icons.speed_rounded,
                       label: 'KM Driven',
                       value: formattedKm,
                     ),
@@ -656,6 +674,9 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   const VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE5E7EB)),
                   Expanded(
                     child: _PrimaryStatColumn(
+                      icon: item.fuelType.toLowerCase().contains('electric')
+                          ? Icons.ev_station_outlined
+                          : Icons.local_gas_station_outlined,
                       label: 'Fuel',
                       value: item.fuelType,
                     ),
@@ -1262,23 +1283,40 @@ class _FrostedSummarySlideCard extends StatelessWidget {
 }
 
 class _PrimaryStatColumn extends StatelessWidget {
+  final IconData icon;
   final String label;
   final String value;
 
-  const _PrimaryStatColumn({required this.label, required this.value});
+  const _PrimaryStatColumn({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: Color(0xFF6B7280),
-            fontWeight: FontWeight.w500,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 13, color: const Color(0xFF6B7280)),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF6B7280),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 4),
         Text(
@@ -1297,10 +1335,15 @@ class _PrimaryStatColumn extends StatelessWidget {
 }
 
 class _SpecCell extends StatelessWidget {
+  final IconData icon;
   final String label;
   final String value;
 
-  const _SpecCell({required this.label, required this.value});
+  const _SpecCell({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1308,7 +1351,25 @@ class _SpecCell extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFF6B7280))),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: const Color(0xFF6B7280)),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 4),
         Text(
           value,
