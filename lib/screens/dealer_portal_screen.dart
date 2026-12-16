@@ -1752,11 +1752,29 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
     }
   }
 
+  String _primaryLocationLabel(UsedVehicleListing item) {
+    final loc = (item.locality ?? '').trim();
+    if (loc.isNotEmpty) {
+      final primary = loc.split(',').first.trim();
+      if (primary.isNotEmpty) return primary;
+    }
+    if ((item.branchName ?? '').trim().isNotEmpty) {
+      return item.branchName!.trim();
+    }
+    return item.branchCity ?? item.city;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        title: Text(_dealer?.dealershipName ?? 'Dealer Storefront', style: const TextStyle(fontWeight: FontWeight.w800)),
+        backgroundColor: const Color(0xFF0038A8),
+        foregroundColor: Colors.white,
+        title: Text(
+          _dealer?.dealershipName ?? 'Dealer Storefront',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: _loading
           ? const Center(
@@ -1770,7 +1788,7 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                     if (_branches.isNotEmpty)
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
                         child: Row(
                           children: [
                             Padding(
@@ -1807,41 +1825,243 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                               itemCount: _listings.length,
                               itemBuilder: (_, i) {
                                 final l = _listings[i];
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 10),
-                                  color: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                  child: ListTile(
-                                    onTap: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => UsedVehicleDetailScreen(listingId: l.id),
-                                        ),
-                                      );
-                                    },
-                                    leading: ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: l.photoUrls.isNotEmpty
-                                          ? CachedNetworkImage(
-                                              imageUrl: l.photoUrls.first,
-                                              width: 64,
-                                              height: 54,
-                                              memCacheWidth: 192,
-                                              fit: BoxFit.cover,
-                                            )
-                                          : Container(
-                                              width: 64,
-                                              height: 54,
-                                              color: const Color(0xFFE5E7EB),
-                                              child: const Icon(Icons.directions_car),
+                                final hasPhotos = l.photoUrls.isNotEmpty;
+                                final isGstVerified =
+                                    (_dealer?.isGstVerified ?? false) || l.dealerIsGstVerified;
+                                final logoUrl = (_dealer?.logoUrl ?? '').isNotEmpty
+                                    ? _dealer!.logoUrl
+                                    : l.dealerLogoUrl;
+
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 14),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Material(
+                                      color: Colors.white,
+                                      child: InkWell(
+                                        onTap: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) => UsedVehicleDetailScreen(listingId: l.id),
                                             ),
-                                    ),
-                                    title: Text('${l.mfgYear} ${l.displayTitle}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    subtitle: Text('${formatKmDriven(l.kmDriven)} • ${l.fuelType} • ${l.branchCity ?? l.city}'),
-                                    trailing: Text(
-                                      formatUsedRupees(l.askingPrice),
-                                      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0038A8)),
+                                          );
+                                        },
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            SizedBox(
+                                              height: 190,
+                                              width: double.infinity,
+                                              child: Stack(
+                                                fit: StackFit.expand,
+                                                children: [
+                                                  if (hasPhotos)
+                                                    CachedNetworkImage(
+                                                      imageUrl: l.photoUrls.first,
+                                                      fit: BoxFit.cover,
+                                                      memCacheWidth: 720,
+                                                      placeholder: (_, _) =>
+                                                          Container(color: const Color(0xFFF1F5F9)),
+                                                      errorWidget: (_, _, _) => Container(
+                                                        color: const Color(0xFFF1F5F9),
+                                                        child: const Icon(
+                                                          Icons.directions_car,
+                                                          size: 48,
+                                                          color: Color(0xFF9CA3AF),
+                                                        ),
+                                                      ),
+                                                    )
+                                                  else
+                                                    Container(
+                                                      color: const Color(0xFFF1F5F9),
+                                                      child: Icon(
+                                                        l.vehicleCategory == 'bike'
+                                                            ? Icons.two_wheeler_rounded
+                                                            : Icons.directions_car_rounded,
+                                                        size: 56,
+                                                        color: const Color(0xFF9CA3AF),
+                                                      ),
+                                                    ),
+                                                  if (isGstVerified)
+                                                    Positioned(
+                                                      bottom: 10,
+                                                      left: 10,
+                                                      child: Container(
+                                                        padding: const EdgeInsets.symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 4,
+                                                        ),
+                                                        decoration: BoxDecoration(
+                                                          color: Colors.white.withValues(alpha: 0.95),
+                                                          borderRadius: BorderRadius.circular(20),
+                                                          boxShadow: const [
+                                                            BoxShadow(
+                                                              color: Color(0x24000000),
+                                                              blurRadius: 6,
+                                                              offset: Offset(0, 2),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize: MainAxisSize.min,
+                                                          children: [
+                                                            const Icon(
+                                                              Icons.verified_rounded,
+                                                              color: Color(0xFF16A34A),
+                                                              size: 18,
+                                                            ),
+                                                            const SizedBox(width: 4),
+                                                            if ((logoUrl ?? '').isNotEmpty)
+                                                              ClipOval(
+                                                                child: CachedNetworkImage(
+                                                                  imageUrl: logoUrl!,
+                                                                  width: 20,
+                                                                  height: 20,
+                                                                  memCacheWidth: 96,
+                                                                  memCacheHeight: 96,
+                                                                  fit: BoxFit.cover,
+                                                                  errorWidget: (_, _, _) => Container(
+                                                                    width: 20,
+                                                                    height: 20,
+                                                                    decoration: const BoxDecoration(
+                                                                      color: Color(0xFFE0E7FF),
+                                                                      shape: BoxShape.circle,
+                                                                    ),
+                                                                    child: const Icon(
+                                                                      Icons.storefront_rounded,
+                                                                      size: 13,
+                                                                      color: Color(0xFF0038A8),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              )
+                                                            else
+                                                              Container(
+                                                                width: 20,
+                                                                height: 20,
+                                                                decoration: const BoxDecoration(
+                                                                  color: Color(0xFFE0E7FF),
+                                                                  shape: BoxShape.circle,
+                                                                ),
+                                                                child: const Icon(
+                                                                  Icons.storefront_rounded,
+                                                                  size: 13,
+                                                                  color: Color(0xFF0038A8),
+                                                                ),
+                                                              ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  if (l.photoUrls.length > 1)
+                                                    Positioned(
+                                                      bottom: 10,
+                                                      right: 10,
+                                                      child: Container(
+                                                        padding: const EdgeInsets.symmetric(
+                                                          horizontal: 9,
+                                                          vertical: 4,
+                                                        ),
+                                                        decoration: BoxDecoration(
+                                                          color: Colors.black.withValues(alpha: 0.68),
+                                                          borderRadius: BorderRadius.circular(99),
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize: MainAxisSize.min,
+                                                          children: [
+                                                            const Icon(
+                                                              Icons.photo_library_outlined,
+                                                              size: 12.5,
+                                                              color: Colors.white,
+                                                            ),
+                                                            const SizedBox(width: 4),
+                                                            Text(
+                                                              '${l.photoUrls.length} photos',
+                                                              style: const TextStyle(
+                                                                color: Colors.white,
+                                                                fontSize: 11,
+                                                                fontWeight: FontWeight.w600,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                            Padding(
+                                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text(
+                                                          '${l.mfgYear} ${l.displayTitle}',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: const TextStyle(
+                                                            fontSize: 15.5,
+                                                            fontWeight: FontWeight.w800,
+                                                            color: Color(0xFF111827),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Text(
+                                                        formatUsedRupees(l.askingPrice),
+                                                        style: const TextStyle(
+                                                          fontSize: 15.5,
+                                                          fontWeight: FontWeight.w800,
+                                                          color: Color(0xFF0038A8),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    '${formatKmDriven(l.kmDriven)} • ${l.fuelType} • ${l.transmission}',
+                                                    style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      color: Color(0xFF6B7280),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 10),
+                                                  Row(
+                                                    mainAxisAlignment: MainAxisAlignment.end,
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.location_on_outlined,
+                                                        size: 14,
+                                                        color: Color(0xFF6B7280),
+                                                      ),
+                                                      const SizedBox(width: 2),
+                                                      Flexible(
+                                                        child: Text(
+                                                          _primaryLocationLabel(l),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: const TextStyle(
+                                                            fontSize: 12,
+                                                            color: Color(0xFF6B7280),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 );
