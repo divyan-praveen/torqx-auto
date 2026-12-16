@@ -246,9 +246,8 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
         title: widget.brand.brand,
         showBackButton: true,
@@ -260,7 +259,7 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
           : _models.isEmpty
               ? Center(child: Text('No models found for ${widget.brand.brand}.'))
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  padding: const EdgeInsets.all(14),
                   itemCount: _models.length,
                   itemBuilder: (context, index) {
                     final m = _models[index];
@@ -269,104 +268,155 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
                       m.startingPriceLakh,
                       m.maxPriceLakh,
                     );
+                    final cleanFuelSummary = m.fuelTypes.join(', ');
+                    final bodyType = (m.bodyType ?? '').trim();
+                    final summaryParts = [
+                      if (cleanFuelSummary.isNotEmpty) cleanFuelSummary,
+                      if (bodyType.isNotEmpty) bodyType,
+                      if (m.isDiscontinued) m.discontinuedLabel,
+                    ];
+                    final summaryText = summaryParts.join(' • ');
 
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      color: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(color: Colors.grey.shade200),
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
                       ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ModelDetailScreen(
-                                slug: m.slug,
-                                initialModel: m,
-                              ),
-                            ),
-                          );
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 112,
-                                height: 76,
-                                child: CachedNetworkImage(
-                                  imageUrl: m.cardImageUrl,
-                                  fit: BoxFit.contain,
-                                  errorWidget: (_, _, _) => const Icon(
-                                    Icons.directions_car_outlined,
-                                    size: 40,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Material(
+                          color: Colors.white,
+                          child: InkWell(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ModelDetailScreen(
+                                    slug: m.slug,
+                                    initialModel: m,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            m.displayTitle,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 15,
+                              );
+                            },
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  height: 175,
+                                  width: double.infinity,
+                                  color: const Color(0xFFF8FAFC),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 12,
+                                        ),
+                                        child: CachedNetworkImage(
+                                          imageUrl: m.cardImageUrl,
+                                          fit: BoxFit.contain,
+                                          memCacheWidth: 720,
+                                          placeholder: (_, _) => const SizedBox.shrink(),
+                                          errorWidget: (_, _, _) => const Center(
+                                            child: Icon(
+                                              Icons.directions_car_outlined,
+                                              size: 48,
+                                              color: Color(0xFF9CA3AF),
                                             ),
                                           ),
                                         ),
-                                        if (m.isDiscontinued)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 7, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: Colors.grey.shade200,
-                                              borderRadius:
-                                                  BorderRadius.circular(99),
-                                            ),
-                                            child: Text(
-                                              m.discontinuedLabel,
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: Colors.grey.shade700,
-                                              ),
+                                      ),
+                                      Positioned(
+                                        bottom: 10,
+                                        right: 10,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xB3111827),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            '$vCount ${vCount == 1 ? 'variant' : 'variants'}',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
-                                      ],
-                                    ),
-                                    if (m.startingPriceLakh > 0 &&
-                                        priceRange != 'Price N/A') ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        priceRange,
-                                        style: TextStyle(
-                                          color: theme.colorScheme.primary,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13,
                                         ),
                                       ),
                                     ],
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${m.fuelTypes.join(', ')} • $vCount ${vCount == 1 ? 'variant' : 'variants'}',
-                                      style: TextStyle(
-                                        color: Colors.grey.shade600,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                              const Icon(Icons.chevron_right),
-                            ],
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        crossAxisAlignment: CrossAxisAlignment.center,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              m.displayTitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 15.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            priceRange,
+                                            style: const TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF0038A8),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Row(
+                                        crossAxisAlignment: CrossAxisAlignment.center,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              summaryText.isNotEmpty
+                                                  ? summaryText
+                                                  : m.brand,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: Color(0xFF6B7280),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          const Text(
+                                            'View Details ›',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF0038A8),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

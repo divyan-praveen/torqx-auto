@@ -10,6 +10,7 @@ import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/torqx_brand_header.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
+import 'brand_explorer_screen.dart';
 import 'compare_screen.dart';
 import 'variant_detail_screen.dart';
 import 'vehicle_360_screen.dart';
@@ -1390,45 +1391,69 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         Row(
           children: [
             Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0xFFE5E7EB),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_brandLogoUrl != null) ...[
-                      CachedNetworkImage(
-                        imageUrl: _brandLogoUrl!,
-                        height: 18,
-                        width: 22,
-                        fit: BoxFit.contain,
-                        errorWidget: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        model.brand,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF374151),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => BrandModelsScreen(
+                          brand: CatalogBrand(
+                            brand: model.brand,
+                            slug: model.brand
+                                .toLowerCase()
+                                .replaceAll(RegExp(r'[^a-z0-9]+'), '-'),
+                            vehicleCategory: model.vehicleCategory,
+                            logoUrl: _brandLogoUrl ?? '',
+                            modelCount: 0,
+                          ),
+                          category: model.vehicleCategory,
                         ),
                       ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                  ],
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: const Color(0xFFE5E7EB),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_brandLogoUrl != null) ...[
+                          CachedNetworkImage(
+                            imageUrl: _brandLogoUrl!,
+                            height: 18,
+                            width: 22,
+                            fit: BoxFit.contain,
+                            errorWidget: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            model.brand,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF374151),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
