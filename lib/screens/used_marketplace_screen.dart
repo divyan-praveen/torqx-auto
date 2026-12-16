@@ -347,6 +347,15 @@ class _UsedListingCard extends StatelessWidget {
   final UsedVehicleListing listing;
   final VoidCallback onTap;
 
+  String _primaryLocationLabel(UsedVehicleListing item) {
+    final loc = (item.locality ?? '').trim();
+    if (loc.isNotEmpty) {
+      final primary = loc.split(',').first.trim();
+      if (primary.isNotEmpty) return primary;
+    }
+    return item.city;
+  }
+
   const _UsedListingCard({required this.listing, required this.onTap});
 
   @override
@@ -551,30 +560,46 @@ class _UsedListingCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      if (listing.isDealer)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            'Verified Dealer • ${listing.dealershipName ?? ''}${listing.branchCity != null ? ' (${listing.branchCity})' : ''}',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1D4ED8),
+                      if (listing.isDealer) ...[
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${listing.dealershipName ?? ''}${listing.branchCity != null ? ' (${listing.branchCity})' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1D4ED8),
+                              ),
                             ),
                           ),
                         ),
-                      const Spacer(),
-                      const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF6B7280)),
-                      const SizedBox(width: 2),
-                      Text(
-                        listing.locality != null && listing.locality!.isNotEmpty
-                            ? '${listing.locality}, ${listing.city}'
-                            : listing.city,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                        const SizedBox(width: 8),
+                      ] else
+                        const Spacer(),
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF6B7280)),
+                            const SizedBox(width: 2),
+                            Flexible(
+                              child: Text(
+                                _primaryLocationLabel(listing),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

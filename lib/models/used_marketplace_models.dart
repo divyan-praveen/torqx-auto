@@ -139,6 +139,8 @@ class UsedVehicleListing {
   final String? branchName;
   final String? branchCity;
   final String? branchAddress;
+  final double? branchLatitude;
+  final double? branchLongitude;
   final String vehicleCategory; // 'car' | 'bike'
   final int? catalogModelId;
   final String brand;
@@ -187,6 +189,8 @@ class UsedVehicleListing {
     this.branchName,
     this.branchCity,
     this.branchAddress,
+    this.branchLatitude,
+    this.branchLongitude,
     required this.vehicleCategory,
     this.catalogModelId,
     required this.brand,
@@ -235,6 +239,17 @@ class UsedVehicleListing {
         ? _parseBool(json['can_renew'])
         : (parsedDaysRemaining != null && parsedDaysRemaining <= 2);
 
+    final parsedLat =
+        json['latitude'] != null ? double.tryParse('${json['latitude']}') : null;
+    final parsedLng =
+        json['longitude'] != null ? double.tryParse('${json['longitude']}') : null;
+    final parsedBranchLat = json['branch_latitude'] != null
+        ? double.tryParse('${json['branch_latitude']}')
+        : parsedLat;
+    final parsedBranchLng = json['branch_longitude'] != null
+        ? double.tryParse('${json['branch_longitude']}')
+        : parsedLng;
+
     return UsedVehicleListing(
       id: _parseInt(json['id']),
       sellerUserId: _parseInt(json['seller_user_id']),
@@ -250,6 +265,8 @@ class UsedVehicleListing {
       branchName: json['branch_name']?.toString(),
       branchCity: json['branch_city']?.toString(),
       branchAddress: json['branch_address']?.toString(),
+      branchLatitude: parsedBranchLat,
+      branchLongitude: parsedBranchLng,
       vehicleCategory: (json['vehicle_category'] ?? 'car').toString(),
       catalogModelId: json['catalog_model_id'] != null ? _parseInt(json['catalog_model_id']) : null,
       brand: (json['brand'] ?? '').toString(),
@@ -270,8 +287,8 @@ class UsedVehicleListing {
       canRenew: parsedCanRenew,
       city: (json['city'] ?? '').toString(),
       locality: json['locality']?.toString(),
-      latitude: json['latitude'] != null ? double.tryParse('${json['latitude']}') : null,
-      longitude: json['longitude'] != null ? double.tryParse('${json['longitude']}') : null,
+      latitude: parsedLat,
+      longitude: parsedLng,
       description: json['description']?.toString(),
       features: _parseStringList(json['features']),
       photoUrls: _parseStringList(json['photo_urls']),

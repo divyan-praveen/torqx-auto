@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -770,14 +772,33 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
   }
 
   Widget _buildDealerCard(UsedVehicleListing item) {
+    final lat = item.branchLatitude ?? item.latitude;
+    final lng = item.branchLongitude ?? item.longitude;
+    final hasLocation = lat != null && lng != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const CircleAvatar(
-              backgroundColor: Color(0xFFEFF6FF),
-              child: Icon(Icons.storefront_rounded, color: Color(0xFF1D4ED8)),
+            CircleAvatar(
+              backgroundColor: const Color(0xFFEFF6FF),
+              child: (item.dealerLogoUrl ?? '').isNotEmpty
+                  ? ClipOval(
+                      child: CachedNetworkImage(
+                        imageUrl: item.dealerLogoUrl!,
+                        width: 40,
+                        height: 40,
+                        memCacheWidth: 96,
+                        memCacheHeight: 96,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, _, _) => const Icon(
+                          Icons.storefront_rounded,
+                          color: Color(0xFF1D4ED8),
+                        ),
+                      ),
+                    )
+                  : const Icon(Icons.storefront_rounded, color: Color(0xFF1D4ED8)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -808,7 +829,89 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
             padding: const EdgeInsets.only(top: 2),
             child: Text(item.branchAddress!, style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280))),
           ),
-        const SizedBox(height: 10),
+        if (hasLocation) ...[
+          const SizedBox(height: 12),
+          Container(
+            height: 130,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(13),
+              child: Stack(
+                children: [
+                  Container(
+                    color: const Color(0xFFE5E7EB),
+                    child: FlutterMap(
+                      options: MapOptions(
+                        initialCenter: LatLng(lat, lng),
+                        initialZoom: 15.5,
+                        backgroundColor: const Color(0xFFE5E7EB),
+                        interactionOptions: const InteractionOptions(
+                          flags: InteractiveFlag.none,
+                        ),
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'com.torqx.consumer',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const IgnorePointer(
+                    child: Center(
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: 22),
+                        child: Icon(
+                          Icons.location_on_rounded,
+                          size: 36,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    right: 8,
+                    child: Material(
+                      color: Colors.white,
+                      elevation: 2,
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => launchUrl(
+                          Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng'),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.directions_rounded, size: 16, color: Color(0xFF0038A8)),
+                              SizedBox(width: 4),
+                              Text(
+                                'Open in Maps',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0038A8),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
         if (item.contactPhone != null && item.contactPhone!.isNotEmpty)
           SizedBox(
             width: double.infinity,
