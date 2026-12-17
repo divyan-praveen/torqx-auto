@@ -365,6 +365,14 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
       appBar: AppBar(
         title: const Text('My Listings', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          IconButton(
+            tooltip: 'Post Vehicle',
+            onPressed: () async {
+              final posted = await showSellVehicleTypeDialog(context);
+              if (posted == true) _load();
+            },
+            icon: const Icon(Icons.add),
+          ),
           TextButton.icon(
             onPressed: () {
               Navigator.of(context).push(
@@ -393,15 +401,6 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
             Tab(text: 'Sold (${sold.length})'),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final posted = await showSellVehicleTypeDialog(context);
-          if (posted == true) _load();
-        },
-        backgroundColor: const Color(0xFF111827),
-        foregroundColor: Colors.white,
-        child: const Icon(Icons.add),
       ),
       body: _loading
           ? const Center(
@@ -439,11 +438,20 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
     return RefreshIndicator(
       onRefresh: () => _load(forceRefresh: true),
       child: ListView.builder(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
         itemCount: items.length,
         itemBuilder: (_, i) {
           final item = items[i];
-          final days = item.daysRemaining ?? 0;
+          final days = item.daysRemaining ?? 30;
+          final showExpiryReminder = item.status == 'active' && days <= 2;
+          final showRenew = showExpiryReminder || item.status == 'expired';
+          final expiryReminderText = days <= 0
+              ? 'Expires today • Renew now'
+              : days == 1
+                  ? '1 day remaining • Renew to keep live'
+                  : '2 days remaining • Renew to keep live';
+          final expiryReminderColor =
+              days <= 0 ? const Color(0xFFDC2626) : const Color(0xFFB45309);
           return Card(
             margin: const EdgeInsets.only(bottom: 10),
             color: Colors.white,
@@ -491,40 +499,23 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            if (item.status == 'active') ...[
+                            if (showExpiryReminder) ...[
+                              const SizedBox(height: 4),
                               Text(
-                                '$days days left',
+                                expiryReminderText,
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: days <= 5 ? const Color(0xFFB45309) : const Color(0xFF15803D),
+                                  color: expiryReminderColor,
                                 ),
                               ),
-                              if (item.canRenew) ...[
-                                const SizedBox(height: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFEF3C7),
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(color: const Color(0xFFFDE68A)),
-                                  ),
-                                  child: const Text(
-                                    '28+ days • Ready to Renew',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFFB45309),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ] else
+                            ] else if (item.status != 'active') ...[
+                              const SizedBox(height: 4),
                               Text(
                                 item.status.toUpperCase(),
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF6B7280)),
                               ),
+                            ],
                           ],
                         ),
                       ),
@@ -567,7 +558,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                             ),
                             const SizedBox(width: 6),
                           ],
-                          if (item.canRenew) ...[
+                          if (showRenew) ...[
                             Expanded(
                               child: SizedBox(
                                 height: 36,
