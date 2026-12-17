@@ -5,9 +5,11 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/compare_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/sos_garages_screen.dart';
 import 'screens/used_marketplace_screen.dart';
 import 'services/auth_service.dart';
@@ -32,11 +34,16 @@ void main() async {
   }
   await AuthService.instance.init();
   await PushNotificationService.init();
-  runApp(const TorqXAutoApp());
+  final prefs = await SharedPreferences.getInstance();
+  final hasSeenOnboarding =
+      prefs.getBool('has_seen_torqx_auto_onboarding') ?? false;
+  runApp(TorqXAutoApp(showOnboarding: !hasSeenOnboarding));
 }
 
 class TorqXAutoApp extends StatelessWidget {
-  const TorqXAutoApp({super.key});
+  const TorqXAutoApp({super.key, this.showOnboarding = false});
+
+  final bool showOnboarding;
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +160,7 @@ class TorqXAutoApp extends StatelessWidget {
           }),
         ),
       ),
-      home: const MainShell(),
+      home: showOnboarding ? const OnboardingScreen() : const MainShell(),
     );
   }
 }
