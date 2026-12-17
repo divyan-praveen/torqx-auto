@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
+import '../services/used_marketplace_service.dart';
 import '../services/used_valuation_service.dart';
 import '../widgets/used_valuation_card.dart';
 
@@ -32,8 +33,14 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
 
   static const _kmPresets = [15000, 35000, 60000, 90000];
 
+  final _plateCtrl = TextEditingController();
   final _exShowroomCtrl = TextEditingController();
   final _kmCtrl = TextEditingController(text: '35000');
+
+  bool _lookingUpPlate = false;
+  String? _plateSuccessMessage;
+  String? _plateWarningMessage;
+  String? _plateSoftNote;
 
   String _category = 'car';
   List<CatalogBrand> _brands = [];
@@ -58,9 +65,235 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
 
   @override
   void dispose() {
+    _plateCtrl.dispose();
     _exShowroomCtrl.dispose();
     _kmCtrl.dispose();
     super.dispose();
+  }
+
+  String get _cleanPlate =>
+      _plateCtrl.text.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+
+  String _normalizeMakeAlias(String rawMake) {
+    final lower = rawMake.trim().toLowerCase();
+    const aliases = <String, String>{
+      'maruti': 'maruti suzuki',
+      'maruti suzuki india': 'maruti suzuki',
+      'tata': 'tata motors',
+      'mg': 'mg motor',
+      'vw': 'volkswagen',
+      'hero': 'hero motocorp',
+      'tvs motor': 'tvs',
+      'bajaj auto': 'bajaj',
+    };
+    return aliases[lower] ?? lower;
+  }
+
+  CatalogVariant? _matchVariant(
+    List<CatalogVariant> variants,
+    String rawVariant,
+    String rawModel,
+    CatalogModel? matchedModel,
+    String fuelType,
+  ) {
+    if (variants.isEmpty) return null;
+    var candidate = rawVariant.trim().toLowerCase();
+    if (candidate.isEmpty && matchedModel != null) {
+      final modelLower = matchedModel.modelName.toLowerCase();
+      final rawModelLower = rawModel.toLowerCase();
+      if (rawModelLower.startsWith(modelLower) &&
+          rawModelLower.length > modelLower.length) {
+        candidate = rawModelLower.substring(modelLower.length).trim();
+      }
+    }
+    if (candidate.isEmpty) return null;
+
+    final tokens = candidate
+        .split(RegExp(r'[\s\-_/]+'))
+        .where((t) => t.length >= 2)
+        .toList();
+    if (tokens.isEmpty) return null;
+
+    for (final v in variants) {
+      if (v.variantName.trim().toLowerCase() == candidate) {
+        return v;
+      }
+    }
+
+    final fuelLower = fuelType.toLowerCase();
+    final matches = variants.where((v) {
+      final vName = v.variantName.toLowerCase();
+      final tokenMatch = tokens.every((t) => vName.contains(t));
+      if (!tokenMatch) return false;
+      if (fuelLower.isNotEmpty && v.fuelType.isNotEmpty) {
+        return v.fuelType.toLowerCase().contains(fuelLower);
+      }
+      return true;
+    }).toList();
+
+    if (matches.length == 1) return matches.first;
+    return null;
+  }
+
+  Future<void> _autoFillFromPlate() async {
+    final clean = _cleanPlate;
+    if (clean.length < 6 || _lookingUpPlate) return;
+
+    setState(() {
+      _lookingUpPlate = true;
+      _plateSuccessMessage = null;
+      _plateWarningMessage = null;
+      _plateSoftNote = null;
+    });
+
+    try {
+      final v = await UsedMarketplaceService.instance
+          .lookupVehiclePlate(clean)
+          .timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+
+      final rawMake = (v?['make'] ?? '').toString().trim();
+      final rawModel = (v?['model'] ?? '').toString().trim();
+      if (v == null || (rawMake.isEmpty && rawModel.isEmpty)) {
+        setState(() {
+          _plateSoftNote =
+              "Couldn't find vehicle details — please select Brand & Model manually below.";
+        });
+        return;
+      }
+
+      final vType = (v['vehicle_type'] ?? '').toString().toLowerCase();
+      final nextCategory =
+          (vType.contains('2') || vType.contains('bike') || vType.contains('scooter'))
+              ? 'bike'
+              : 'car';
+
+      final brands = await CatalogDbService.instance.getBrands(category: nextCategory);
+      final normalizedMake = _normalizeMakeAlias(rawMake);
+
+      CatalogBrand? matchedBrand;
+      if (normalizedMake.isNotEmpty) {
+        for (final b in brands) {
+          if (b.brand.toLowerCase() == normalizedMake) {
+            matchedBrand = b;
+            break;
+          }
+        }
+        matchedBrand ??= brands.cast<CatalogBrand?>().firstWhere(
+              (b) {
+                final bLower = b!.brand.toLowerCase();
+                return bLower.contains(normalizedMake) ||
+                    normalizedMake.contains(bLower);
+              },
+              orElse: () => null,
+            );
+      }
+
+      List<CatalogModel> models = [];
+      CatalogModel? matchedModel;
+      if (matchedBrand != null) {
+        models = await CatalogDbService.instance.getModelsByBrand(
+          matchedBrand.brand,
+          category: nextCategory,
+        );
+        if (rawModel.isNotEmpty) {
+          final modelLower = rawModel.toLowerCase();
+          for (final m in models) {
+            if (m.modelName.toLowerCase() == modelLower) {
+              matchedModel = m;
+              break;
+            }
+          }
+          matchedModel ??= models.cast<CatalogModel?>().firstWhere(
+                (m) {
+                  final mLower = m!.modelName.toLowerCase();
+                  return mLower.contains(modelLower) ||
+                      modelLower.contains(mLower);
+                },
+                orElse: () => null,
+              );
+        }
+      }
+
+      final rawFuel = (v['fuel_type'] ?? '').toString().trim();
+      final normalizedFuel =
+          rawFuel.isNotEmpty ? _normalizeFuel(rawFuel) : _fuelType;
+
+      List<CatalogVariant> variants = [];
+      CatalogVariant? matchedVariant;
+      if (matchedModel != null) {
+        variants =
+            await CatalogDbService.instance.getVariantsForModel(matchedModel.id);
+        final rawVariant =
+            (v['variant'] ?? v['model_variant'] ?? '').toString().trim();
+        matchedVariant = _matchVariant(
+          variants,
+          rawVariant,
+          rawModel,
+          matchedModel,
+          normalizedFuel,
+        );
+      }
+
+      final parsedYear = int.tryParse((v['year'] ?? '').toString());
+      final nextYear = (parsedYear != null && parsedYear >= 1995 && parsedYear <= 2026)
+          ? parsedYear
+          : _mfgYear;
+
+      if (!mounted) return;
+      setState(() {
+        _category = nextCategory;
+        _brands = brands;
+        _models = models;
+        _variants = variants;
+        _selectedBrand = matchedBrand;
+        _selectedModel = matchedModel;
+        _selectedVariant = matchedVariant;
+        _mfgYear = nextYear;
+        _fuelType = normalizedFuel;
+        _selectedFeatures.clear();
+
+        if (matchedVariant != null && matchedVariant.exShowroomPriceLakh > 0) {
+          _exShowroomCtrl.text =
+              matchedVariant.exShowroomPriceLakh.toStringAsFixed(2);
+          if (matchedVariant.fuelType.trim().isNotEmpty) {
+            _fuelType = _normalizeFuel(matchedVariant.fuelType);
+          }
+        } else if (matchedModel != null && matchedModel.startingPriceLakh > 0) {
+          _exShowroomCtrl.text =
+              matchedModel.startingPriceLakh.toStringAsFixed(2);
+        } else {
+          _exShowroomCtrl.clear();
+        }
+
+        final displayBrand = matchedBrand?.brand ?? rawMake;
+        final displayModel = matchedModel?.modelName ?? rawModel;
+        final summaryParts = [
+          '$nextYear',
+          if (displayBrand.isNotEmpty) displayBrand,
+          if (displayModel.isNotEmpty) displayModel,
+        ].join(' ');
+        _plateSuccessMessage = 'Auto-filled: $summaryParts • $_fuelType';
+
+        if (matchedBrand != null && matchedModel != null && matchedVariant == null) {
+          _plateWarningMessage =
+              'Vehicle found — please confirm Variant for exact Ex-Showroom price.';
+        } else if (matchedBrand == null || matchedModel == null) {
+          _plateSoftNote =
+              "Couldn't match full catalog entry — please confirm Brand & Model below.";
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _plateSoftNote =
+            "Couldn't find vehicle details — please select Brand & Model manually below.";
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _lookingUpPlate = false);
+      }
+    }
   }
 
   Future<void> _loadBrands() async {
@@ -387,6 +620,173 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _plateCtrl,
+                        textCapitalization: TextCapitalization.characters,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+                          LengthLimitingTextInputFormatter(12),
+                          TextInputFormatter.withFunction(
+                            (oldValue, newValue) => newValue.copyWith(
+                              text: newValue.text.toUpperCase(),
+                            ),
+                          ),
+                        ],
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Vehicle No. (e.g. KA04AA9327)',
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF111827),
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 44,
+                      child: FilledButton(
+                        onPressed:
+                            (_lookingUpPlate || _cleanPlate.length < 6)
+                                ? null
+                                : _autoFillFromPlate,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF111827),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: _lookingUpPlate
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Auto-Fill',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Optional • Fetches vehicle specs only (no owner info)',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF6B7280),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (_plateSuccessMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                    ),
+                    child: Text(
+                      _plateSuccessMessage!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                  ),
+                ],
+                if (_plateWarningMessage != null) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Text(
+                      _plateWarningMessage!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                ],
+                if (_plateSoftNote != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      _plateSoftNote!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF475569),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: const [
+                    Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'OR select manually',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 // Car / Bike Segmented Toggle
                 Container(
                   padding: const EdgeInsets.all(4),
