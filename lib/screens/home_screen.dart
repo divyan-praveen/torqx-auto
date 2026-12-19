@@ -202,7 +202,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final isCars = _category == 'car';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF5F6F8),
       drawer: TorqXAppDrawer(onOpenSosTab: widget.onOpenSosTab),
       appBar: TorqXBrandHeader(
         showBrandLogo: true,
@@ -295,7 +295,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   static const BoxShadow _cardShadow = BoxShadow(
     color: Color(0x0A000000),
-    blurRadius: 10,
+    blurRadius: 12,
     offset: Offset(0, 3),
   );
 
@@ -311,8 +311,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
                 color: Color(0xFF111827),
               ),
             ),
@@ -333,6 +333,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
           boxShadow: const [_cardShadow],
         ),
         child: TextField(
@@ -373,6 +374,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             fillColor: Colors.white,
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
             border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide.none,
             ),
@@ -438,11 +447,11 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            boxShadow: const [_cardShadow],
+            border: Border.all(color: const Color(0xFFECEEF2)),
           ),
           child: Row(
             children: [
@@ -1481,39 +1490,44 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     return SizedBox(
-      height: showMileage ? 186 : 162,
+      height: showMileage ? 196 : 168,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: models.length,
         itemBuilder: (context, index) {
           final model = models[index];
+          final displayPrice = model.formattedPrice.replaceFirst('Rs. ', '₹');
           return Container(
-            width: 152,
-            margin: EdgeInsets.only(right: index == models.length - 1 ? 0 : 10),
+            width: 162,
+            margin: EdgeInsets.only(right: index == models.length - 1 ? 0 : 12),
             child: Material(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 onTap: () => _openDetail(model),
                 child: Ink(
-                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [_cardShadow],
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFECEEF2)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        height: 82,
+                        height: 92,
                         width: double.infinity,
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF8F9FB),
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(18),
+                          ),
                         ),
                         child: CachedNetworkImage(
                           imageUrl: model.cardImageUrl,
@@ -1533,68 +1547,76 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        model.displayTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                      if (model.startingPriceLakh > 0) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          model.formattedPrice,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF4B5563),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ],
-                      if (showMileage &&
-                          model.bestMileageDisplay != null &&
-                          model.bestMileageDisplay!.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.local_gas_station_rounded,
-                                size: 12,
-                                color: Color(0xFF15803D),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              model.displayTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                                letterSpacing: -0.2,
+                                color: Color(0xFF111827),
                               ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  model.bestMileageDisplay!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFF15803D),
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 11,
-                                  ),
+                            ),
+                            if (model.startingPriceLakh > 0) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                displayPrice,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF0038A8),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
                                 ),
                               ),
                             ],
-                          ),
+                            if (showMileage &&
+                                model.bestMileageDisplay != null &&
+                                model.bestMileageDisplay!.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDCFCE7),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.local_gas_station_rounded,
+                                      size: 12,
+                                      color: Color(0xFF15803D),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        model.bestMileageDisplay!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xFF15803D),
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
@@ -1776,7 +1798,7 @@ class _TabStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 32,
+      height: 34,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1791,7 +1813,12 @@ class _TabStrip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: active ? const Color(0xFF111827) : Colors.white,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: active
+                      ? const Color(0xFF111827)
+                      : const Color(0xFFE5E7EB),
+                ),
               ),
               child: Center(
                 child: Text(

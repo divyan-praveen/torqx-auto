@@ -19,7 +19,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
     this.trailing,
   });
 
-  static const Color brandNavy = Color(0xFFE4E4E4);
+  static const Color brandNavy = Color(0xFFF5F6F8);
   static const double barHeight = 56.0;
 
   @override
@@ -108,6 +108,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                                 color: Color(0xFF111827),
                                 fontSize: 19,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
                                 height: 1.05,
                               ),
                             ),
@@ -117,6 +118,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                                 color: Color(0xFFEF4444),
                                 fontSize: 19,
                                 fontWeight: FontWeight.w900,
+                                letterSpacing: -0.4,
                                 height: 1.05,
                               ),
                             ),
@@ -126,6 +128,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                                 color: Color(0xFF111827),
                                 fontSize: 19,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
                                 height: 1.05,
                               ),
                             ),

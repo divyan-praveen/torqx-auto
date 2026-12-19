@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/compare_screen.dart';
@@ -49,7 +50,7 @@ class TorqXAutoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const primary = Color(0xFF111827);
     const accent = Color(0xFFE11D48);
-    const surface = Color(0xFFE4E4E4);
+    const surface = Color(0xFFF5F6F8);
 
     return MaterialApp(
       navigatorKey: PushNotificationService.navigatorKey,
@@ -57,6 +58,9 @@ class TorqXAutoApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
+        textTheme: GoogleFonts.plusJakartaSansTextTheme(
+          ThemeData.light().textTheme,
+        ),
         colorScheme: ColorScheme.fromSeed(
           seedColor: primary,
           primary: primary,
