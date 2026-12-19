@@ -212,8 +212,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0D000000),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -265,17 +271,17 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: ListView(
                           controller: _scrollController,
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.only(bottom: 24),
+                          padding: const EdgeInsets.only(bottom: 28),
                           children: [
                             _buildSosBanner(),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 16),
                             _buildRecentlyViewedSection(),
                             _buildNewVehiclesSection(theme, isCars),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 20),
                             _buildFuelTypeSection(theme, isCars),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 20),
                             _buildBrowseByBrandSection(theme),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 20),
                             _buildExplorePopularFiltersSection(isCars),
                             _buildDailyCompareSection(isCars),
                           ],
@@ -287,32 +293,89 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  static const BoxShadow _cardShadow = BoxShadow(
+    color: Color(0x0A000000),
+    blurRadius: 10,
+    offset: Offset(0, 3),
+  );
+
+  Widget _buildSectionHeader(String title, {Widget? trailing}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+                color: Color(0xFF111827),
+              ),
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing,
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: TextField(
-        controller: _searchController,
-        focusNode: _searchFocusNode,
-        onChanged: _onSearchChanged,
-        decoration: InputDecoration(
-          hintText: 'Search cars, bikes, or breakdown help...',
-          hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-          prefixIcon: const Icon(Icons.search, color: Color(0xFF111827)),
-          suffixIcon: _searchController.text.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () {
-                    _searchController.clear();
-                    _onSearchChanged('');
-                  },
-                )
-              : null,
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [_cardShadow],
+        ),
+        child: TextField(
+          controller: _searchController,
+          focusNode: _searchFocusNode,
+          onChanged: _onSearchChanged,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF111827),
+          ),
+          decoration: InputDecoration(
+            hintText: 'Search cars, bikes, or breakdown help...',
+            hintStyle: const TextStyle(
+              color: Color(0xFF6B7280),
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+            ),
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              color: Color(0xFF111827),
+              size: 20,
+            ),
+            suffixIcon: _searchController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: Color(0xFF6B7280),
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                      _onSearchChanged('');
+                    },
+                  )
+                : null,
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
           ),
         ),
       ),
@@ -325,68 +388,28 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Row(
         children: [
           Expanded(
-            child: InkWell(
-              onTap: widget.onOpenSosTab,
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE11D48),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.20),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.car_repair_rounded,
-                        color: Colors.white,
-                        size: 17,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'SOS Garages',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            'Breakdown Help ›',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.90),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+            child: _buildQuickActionTile(
+              title: 'SOS Garages',
+              subtitle: 'Breakdown Help',
+              iconBg: const Color(0xFFFEE2E2),
+              icon: const Icon(
+                Icons.car_repair_rounded,
+                color: Color(0xFFDC2626),
+                size: 18,
               ),
+              onTap: widget.onOpenSosTab,
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: InkWell(
+            child: _buildQuickActionTile(
+              title: 'EV Charging',
+              subtitle: 'Stations Nearby',
+              iconBg: const Color(0xFFDCFCE7),
+              icon: const EvSocketIcon(
+                size: 19,
+                color: Color(0xFF15803D),
+              ),
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -394,63 +417,82 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 );
               },
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickActionTile({
+    required String title,
+    required String subtitle,
+    required Color iconBg,
+    required Widget icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [_cardShadow],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF059669),
-                  borderRadius: BorderRadius.circular(14),
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Row(
+                alignment: Alignment.center,
+                child: icon,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.20),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      alignment: Alignment.center,
-                      child: const EvSocketIcon(
-                        size: 20,
-                        color: Colors.white,
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF111827),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'EV Charging',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            'Stations Nearby ›',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.90),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF6B7280),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: Color(0xFF9CA3AF),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -461,41 +503,32 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Recently Viewed',
+        _buildSectionHeader(
+          'Recently Viewed',
+          trailing: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () async {
+              await CatalogDbService.instance
+                  .clearRecentVehicles(category: _category);
+              if (!mounted) return;
+              setState(() => _recentVehicles = const []);
+            },
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                'Clear',
                 style: TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF111827),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6B7280),
                 ),
               ),
-              GestureDetector(
-                onTap: () async {
-                  await CatalogDbService.instance
-                      .clearRecentVehicles(category: _category);
-                  if (!mounted) return;
-                  setState(() => _recentVehicles = const []);
-                },
-                child: const Text(
-                  'Clear',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF6B7280),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         _buildHorizontalSnapCarousel(_recentVehicles, showMileage: false),
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
       ],
     );
   }
@@ -559,24 +592,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF111827),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
+        _buildSectionHeader(title),
+        const SizedBox(height: 8),
         _TabStrip(
           labels: tabs.map((t) => t.label).toList(),
           selectedIndex: safeIndex,
           onSelect: (idx) => onSelectLabel(tabs[idx].label),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         _buildHorizontalSnapCarousel(
           tabs[safeIndex].items,
           showMileage: showMileage,
@@ -698,71 +721,64 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final activePill =
         pills.contains(_popularFilterPill) ? _popularFilterPill : pills.first;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Explore By Popular Filters',
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
-                  ),
-                ),
-              ),
-              InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => VehicleFilterScreen(
-                        initialCriteria: VehicleFilterCriteria(
-                          category: _category,
-                        ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(
+          'Explore By Popular Filters',
+          trailing: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => VehicleFilterScreen(
+                      initialCriteria: VehicleFilterCriteria(
+                        category: _category,
                       ),
                     ),
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 6,
                   ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.tune_rounded,
-                        size: 14,
+                );
+              },
+              child: Ink(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: const [_cardShadow],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.tune_rounded,
+                      size: 14,
+                      color: Color(0xFF111827),
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'All Filters',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                         color: Color(0xFF111827),
                       ),
-                      SizedBox(width: 5),
-                      Text(
-                        'All Filters',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
             children: List.generate(tabs.length, (idx) {
               final tab = tabs[idx];
               final active = _popularFilterTabIndex == idx;
@@ -812,9 +828,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ],
                         ),
                       ),
-                      Container(
-                        height: 2.5,
-                        color: active ? accentColor : const Color(0xFFE5E7EB),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        height: active ? 2.5 : 1,
+                        color: active ? accentColor : const Color(0xFFD1D5DB),
                       ),
                     ],
                   ),
@@ -822,60 +839,57 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               );
             }),
           ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: pills.map((pill) {
-                final selected = activePill == pill;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () {
-                      if (_popularFilterPill == pill) return;
-                      setState(() => _popularFilterPill = pill);
-                      _loadPopularPreview();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: pills.map((pill) {
+              final selected = activePill == pill;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: GestureDetector(
+                  onTap: () {
+                    if (_popularFilterPill == pill) return;
+                    setState(() => _popularFilterPill = pill);
+                    _loadPopularPreview();
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? accentColor : Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      pill,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                         color: selected
-                            ? accentColor.withValues(alpha: 0.08)
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: selected
-                              ? accentColor
-                              : const Color(0xFFE5E7EB),
-                        ),
-                      ),
-                      child: Text(
-                        pill,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected
-                              ? accentColor
-                              : const Color(0xFF374151),
-                        ),
+                            ? Colors.white
+                            : const Color(0xFF374151),
                       ),
                     ),
                   ),
-                );
-              }).toList(),
-            ),
+                ),
+              );
+            }).toList(),
           ),
-          const SizedBox(height: 12),
-          Container(
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
             width: double.infinity,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [_cardShadow],
             ),
             child: Column(
               children: [
@@ -906,24 +920,29 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     return Column(
                       children: [
                         if (idx > 0)
-                          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                          const Divider(height: 1, color: Color(0xFFF3F4F6)),
                         InkWell(
                           borderRadius: BorderRadius.vertical(
                             top: idx == 0
-                                ? const Radius.circular(18)
+                                ? const Radius.circular(16)
                                 : Radius.zero,
                           ),
                           onTap: () => _openDetail(item),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
-                              vertical: 12,
+                              vertical: 11,
                             ),
                             child: Row(
                               children: [
-                                SizedBox(
-                                  width: 96,
-                                  height: 58,
+                                Container(
+                                  width: 92,
+                                  height: 56,
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
                                   child: CachedNetworkImage(
                                     imageUrl: item.cardImageUrl,
                                     fit: BoxFit.contain,
@@ -937,7 +956,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                       item.vehicleCategory == 'bike'
                                           ? Icons.two_wheeler_rounded
                                           : Icons.directions_car_rounded,
-                                      size: 30,
+                                      size: 28,
                                       color: Colors.grey.shade400,
                                     ),
                                   ),
@@ -959,7 +978,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                         ),
                                       ),
                                       if (item.startingPriceLakh > 0) ...[
-                                        const SizedBox(height: 3),
+                                        const SizedBox(height: 2),
                                         Text(
                                           PriceFormatter.formatLakhRange(
                                             item.startingPriceLakh,
@@ -970,12 +989,18 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                           style: const TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            color: Color(0xFF374151),
+                                            color: Color(0xFF4B5563),
                                           ),
                                         ),
                                       ],
                                     ],
                                   ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: Color(0xFF9CA3AF),
                                 ),
                               ],
                             ),
@@ -984,10 +1009,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ],
                     );
                   }),
-                const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                const Divider(height: 1, color: Color(0xFFF3F4F6)),
                 InkWell(
                   borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(18),
+                    bottom: Radius.circular(16),
                   ),
                   onTap: () {
                     final criteria = _buildCriteriaForPopularFilter(
@@ -1003,29 +1028,42 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                     );
                   },
-                  child: Container(
-                    width: double.infinity,
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 13),
-                    alignment: Alignment.center,
-                    child: Text(
-                      _ctaLabelForPopularFilter(
-                        isCars,
-                        _popularFilterTabIndex,
-                        activePill,
-                      ),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: accentColor,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _ctaLabelForPopularFilter(
+                              isCars,
+                              _popularFilterTabIndex,
+                              activePill,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: accentColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 15,
+                          color: accentColor,
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1038,24 +1076,41 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final sectionTitle = isCars ? 'Compare Cars' : 'Compare Bikes';
 
     return Padding(
-      padding: const EdgeInsets.only(top: 22),
+      padding: const EdgeInsets.only(top: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              sectionTitle,
-              style: const TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF111827),
+          _buildSectionHeader(
+            sectionTitle,
+            trailing: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CompareScreen(
+                      category: _category,
+                      scrollToPopular: true,
+                      showBackButton: true,
+                    ),
+                  ),
+                );
+              },
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Text(
+                  'More ›',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 224,
+            height: 214,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1063,138 +1118,102 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               itemBuilder: (context, index) {
                 final pair = _dailyComparisons[index];
                 return Container(
-                  width: 296,
+                  width: 292,
                   margin: EdgeInsets.only(
                     right: index == _dailyComparisons.length - 1 ? 0 : 12,
                   ),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
+                  child: Material(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildCompareCardVehicle(pair.left),
-                                ),
-                                Container(
-                                  width: 1,
-                                  height: 112,
-                                  color: const Color(0xFFE5E7EB),
-                                ),
-                                Expanded(
-                                  child: _buildCompareCardVehicle(pair.right),
-                                ),
-                              ],
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => CompareScreen(
+                              category: _category,
+                              initialLeft: pair.left,
+                              initialRight: pair.right,
+                              showBackButton: true,
                             ),
-                            Container(
-                              width: 26,
-                              height: 26,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: const Color(0xFFD1D5DB),
-                                ),
+                          ),
+                        );
+                      },
+                      child: Ink(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: const [_cardShadow],
+                        ),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildCompareCardVehicle(pair.left),
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 104,
+                                        color: const Color(0xFFF3F4F6),
+                                      ),
+                                      Expanded(
+                                        child: _buildCompareCardVehicle(pair.right),
+                                      ),
+                                    ],
+                                  ),
+                                  Container(
+                                    width: 24,
+                                    height: 24,
+                                    alignment: Alignment.center,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFF3F4F6),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Text(
+                                      'VS',
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF374151),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              child: const Text(
-                                'VS',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF374151),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                sectionTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: accentColor,
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => CompareScreen(
-                                  category: _category,
-                                  initialLeft: pair.left,
-                                  initialRight: pair.right,
-                                  showBackButton: true,
-                                ),
-                              ),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: accentColor,
-                            side: const BorderSide(
-                              color: accentColor,
-                              width: 1.2,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            minimumSize: Size.zero,
-                          ),
-                          child: Text(
-                            sectionTitle,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 );
               },
-            ),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => CompareScreen(
-                        category: _category,
-                        scrollToPopular: true,
-                        showBackButton: true,
-                      ),
-                    ),
-                  );
-                },
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: accentColor,
-                  side: const BorderSide(color: accentColor, width: 1.2),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                child: const Text(
-                  'More Comparisons',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
             ),
           ),
         ],
@@ -1279,47 +1298,44 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildBrowseByBrandSection(ThemeData theme) {
     if (_topBrands.isEmpty) return const SizedBox.shrink();
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Browse by Brand',
-                  style: const TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(
+          'Browse by Brand',
+          trailing: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BrandExplorerScreen(category: _category),
+                ),
+              );
+            },
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                'View All ›',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF111827),
                 ),
               ),
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => BrandExplorerScreen(category: _category),
-                    ),
-                  );
-                },
-                child: const Text(
-                  'View All Brands',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 8),
-          Container(
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [_cardShadow],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               child: GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -1352,10 +1368,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       decoration: BoxDecoration(
                         border: Border(
                           right: showRightBorder
-                              ? BorderSide(color: Colors.grey.shade200)
+                              ? const BorderSide(color: Color(0xFFF3F4F6))
                               : BorderSide.none,
                           bottom: showBottomBorder
-                              ? BorderSide(color: Colors.grey.shade200)
+                              ? const BorderSide(color: Color(0xFFF3F4F6))
                               : BorderSide.none,
                         ),
                       ),
@@ -1386,8 +1402,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 11.5,
+                                color: Color(0xFF111827),
                               ),
                             ),
                           ],
@@ -1399,31 +1416,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BrandExplorerScreen(category: _category),
-                  ),
-                );
-              },
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text(
-                'View All Brands',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1487,7 +1481,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     return SizedBox(
-      height: showMileage ? 170 : 152,
+      height: showMileage ? 186 : 162,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1495,26 +1489,32 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         itemBuilder: (context, index) {
           final model = models[index];
           return Container(
-            width: 148,
+            width: 152,
             margin: EdgeInsets.only(right: index == models.length - 1 ? 0 : 10),
-            child: Card(
-              elevation: 0,
-              margin: EdgeInsets.zero,
+            child: Material(
               color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
+              borderRadius: BorderRadius.circular(16),
               child: InkWell(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 onTap: () => _openDetail(model),
-                child: Padding(
+                child: Ink(
                   padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: const [_cardShadow],
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        height: 76,
+                      Container(
+                        height: 82,
                         width: double.infinity,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         child: CachedNetworkImage(
                           imageUrl: model.cardImageUrl,
                           fit: BoxFit.contain,
@@ -1528,19 +1528,19 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             model.vehicleCategory == 'bike'
                                 ? Icons.two_wheeler_rounded
                                 : Icons.directions_car_rounded,
-                            size: 36,
+                            size: 32,
                             color: Colors.grey.shade400,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
                         model.displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                          fontSize: 13.5,
                           color: Color(0xFF111827),
                         ),
                       ),
@@ -1551,8 +1551,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFF111827),
-                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF4B5563),
+                            fontWeight: FontWeight.w600,
                             fontSize: 12.5,
                           ),
                         ),
@@ -1560,28 +1560,39 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       if (showMileage &&
                           model.bestMileageDisplay != null &&
                           model.bestMileageDisplay!.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.local_gas_station_rounded,
-                              size: 13,
-                              color: Colors.green.shade700,
-                            ),
-                            const SizedBox(width: 3),
-                            Expanded(
-                              child: Text(
-                                model.bestMileageDisplay!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.green.shade700,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 11.5,
+                        const SizedBox(height: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.local_gas_station_rounded,
+                                size: 12,
+                                color: Color(0xFF15803D),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  model.bestMileageDisplay!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF15803D),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ],
@@ -1616,60 +1627,96 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 8),
         ...results.map(
-          (m) => Card(
+          (m) => Container(
             margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              leading: SizedBox(
-                width: 68,
-                height: 46,
-                child: CachedNetworkImage(
-                  imageUrl: m.cardImageUrl,
-                  fit: BoxFit.contain,
-                  errorWidget: (_, _, _) => const Icon(Icons.directions_car),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [_cardShadow],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ),
-              title: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      m.displayTitle,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                leading: Container(
+                  width: 68,
+                  height: 46,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: CachedNetworkImage(
+                    imageUrl: m.cardImageUrl,
+                    fit: BoxFit.contain,
+                    errorWidget: (_, _, _) => const Icon(
+                      Icons.directions_car_rounded,
+                      color: Color(0xFF9CA3AF),
                     ),
                   ),
-                  if (m.isDiscontinued)
-                    Container(
-                      margin: const EdgeInsets.only(left: 6),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade200,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
+                ),
+                title: Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        m.discontinuedLabel,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade700,
+                        m.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                          color: Color(0xFF111827),
                         ),
                       ),
                     ),
-                ],
+                    if (m.isDiscontinued)
+                      Container(
+                        margin: const EdgeInsets.only(left: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          m.discontinuedLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF4B5563),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                subtitle: (m.startingPriceLakh > 0 ||
+                        (m.bestMileageDisplay != null &&
+                            m.bestMileageDisplay!.isNotEmpty))
+                    ? Text(
+                        [
+                          if (m.startingPriceLakh > 0) m.formattedPrice,
+                          if (m.bestMileageDisplay != null &&
+                              m.bestMileageDisplay!.isNotEmpty)
+                            m.bestMileageDisplay!,
+                        ].join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF4B5563),
+                        ),
+                      )
+                    : null,
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF9CA3AF),
+                ),
+                onTap: () => _openDetail(m),
               ),
-              subtitle: (m.startingPriceLakh > 0 ||
-                      (m.bestMileageDisplay != null &&
-                          m.bestMileageDisplay!.isNotEmpty))
-                  ? Text(
-                      [
-                        if (m.startingPriceLakh > 0) m.formattedPrice,
-                        if (m.bestMileageDisplay != null &&
-                            m.bestMileageDisplay!.isNotEmpty)
-                          m.bestMileageDisplay!,
-                      ].join(' • '),
-                    )
-                  : null,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openDetail(m),
             ),
           ),
         ),
@@ -1744,12 +1791,7 @@ class _TabStrip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: active ? const Color(0xFF111827) : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: active
-                      ? const Color(0xFF111827)
-                      : const Color(0xFFE5E7EB),
-                ),
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Center(
                 child: Text(
