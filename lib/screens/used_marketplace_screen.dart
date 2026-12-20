@@ -781,7 +781,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                                    border: Border.all(color: const Color(0xFFBFDBFE)),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -789,7 +789,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                       Icon(
                                         _sortBy == 'nearest' ? Icons.location_on_rounded : Icons.sort_rounded,
                                         size: 14,
-                                        color: const Color(0xFF111827),
+                                        color: const Color(0xFF0038A8),
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
@@ -797,11 +797,11 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                         style: const TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
-                                          color: Color(0xFF111827),
+                                          color: Color(0xFF0038A8),
                                         ),
                                       ),
                                       const SizedBox(width: 3),
-                                      const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                                      const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF0038A8)),
                                     ],
                                   ),
                                 ),
@@ -813,12 +813,12 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                                   decoration: BoxDecoration(
-                                    color: _selectedBrand != null ? const Color(0xFFF3F4F6) : Colors.white,
+                                    color: _selectedBrand != null ? const Color(0xFFEFF6FF) : Colors.white,
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
                                       color: _selectedBrand != null
-                                          ? const Color(0xFF111827)
-                                          : const Color(0xFFE5E7EB),
+                                          ? const Color(0xFF0038A8)
+                                          : const Color(0xFFBFDBFE),
                                       width: _selectedBrand != null ? 1.2 : 1,
                                     ),
                                   ),
@@ -833,7 +833,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: Color(0xFF111827),
+                                                color: Color(0xFF0038A8),
                                               ),
                                             ),
                                             const SizedBox(width: 4),
@@ -845,7 +845,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                               child: const Icon(
                                                 Icons.close_rounded,
                                                 size: 15,
-                                                color: Color(0xFF111827),
+                                                color: Color(0xFF0038A8),
                                               ),
                                             ),
                                           ],
@@ -858,11 +858,11 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: Color(0xFF111827),
+                                                color: Color(0xFF0038A8),
                                               ),
                                             ),
                                             SizedBox(width: 3),
-                                            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                                            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF0038A8)),
                                           ],
                                         ),
                                 ),
@@ -874,12 +874,12 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                                   decoration: BoxDecoration(
-                                    color: hasBudgetActive ? const Color(0xFFF3F4F6) : Colors.white,
+                                    color: hasBudgetActive ? const Color(0xFFEFF6FF) : Colors.white,
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
                                       color: hasBudgetActive
-                                          ? const Color(0xFF111827)
-                                          : const Color(0xFFE5E7EB),
+                                          ? const Color(0xFF0038A8)
+                                          : const Color(0xFFBFDBFE),
                                       width: hasBudgetActive ? 1.2 : 1,
                                     ),
                                   ),
@@ -892,7 +892,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: Color(0xFF111827),
+                                                color: Color(0xFF0038A8),
                                               ),
                                             ),
                                             const SizedBox(width: 4),
@@ -913,7 +913,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                               child: const Icon(
                                                 Icons.close_rounded,
                                                 size: 15,
-                                                color: Color(0xFF111827),
+                                                color: Color(0xFF0038A8),
                                               ),
                                             ),
                                           ],
@@ -926,11 +926,11 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: Color(0xFF111827),
+                                                color: Color(0xFF0038A8),
                                               ),
                                             ),
                                             SizedBox(width: 3),
-                                            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF6B7280)),
+                                            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF0038A8)),
                                           ],
                                         ),
                                 ),
@@ -1178,7 +1178,7 @@ class _UsedListingCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF111827),
+                          color: Color(0xFF0038A8),
                         ),
                       ),
                     ],
@@ -1225,7 +1225,7 @@ class _UsedListingCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F4F6),
+                          color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1235,7 +1235,7 @@ class _UsedListingCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF1F2937),
+                            color: Color(0xFF0038A8),
                           ),
                         ),
                       ),
@@ -1332,7 +1332,7 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
     final isSelected = _selectedSortBy == sortKey;
     return Expanded(
       child: Material(
-        color: isSelected ? const Color(0xFFF3F4F6) : Colors.white,
+        color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),

@@ -254,7 +254,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                       _DrawerItem(
                         icon: Icons.add_circle_outline_rounded,
                         label: 'List Vehicle',
-                        color: const Color(0xFF111827),
+                        color: const Color(0xFF0038A8),
                         onTap: () {
                           final dealer = _dealer!;
                           final firstBranchId =
@@ -271,7 +271,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                       _DrawerItem(
                         icon: Icons.storefront_rounded,
                         label: 'View Public Storefront',
-                        color: const Color(0xFF111827),
+                        color: const Color(0xFF0038A8),
                         onTap: () => _pushPage(
                           context,
                           DealerStorefrontScreen(
@@ -352,9 +352,9 @@ class _DrawerItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? const Color(0xFF1F2937);
+    final c = color ?? const Color(0xFF111827);
     return ListTile(
-      leading: Icon(icon, color: color ?? const Color(0xFF111827), size: 22),
+      leading: Icon(icon, color: color ?? const Color(0xFF0038A8), size: 22),
       title: Text(
         label,
         style: TextStyle(

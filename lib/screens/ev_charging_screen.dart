@@ -743,11 +743,11 @@ class _EvChargingScreenState extends State<EvChargingScreen>
     }
     final text = '${station.operatorName} ${station.name}'.toLowerCase();
     if (text.contains('statiq')) return const Color(0xFF059669);
-    if (text.contains('ather')) return const Color(0xFF111827);
-    if (text.contains('tata')) return const Color(0xFF111827);
+    if (text.contains('ather')) return const Color(0xFF0038A8);
+    if (text.contains('tata')) return const Color(0xFF0038A8);
     if (text.contains('zeon')) return const Color(0xFFD97706);
     if (text.contains('shell')) return const Color(0xFFDC2626);
-    return const Color(0xFF111827);
+    return const Color(0xFF0038A8);
   }
 
   bool get _hasActiveRouteOrSelection =>
@@ -1965,7 +1965,7 @@ class _EvChargingScreenState extends State<EvChargingScreen>
               ),
               const SizedBox(width: 8),
               Material(
-                color: const Color(0xFF111827),
+                color: const Color(0xFF0038A8),
                 borderRadius: BorderRadius.circular(20),
                 child: InkWell(
                   onTap: () =>

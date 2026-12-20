@@ -798,7 +798,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                           width: 38,
                                           height: 38,
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF111827),
+                                            color: const Color(0xFF0038A8),
                                             borderRadius:
                                                 BorderRadius.circular(11),
                                           ),
