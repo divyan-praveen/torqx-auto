@@ -632,14 +632,14 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.my_location_rounded, size: 14, color: Color(0xFF111827)),
+                                  Icon(Icons.my_location_rounded, size: 14, color: Color(0xFF0038A8)),
                                   SizedBox(width: 4),
                                   Text(
                                     'Use GPS',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF111827),
+                                      color: Color(0xFF0038A8),
                                     ),
                                   ),
                                 ],
@@ -649,7 +649,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         ),
                         const SizedBox(width: 6),
                         Material(
-                          color: const Color(0xFF111827),
+                          color: const Color(0xFF0038A8),
                           elevation: 2,
                           borderRadius: BorderRadius.circular(20),
                           child: InkWell(
@@ -1485,11 +1485,11 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                                 fit: BoxFit.cover,
                                 errorWidget: (_, _, _) => const Icon(
                                   Icons.storefront_rounded,
-                                  color: Color(0xFF111827),
+                                  color: Color(0xFF0038A8),
                                 ),
                               ),
                             )
-                          : const Icon(Icons.storefront_rounded, color: Color(0xFF111827)),
+                          : const Icon(Icons.storefront_rounded, color: Color(0xFF0038A8)),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
