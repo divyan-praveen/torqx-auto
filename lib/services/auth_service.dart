@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'local_api_cache_service.dart';
+import 'on_road_price_service.dart';
 import 'push_notification_service.dart';
 import 'used_marketplace_service.dart';
 
@@ -132,6 +133,9 @@ class AuthService {
     await prefs.setString(_tokenKey, token);
     await prefs.setString(_userKey, jsonEncode(user.toJson()));
     PushNotificationService.syncTokenWithBackend();
+    OnRoadPriceService.instance.autoDetectStateOnLaunchOrLogin(
+      resetManualOverride: true,
+    );
   }
 
   Future<void> signOut() async {

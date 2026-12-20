@@ -974,7 +974,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               : () async {
                                   setModalState(() => detectingGps = true);
                                   final code = await OnRoadPriceService.instance
-                                      .detectStateWithGps(saveResult: false);
+                                      .detectStateWithGps(saveResult: true);
                                   if (sheetContext.mounted) {
                                     FocusManager.instance.primaryFocus
                                         ?.unfocus();

@@ -13,6 +13,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/sos_garages_screen.dart';
 import 'screens/used_marketplace_screen.dart';
 import 'services/auth_service.dart';
+import 'services/on_road_price_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/used_marketplace_service.dart';
 
@@ -187,6 +188,7 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _syncPushTokenOnStart();
+    OnRoadPriceService.instance.autoDetectStateOnLaunchOrLogin();
     _checkUnreadChats();
     _unreadPollTimer = Timer.periodic(
       const Duration(seconds: 15),

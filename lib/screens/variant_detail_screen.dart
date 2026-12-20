@@ -245,7 +245,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
                               : () async {
                                   setModalState(() => detectingGps = true);
                                   final code = await OnRoadPriceService.instance
-                                      .detectStateWithGps(saveResult: false);
+                                      .detectStateWithGps(saveResult: true);
                                   if (sheetContext.mounted) {
                                     FocusManager.instance.primaryFocus
                                         ?.unfocus();

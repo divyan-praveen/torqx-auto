@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -136,8 +137,15 @@ class OnRoadPriceService {
   bool _initialized = false;
   bool _syncInFlight = false;
   String _cachedStateCode = 'KA';
+  bool _userManuallySelectedState = false;
+  final ValueNotifier<String> stateCodeNotifier = ValueNotifier<String>('KA');
 
   String get cachedStateCode => _cachedStateCode;
+  bool get userManuallySelectedState => _userManuallySelectedState;
+
+  void markManualStateSelection() {
+    _userManuallySelectedState = true;
+  }
 
   static String formatRupees(int rupees) {
     final s = rupees.abs().toString();
@@ -226,6 +234,7 @@ class OnRoadPriceService {
     final prefs = await SharedPreferences.getInstance();
     final code = prefs.getString(_prefSelectedStateKey) ?? 'KA';
     _cachedStateCode = code;
+    stateCodeNotifier.value = code;
     return code;
   }
 
@@ -235,9 +244,145 @@ class OnRoadPriceService {
   }) async {
     final normalized = stateCode.toUpperCase().trim();
     _cachedStateCode = normalized;
+    stateCodeNotifier.value = normalized;
+    _userManuallySelectedState = !autoDetected;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefSelectedStateKey, normalized);
     await prefs.setBool(_prefAutoDetectedKey, autoDetected);
+  }
+
+  String? _matchStateNameToCode(String rawState) {
+    final clean = rawState
+        .toLowerCase()
+        .replaceAll('&', 'and')
+        .replaceAll(RegExp(r'[^a-z\s]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (clean.isEmpty) return null;
+
+    const aliases = <String, String>{
+      'delhi': 'DL',
+      'nct of delhi': 'DL',
+      'new delhi': 'DL',
+      'jammu and kashmir': 'JK',
+      'andaman and nicobar islands': 'AN',
+      'andaman and nicobar': 'AN',
+      'dadra and nagar haveli and daman and diu': 'DN',
+      'dadra and nagar haveli': 'DN',
+      'daman and diu': 'DD',
+      'puducherry': 'PY',
+      'pondicherry': 'PY',
+      'odisha': 'OR',
+      'orissa': 'OR',
+      'uttaranchal': 'UK',
+      'uttarakhand': 'UK',
+      'chhattisgarh': 'CG',
+      'telangana': 'TS',
+    };
+    final aliasCode = aliases[clean];
+    if (aliasCode != null) return aliasCode;
+
+    for (final r in _rules) {
+      final normRule = r.stateName
+          .toLowerCase()
+          .replaceAll('&', 'and')
+          .replaceAll(RegExp(r'[^a-z\s]'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (normRule == clean || clean.contains(normRule) || normRule.contains(clean)) {
+        return r.stateCode;
+      }
+    }
+    return null;
+  }
+
+  Future<String> _resolveStateFromCoords(double lat, double lng) async {
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse'
+        '?format=jsonv2&lat=$lat&lon=$lng&addressdetails=1',
+      );
+      final res = await http
+          .get(uri, headers: {'User-Agent': 'TorqXAuto/1.0 (https://torqxauto.in)'})
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200 && res.body.trim().isNotEmpty) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map<String, dynamic>) {
+          final addr = decoded['address'];
+          if (addr is Map) {
+            final stateRaw = (addr['state'] ?? addr['state_district'] ?? '').toString();
+            final matched = _matchStateNameToCode(stateRaw);
+            if (matched != null) return matched;
+          }
+        }
+      }
+    } catch (_) {}
+    return _resolveStateFromLatLng(lat, lng);
+  }
+
+  /// Auto-detects user's Indian State/UT via GPS on app launch or login.
+  /// Shows last saved state immediately, then refreshes via lastKnown + fresh GPS
+  /// unless the user has manually overridden the state in this session.
+  Future<String> autoDetectStateOnLaunchOrLogin({
+    bool resetManualOverride = false,
+  }) async {
+    await initAndSync();
+    if (resetManualOverride) {
+      _userManuallySelectedState = false;
+    }
+    final saved = await getSavedStateCode();
+    if (_userManuallySelectedState) {
+      return saved;
+    }
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled()
+          .timeout(const Duration(seconds: 3));
+      if (!serviceEnabled) return saved;
+
+      var permission = await Geolocator.checkPermission()
+          .timeout(const Duration(seconds: 3));
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission()
+            .timeout(const Duration(seconds: 10));
+      }
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return saved;
+      }
+
+      Position? lastKnown;
+      try {
+        lastKnown = await Geolocator.getLastKnownPosition()
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {}
+      if (lastKnown != null && !_userManuallySelectedState) {
+        final quickCode =
+            await _resolveStateFromCoords(lastKnown.latitude, lastKnown.longitude);
+        if (!_userManuallySelectedState) {
+          await saveSelectedStateCode(quickCode, autoDetected: true);
+        }
+      }
+
+      try {
+        final fresh = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low,
+            timeLimit: Duration(seconds: 8),
+          ),
+        ).timeout(const Duration(seconds: 8));
+        if (!_userManuallySelectedState) {
+          final freshCode =
+              await _resolveStateFromCoords(fresh.latitude, fresh.longitude);
+          if (!_userManuallySelectedState) {
+            await saveSelectedStateCode(freshCode, autoDetected: true);
+            return freshCode;
+          }
+        }
+      } catch (_) {}
+    } catch (_) {}
+
+    return _cachedStateCode;
   }
 
   /// Auto-detects user's Indian State/UT via GPS once and caches it.
@@ -248,35 +393,48 @@ class OnRoadPriceService {
     final existing = prefs.getString(_prefSelectedStateKey);
     if (existing != null && existing.isNotEmpty) {
       _cachedStateCode = existing;
+      stateCodeNotifier.value = existing;
       return existing;
     }
     return detectStateWithGps(saveResult: true);
   }
 
-  /// Explicitly queries GPS (4s timeout) and resolves the Indian State/UT.
+  /// Explicitly queries GPS (8s timeout) and resolves the Indian State/UT.
   Future<String> detectStateWithGps({bool saveResult = true}) async {
-    String resolved = 'KA';
+    _userManuallySelectedState = false;
+    String resolved = _cachedStateCode;
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled()
+          .timeout(const Duration(seconds: 3));
       if (serviceEnabled) {
-        var permission = await Geolocator.checkPermission();
+        var permission = await Geolocator.checkPermission()
+            .timeout(const Duration(seconds: 3));
         if (permission == LocationPermission.denied) {
-          permission = await Geolocator.requestPermission();
+          permission = await Geolocator.requestPermission()
+              .timeout(const Duration(seconds: 10));
         }
         if (permission == LocationPermission.whileInUse ||
             permission == LocationPermission.always) {
-          final pos = await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.low,
-              timeLimit: Duration(seconds: 4),
-            ),
-          ).timeout(const Duration(seconds: 4));
-          resolved = _resolveStateFromLatLng(pos.latitude, pos.longitude);
+          Position? pos;
+          try {
+            pos = await Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(
+                accuracy: LocationAccuracy.low,
+                timeLimit: Duration(seconds: 8),
+              ),
+            ).timeout(const Duration(seconds: 8));
+          } catch (_) {
+            try {
+              pos = await Geolocator.getLastKnownPosition()
+                  .timeout(const Duration(seconds: 2));
+            } catch (_) {}
+          }
+          if (pos != null) {
+            resolved = await _resolveStateFromCoords(pos.latitude, pos.longitude);
+          }
         }
       }
-    } catch (_) {
-      resolved = 'KA';
-    }
+    } catch (_) {}
     if (saveResult) {
       await saveSelectedStateCode(resolved, autoDetected: true);
     }
