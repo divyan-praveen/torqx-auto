@@ -432,7 +432,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                 child: FilledButton.icon(
                   onPressed: onPrimary,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF111827),
+                    backgroundColor: const Color(0xFF0038A8),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -634,7 +634,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: isSelected
-                                  ? const Color(0xFF111827)
+                                  ? const Color(0xFF0038A8)
                                   : const Color(0xFFE5E7EB),
                               width: isSelected ? 1.6 : 1.0,
                             ),

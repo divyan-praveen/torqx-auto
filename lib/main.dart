@@ -48,9 +48,9 @@ class TorqXAutoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primary = Color(0xFF111827);
+    const primary = Color(0xFF0038A8);
     const accent = Color(0xFFE11D48);
-    const surface = Color(0xFFF5F6F8);
+    const surface = Color(0xFFF2F3F5);
 
     return MaterialApp(
       navigatorKey: PushNotificationService.navigatorKey,
@@ -65,7 +65,7 @@ class TorqXAutoApp extends StatelessWidget {
           seedColor: primary,
           primary: primary,
           secondary: accent,
-          surface: surface,
+          surface: Colors.white,
         ),
         scaffoldBackgroundColor: surface,
         cardColor: Colors.white,
@@ -128,32 +128,32 @@ class TorqXAutoApp extends StatelessWidget {
           ),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFE4E4E4),
-          foregroundColor: Color(0xFF111827),
+          backgroundColor: Color(0xFF0038A8),
+          foregroundColor: Colors.white,
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
-          systemOverlayStyle: SystemUiOverlayStyle.dark,
-          iconTheme: IconThemeData(color: Color(0xFF111827), size: 22),
-          actionsIconTheme: IconThemeData(color: Color(0xFF111827), size: 22),
+          systemOverlayStyle: SystemUiOverlayStyle.light,
+          iconTheme: IconThemeData(color: Colors.white, size: 22),
+          actionsIconTheme: IconThemeData(color: Colors.white, size: 22),
           titleTextStyle: TextStyle(
-            color: Color(0xFF111827),
+            color: Colors.white,
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            letterSpacing: 0.2,
+            letterSpacing: -0.2,
           ),
         ),
         tabBarTheme: const TabBarThemeData(
-          labelColor: Color(0xFF111827),
+          labelColor: Color(0xFF0038A8),
           unselectedLabelColor: Color(0xFF6B7280),
-          indicatorColor: Color(0xFF111827),
-          dividerColor: Color(0xFFD4D4D8),
+          indicatorColor: Color(0xFF0038A8),
+          dividerColor: Color(0xFFE5E7EB),
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           elevation: 3,
-          indicatorColor: const Color(0xFFE5E7EB),
+          indicatorColor: const Color(0xFFEFF6FF),
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
             final selected = states.contains(WidgetState.selected);
             return TextStyle(
@@ -336,12 +336,12 @@ class _MainShellState extends State<MainShell> {
             elevation: 3,
             indicatorColor: _currentIndex == 3
                 ? const Color(0xFFFFF1F2)
-                : const Color(0xFFE5E7EB),
+                : const Color(0xFFEFF6FF),
             labelTextStyle: WidgetStateProperty.resolveWith((states) {
               final selected = states.contains(WidgetState.selected);
               final activeColor = _currentIndex == 3
                   ? const Color(0xFFE11D48)
-                  : const Color(0xFF111827);
+                  : const Color(0xFF0038A8);
               return TextStyle(
                 fontSize: 12,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -365,16 +365,16 @@ class _MainShellState extends State<MainShell> {
             elevation: 3,
             indicatorColor: _currentIndex == 3
                 ? const Color(0xFFFFF1F2)
-                : const Color(0xFFE5E7EB),
+                : const Color(0xFFEFF6FF),
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.explore_outlined, color: Color(0xFF6B7280)),
-                selectedIcon: Icon(Icons.explore, color: Color(0xFF111827)),
+                selectedIcon: Icon(Icons.explore, color: Color(0xFF0038A8)),
                 label: 'Explore',
               ),
               NavigationDestination(
                 icon: Icon(Icons.directions_car_outlined, color: Color(0xFF6B7280)),
-                selectedIcon: Icon(Icons.directions_car, color: Color(0xFF111827)),
+                selectedIcon: Icon(Icons.directions_car, color: Color(0xFF0038A8)),
                 label: 'Used',
               ),
               NavigationDestination(
@@ -383,7 +383,7 @@ class _MainShellState extends State<MainShell> {
                   color: Color(0xFF6B7280),
                 ),
                 selectedIcon:
-                    Icon(Icons.compare_arrows, color: Color(0xFF111827)),
+                    Icon(Icons.compare_arrows, color: Color(0xFF0038A8)),
                 label: 'Compare',
               ),
               NavigationDestination(

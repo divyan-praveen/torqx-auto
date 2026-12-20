@@ -226,7 +226,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
         title: 'Filtered Vehicles',
         showBackButton: true,
@@ -248,7 +248,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                         const Icon(
                           Icons.check_rounded,
                           size: 16,
-                          color: Color(0xFF111827),
+                          color: Color(0xFF0038A8),
                         )
                       else
                         const SizedBox(width: 16),
@@ -321,9 +321,12 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: filterCount > 0
-                            ? const Color(0xFF111827)
-                            : const Color(0xFFF3F4F6),
+                            ? const Color(0xFF0038A8)
+                            : Colors.white,
                         borderRadius: BorderRadius.circular(20),
+                        border: filterCount > 0
+                            ? null
+                            : Border.all(color: const Color(0xFFE5E7EB)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -333,7 +336,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                             size: 15,
                             color: filterCount > 0
                                 ? Colors.white
-                                : const Color(0xFF111827),
+                                : const Color(0xFF374151),
                           ),
                           const SizedBox(width: 5),
                           Text(
@@ -345,7 +348,7 @@ class _FilteredVehiclesScreenState extends State<FilteredVehiclesScreen> {
                               fontWeight: FontWeight.w700,
                               color: filterCount > 0
                                   ? Colors.white
-                                  : const Color(0xFF111827),
+                                  : const Color(0xFF374151),
                             ),
                           ),
                         ],

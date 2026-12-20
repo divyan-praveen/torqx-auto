@@ -202,7 +202,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final isCars = _category == 'car';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
+      backgroundColor: const Color(0xFFF2F3F5),
       drawer: TorqXAppDrawer(onOpenSosTab: widget.onOpenSosTab),
       appBar: TorqXBrandHeader(
         showBrandLogo: true,
@@ -211,15 +211,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         trailing: Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Colors.white.withValues(alpha: 0.16),
             borderRadius: BorderRadius.circular(999),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0D000000),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -354,7 +347,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             prefixIcon: const Icon(
               Icons.search_rounded,
-              color: Color(0xFF111827),
+              color: Color(0xFF0038A8),
               size: 20,
             ),
             suffixIcon: _searchController.text.isNotEmpty
@@ -714,7 +707,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildExplorePopularFiltersSection(bool isCars) {
-    const accentColor = Color(0xFF111827);
+    const accentColor = Color(0xFF0038A8);
     final tabs = <({String label, IconData icon})>[
       (
         label: 'Body Type',
@@ -767,15 +760,15 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Icon(
                       Icons.tune_rounded,
                       size: 14,
-                      color: Color(0xFF111827),
+                      color: accentColor,
                     ),
                     SizedBox(width: 5),
                     Text(
                       'All Filters',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF111827),
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
                       ),
                     ),
                   ],
@@ -873,6 +866,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     decoration: BoxDecoration(
                       color: selected ? accentColor : Colors.white,
                       borderRadius: BorderRadius.circular(999),
+                      border: selected
+                          ? null
+                          : Border.all(color: const Color(0xFFE5E7EB)),
                     ),
                     child: Text(
                       pill,
@@ -992,13 +988,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                           PriceFormatter.formatLakhRange(
                                             item.startingPriceLakh,
                                             item.maxPriceLakh,
-                                          ),
+                                          ).replaceFirst('Rs. ', '₹'),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                             fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF4B5563),
+                                            fontWeight: FontWeight.w700,
+                                            color: accentColor,
                                           ),
                                         ),
                                       ],
@@ -1081,7 +1077,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return const SizedBox.shrink();
     }
 
-    const accentColor = Color(0xFF111827);
+    const accentColor = Color(0xFF0038A8);
     final sectionTitle = isCars ? 'Compare Cars' : 'Compare Bikes';
 
     return Padding(
@@ -1111,7 +1107,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
+                    color: accentColor,
                   ),
                 ),
               ),
@@ -1201,7 +1197,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF3F4F6),
+                                color: const Color(0xFFEFF6FF),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               alignment: Alignment.center,
@@ -1278,13 +1274,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               children: [
                 Flexible(
                   child: Text(
-                    PriceFormatter.formatLakh(m.startingPriceLakh),
+                    PriceFormatter.formatLakh(m.startingPriceLakh)
+                        .replaceFirst('Rs. ', '₹'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF111827),
+                      color: Color(0xFF0038A8),
                     ),
                   ),
                 ),
@@ -1328,7 +1325,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF111827),
+                  color: Color(0xFF0038A8),
                 ),
               ),
             ),
@@ -1720,7 +1717,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             m.bestMileageDisplay!.isNotEmpty))
                     ? Text(
                         [
-                          if (m.startingPriceLakh > 0) m.formattedPrice,
+                          if (m.startingPriceLakh > 0)
+                            m.formattedPrice.replaceFirst('Rs. ', '₹'),
                           if (m.bestMileageDisplay != null &&
                               m.bestMileageDisplay!.isNotEmpty)
                             m.bestMileageDisplay!,
@@ -1729,7 +1727,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 12.5,
-                          color: Color(0xFF4B5563),
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0038A8),
                         ),
                       )
                     : null,
@@ -1766,15 +1765,15 @@ class _CategoryPill extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF111827) : Colors.transparent,
+          color: selected ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           label,
           style: TextStyle(
             color: selected
-                ? Colors.white
-                : const Color(0xFF4B5563),
+                ? const Color(0xFF0038A8)
+                : Colors.white,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             fontSize: 13,
           ),
@@ -1812,11 +1811,11 @@ class _TabStrip extends StatelessWidget {
               duration: const Duration(milliseconds: 160),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: active ? const Color(0xFF111827) : Colors.white,
+                color: active ? const Color(0xFF0038A8) : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: active
-                      ? const Color(0xFF111827)
+                      ? const Color(0xFF0038A8)
                       : const Color(0xFFE5E7EB),
                 ),
               ),

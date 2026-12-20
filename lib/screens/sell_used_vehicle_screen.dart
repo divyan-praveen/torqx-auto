@@ -486,7 +486,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF111827),
+              backgroundColor: const Color(0xFF0038A8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
@@ -1365,7 +1365,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
         _brandCtrl.text.trim().isNotEmpty && _modelCtrl.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
         title: Text(
           widget.existingListing != null
@@ -1388,7 +1388,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
               child: FilledButton(
                 onPressed: _submitting ? null : _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF111827),
+                  backgroundColor: const Color(0xFF0038A8),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -1593,7 +1593,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                     child: FilledButton(
                       onPressed: _lookingUpPlate ? null : _autoFillFromPlate,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF111827),
+                        backgroundColor: const Color(0xFF0038A8),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -1947,16 +1947,16 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? const Color(0xFF111827) : const Color(0xFF374151),
+                        color: selected ? const Color(0xFF0038A8) : const Color(0xFF374151),
                       ),
                     ),
                     selected: selected,
                     showCheckmark: true,
-                    checkmarkColor: const Color(0xFF111827),
-                    selectedColor: const Color(0xFFEEF2FF),
-                    backgroundColor: const Color(0xFFF8FAFC),
+                    checkmarkColor: const Color(0xFF0038A8),
+                    selectedColor: const Color(0xFFEFF6FF),
+                    backgroundColor: Colors.white,
                     side: BorderSide(
-                      color: selected ? const Color(0xFF111827) : const Color(0xFFE2E8F0),
+                      color: selected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
@@ -2212,11 +2212,11 @@ class _PostingAsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFFF3F4F6) : const Color(0xFFF9FAFB),
+      color: selected ? const Color(0xFFEFF6FF) : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: selected ? const Color(0xFF111827) : const Color(0xFFE5E7EB),
+          color: selected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -2231,7 +2231,7 @@ class _PostingAsTile extends StatelessWidget {
               Icon(
                 icon,
                 size: 18,
-                color: selected ? const Color(0xFF111827) : const Color(0xFF4B5563),
+                color: selected ? const Color(0xFF0038A8) : const Color(0xFF4B5563),
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -2242,7 +2242,7 @@ class _PostingAsTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: selected ? const Color(0xFF111827) : const Color(0xFF1F2937),
+                    color: selected ? const Color(0xFF0038A8) : const Color(0xFF1F2937),
                   ),
                 ),
               ),

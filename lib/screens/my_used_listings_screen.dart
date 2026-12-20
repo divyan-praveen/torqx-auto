@@ -153,7 +153,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                     child: FilledButton(
                       onPressed: () => Navigator.of(ctx).pop(true),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF111827),
+                        backgroundColor: const Color(0xFF0038A8),
                         minimumSize: const Size.fromHeight(44),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -210,7 +210,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                 child: FilledButton(
                   onPressed: () => Navigator.of(ctx).pop('torqx_auto'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF111827),
+                    backgroundColor: const Color(0xFF0038A8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -225,8 +225,8 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(ctx).pop('other'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF111827),
-                    side: const BorderSide(color: Color(0xFF111827)),
+                    foregroundColor: const Color(0xFF0038A8),
+                    side: const BorderSide(color: Color(0xFF0038A8)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -379,7 +379,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                 MaterialPageRoute(builder: (_) => const DealerPortalScreen()),
               );
             },
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFF111827)),
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
             icon: const Icon(Icons.storefront_outlined, size: 18),
             label: const Text('Dealer Portal'),
           ),
@@ -387,13 +387,13 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          labelColor: const Color(0xFF111827),
-          unselectedLabelColor: const Color(0xFF6B7280),
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
           labelStyle: const TextStyle(fontWeight: FontWeight.w700),
           unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-          indicatorColor: const Color(0xFF111827),
+          indicatorColor: Colors.white,
           indicatorWeight: 2.5,
-          dividerColor: const Color(0xFFD4D4D8),
+          dividerColor: Colors.white24,
           tabs: [
             Tab(text: 'Active (${active.length})'),
             Tab(text: 'Expiring Soon (${expiring.length})'),

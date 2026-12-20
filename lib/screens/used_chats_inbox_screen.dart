@@ -139,7 +139,7 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
         title: const Text(
           'Marketplace Inbox',
@@ -345,7 +345,7 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
               trailing: unread > 0
                   ? CircleAvatar(
                       radius: 11,
-                      backgroundColor: const Color(0xFF111827),
+                      backgroundColor: const Color(0xFF0038A8),
                       child: Text(
                         '$unread',
                         style: const TextStyle(

@@ -341,7 +341,7 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFF111827), width: 1.2),
+                borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
               ),
             ),
           ),
@@ -395,7 +395,7 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
                 child: FloatingActionButton.small(
                   heroTag: 'my_gps_btn',
                   backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF111827),
+                  foregroundColor: const Color(0xFF0038A8),
                   onPressed: _locatingGps ? null : _recenterToGps,
                   tooltip: 'My GPS',
                   child: _locatingGps
@@ -424,7 +424,7 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
                             dense: true,
                             leading: const Icon(
                               Icons.place_outlined,
-                              color: Color(0xFF111827),
+                              color: Color(0xFF0038A8),
                               size: 20,
                             ),
                             title: Text(
@@ -492,7 +492,7 @@ class _LocationPickerMapSheetState extends State<LocationPickerMapSheet> {
                     );
                   },
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF111827),
+                    backgroundColor: const Color(0xFF0038A8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),

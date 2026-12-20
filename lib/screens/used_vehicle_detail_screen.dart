@@ -310,13 +310,13 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
         centerTitle: false,
         title: Text(
           'Used ${item.brand} ${item.modelName}',
           style: const TextStyle(
-            color: Color(0xFF111827),
+            color: Colors.white,
             fontSize: 17,
             fontWeight: FontWeight.w700,
           ),
@@ -355,8 +355,9 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF111827),
-                          side: const BorderSide(color: Color(0xFF111827), width: 1.3),
+                          foregroundColor: const Color(0xFF0038A8),
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0xFF0038A8), width: 1.3),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
@@ -379,7 +380,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF111827),
+                          backgroundColor: const Color(0xFF0038A8),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -396,6 +397,9 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         icon: const Icon(Icons.local_offer_outlined, size: 18),
                         label: const Text('Make an Offer'),
                         style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0038A8),
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
@@ -409,7 +413,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                         label: const Text('Chat with Seller'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF111827),
+                          backgroundColor: const Color(0xFF0038A8),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
@@ -854,8 +858,8 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         CircleMarker(
                           point: LatLng(lat, lng),
                           radius: 38,
-                          color: const Color(0xFF111827).withValues(alpha: 0.12),
-                          borderColor: const Color(0xFF111827).withValues(alpha: 0.40),
+                          color: const Color(0xFF0038A8).withValues(alpha: 0.14),
+                          borderColor: const Color(0xFF0038A8).withValues(alpha: 0.45),
                           borderStrokeWidth: 1.5,
                         ),
                       ],

@@ -60,7 +60,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: const TorqXBrandHeader(
         title: 'Brands',
         showBackButton: true,
@@ -79,7 +79,7 @@ class _BrandExplorerScreenState extends State<BrandExplorerScreen> {
                     onChanged: _filter,
                     decoration: InputDecoration(
                       hintText: 'Search',
-                      prefixIcon: const Icon(Icons.search, color: Color(0xFF111827)),
+                      prefixIcon: const Icon(Icons.search, color: Color(0xFF0038A8)),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.close, size: 18),
@@ -247,7 +247,7 @@ class _BrandModelsScreenState extends State<BrandModelsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
         title: widget.brand.brand,
         showBackButton: true,

@@ -256,7 +256,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
       required VoidCallback onTap,
     }) {
       return Material(
-        color: isSelected ? const Color(0xFFF3F4F6) : Colors.white,
+        color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -266,7 +266,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isSelected ? const Color(0xFF111827) : const Color(0xFFE5E7EB),
+                color: isSelected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
                 width: isSelected ? 1.5 : 1,
               ),
             ),
@@ -313,7 +313,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                       ? Icons.check_circle_rounded
                       : Icons.radio_button_unchecked_rounded,
                   size: 20,
-                  color: isSelected ? const Color(0xFF111827) : const Color(0xFFD1D5DB),
+                  color: isSelected ? const Color(0xFF0038A8) : const Color(0xFFD1D5DB),
                 ),
               ],
             ),
@@ -640,11 +640,11 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
     final fabLabel = isBike ? 'Sell Bike' : 'Sell Car';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       child: Scaffold(
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _openSellVehicle,
-          backgroundColor: const Color(0xFF111827),
+          backgroundColor: const Color(0xFF0038A8),
           foregroundColor: Colors.white,
           icon: const Icon(Icons.add_rounded),
           label: Text(
@@ -655,7 +655,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
         body: Column(
           children: [
             Container(
-              color: const Color(0xFFE4E4E4),
+              color: const Color(0xFF0038A8),
               child: SafeArea(
                 bottom: false,
                 child: SizedBox(
@@ -670,20 +670,20 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 19,
-                              color: Color(0xFF111827),
+                              color: Colors.white,
                             ),
                           ),
                         ),
                         IconButton(
                           tooltip: 'My Listings',
                           onPressed: _openMyListings,
-                          color: const Color(0xFF111827),
+                          color: Colors.white,
                           icon: const Icon(Icons.inventory_2_outlined),
                         ),
                         IconButton(
                           tooltip: 'Inbox',
                           onPressed: _openInbox,
-                          color: const Color(0xFF111827),
+                          color: Colors.white,
                           icon: Badge(
                             isLabelVisible: _unreadCount > 0,
                             label: Text('$_unreadCount'),
@@ -743,7 +743,7 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: Color(0xFF111827), width: 1.2),
+                            borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
                           ),
                         ),
                       ),
@@ -1348,7 +1348,7 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isSelected
-                    ? const Color(0xFF111827)
+                    ? const Color(0xFF0038A8)
                     : const Color(0xFFE5E7EB),
                 width: isSelected ? 1.5 : 1,
               ),
@@ -1360,7 +1360,7 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
                   icon,
                   size: 15,
                   color: isSelected
-                      ? const Color(0xFF111827)
+                      ? const Color(0xFF0038A8)
                       : const Color(0xFF4B5563),
                 ),
                 const SizedBox(width: 5),
@@ -1372,7 +1372,9 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                      color: const Color(0xFF111827),
+                      color: isSelected
+                          ? const Color(0xFF0038A8)
+                          : const Color(0xFF111827),
                     ),
                   ),
                 ),
@@ -1390,7 +1392,7 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: isSelected ? const Color(0xFFF3F4F6) : Colors.white,
+      color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -1400,7 +1402,7 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isSelected ? const Color(0xFF111827) : const Color(0xFFE5E7EB),
+              color: isSelected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
               width: isSelected ? 1.5 : 1,
             ),
           ),
@@ -1412,7 +1414,9 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                    color: const Color(0xFF111827),
+                    color: isSelected
+                        ? const Color(0xFF0038A8)
+                        : const Color(0xFF111827),
                   ),
                 ),
               ),
@@ -1421,7 +1425,7 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked_rounded,
                 size: 20,
-                color: isSelected ? const Color(0xFF111827) : const Color(0xFFD1D5DB),
+                color: isSelected ? const Color(0xFF0038A8) : const Color(0xFFD1D5DB),
               ),
             ],
           ),
@@ -1643,7 +1647,7 @@ class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
                   );
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF111827),
+                  backgroundColor: const Color(0xFF0038A8),
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

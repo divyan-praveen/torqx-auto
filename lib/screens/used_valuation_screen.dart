@@ -549,10 +549,8 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
     final years = List.generate(32, (i) => 2026 - i); // 2026 down to 1995
 
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFE4E4E4),
-        foregroundColor: const Color(0xFF111827),
         title: const Text('Used Vehicle Valuation'),
       ),
       body: ListView(
@@ -568,12 +566,12 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF1F2937), Color(0xFF111827)],
+                  colors: [Color(0xFF0047CC), Color(0xFF0038A8)],
                 ),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF111827).withValues(alpha: 0.22),
+                    color: const Color(0xFF0038A8).withValues(alpha: 0.22),
                     blurRadius: 16,
                     offset: const Offset(0, 6),
                   ),
@@ -672,7 +670,7 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                                 ? null
                                 : _autoFillFromPlate,
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF111827),
+                          backgroundColor: const Color(0xFF0038A8),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           shape: RoundedRectangleBorder(
@@ -966,16 +964,16 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                     return ChoiceChip(
                       label: Text(label, style: const TextStyle(fontSize: 12)),
                       selected: active,
-                      selectedColor: const Color(0xFFEEF2FF),
-                      backgroundColor: const Color(0xFFF8FAFC),
+                      selectedColor: const Color(0xFFEFF6FF),
+                      backgroundColor: Colors.white,
                       labelStyle: TextStyle(
-                        color: active ? const Color(0xFF111827) : const Color(0xFF374151),
+                        color: active ? const Color(0xFF0038A8) : const Color(0xFF374151),
                         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                         side: BorderSide(
-                          color: active ? const Color(0xFF111827) : const Color(0xFFE2E8F0),
+                          color: active ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
                         ),
                       ),
                       onSelected: (_) => setState(() {
@@ -1013,13 +1011,13 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: _ownerNumber == entry.$1
-                                    ? const Color(0xFF111827)
-                                    : const Color(0xFFF8FAFC),
+                                    ? const Color(0xFF0038A8)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: _ownerNumber == entry.$1
-                                      ? const Color(0xFF111827)
-                                      : const Color(0xFFE2E8F0),
+                                      ? const Color(0xFF0038A8)
+                                      : const Color(0xFFE5E7EB),
                                 ),
                               ),
                               child: Text(
@@ -1057,16 +1055,16 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                     return ChoiceChip(
                       label: Text(fuel, style: const TextStyle(fontSize: 12)),
                       selected: active,
-                      selectedColor: const Color(0xFFEEF2FF),
-                      backgroundColor: const Color(0xFFF8FAFC),
+                      selectedColor: const Color(0xFFEFF6FF),
+                      backgroundColor: Colors.white,
                       labelStyle: TextStyle(
-                        color: active ? const Color(0xFF111827) : const Color(0xFF374151),
+                        color: active ? const Color(0xFF0038A8) : const Color(0xFF374151),
                         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                         side: BorderSide(
-                          color: active ? const Color(0xFF111827) : const Color(0xFFE2E8F0),
+                          color: active ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
                         ),
                       ),
                       onSelected: (_) => setState(() => _fuelType = fuel),
@@ -1091,17 +1089,17 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                     return FilterChip(
                       label: Text(feat, style: const TextStyle(fontSize: 12)),
                       selected: selected,
-                      checkmarkColor: const Color(0xFF111827),
-                      selectedColor: const Color(0xFFEEF2FF),
-                      backgroundColor: const Color(0xFFF8FAFC),
+                      checkmarkColor: const Color(0xFF0038A8),
+                      selectedColor: const Color(0xFFEFF6FF),
+                      backgroundColor: Colors.white,
                       labelStyle: TextStyle(
-                        color: selected ? const Color(0xFF111827) : const Color(0xFF374151),
+                        color: selected ? const Color(0xFF0038A8) : const Color(0xFF374151),
                         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                         side: BorderSide(
-                          color: selected ? const Color(0xFF111827) : const Color(0xFFE2E8F0),
+                          color: selected ? const Color(0xFF0038A8) : const Color(0xFFE5E7EB),
                         ),
                       ),
                       onSelected: (val) => setState(() {

@@ -301,10 +301,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         : 'U';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFE4E4E4),
-        foregroundColor: const Color(0xFF111827),
         title: const Text('My Profile'),
       ),
       body: _loading
@@ -514,7 +512,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 child: FilledButton(
                                   onPressed: _saving ? null : _saveProfile,
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF111827),
+                                    backgroundColor: const Color(0xFF0038A8),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(16),
                                     ),
@@ -629,7 +627,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF111827), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
       ),
     );
   }

@@ -135,7 +135,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
             children: [
               Container(
                 width: double.infinity,
-                color: const Color(0xFF111827),
+                color: const Color(0xFF0038A8),
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
                 child: SafeArea(
                   bottom: false,
@@ -160,7 +160,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                               Text(
                                 user.email,
                                 style: const TextStyle(
-                                  color: Color(0xFFD1D5DB),
+                                  color: Color(0xFFDBEAFE),
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -217,7 +217,7 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                               },
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF111827),
+                                foregroundColor: const Color(0xFF0038A8),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),

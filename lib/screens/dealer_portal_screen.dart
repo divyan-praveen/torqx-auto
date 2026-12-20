@@ -902,7 +902,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         }
                       }
                     },
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111827)),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
                     child: const Text('Save Dealership'),
                   ),
                 ],
@@ -1208,7 +1208,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         }
                       }
                     },
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111827)),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
                     child: const Text('Save Branch'),
                   ),
                 ],
@@ -1444,7 +1444,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
           FilledButton(
             onPressed: _registering ? null : _registerDealership,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF111827),
+              backgroundColor: const Color(0xFF0038A8),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: _registering
@@ -1523,7 +1523,7 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                         initialBranchId: _branches.isNotEmpty ? _branches.first.id : null,
                       ),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF111827),
+                        backgroundColor: const Color(0xFF0038A8),
                       ),
                       icon: const Icon(Icons.add_rounded, size: 18),
                       label: const Text('List Vehicle'),
@@ -1714,10 +1714,8 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFE4E4E4),
-        foregroundColor: const Color(0xFF111827),
         title: Text(
           _dealer?.dealershipName ?? widget.dealerName ?? 'Dealer Storefront',
           style: const TextStyle(fontWeight: FontWeight.w800),

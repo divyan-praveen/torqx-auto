@@ -19,7 +19,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
     this.trailing,
   });
 
-  static const Color brandNavy = Color(0xFFF5F6F8);
+  static const Color brandNavy = Color(0xFF0038A8);
   static const double barHeight = 56.0;
 
   @override
@@ -29,7 +29,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final canBack = showBackButton;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       child: Material(
         color: brandNavy,
         child: SafeArea(
@@ -45,7 +45,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                     onPressed: onBack ?? () => Navigator.of(context).maybePop(),
                     icon: const Icon(
                       Icons.arrow_back_rounded,
-                      color: Color(0xFF111827),
+                      color: Colors.white,
                       size: 22,
                     ),
                     padding: EdgeInsets.zero,
@@ -63,7 +63,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                       onPressed: () => Scaffold.of(btnCtx).openDrawer(),
                       icon: const Icon(
                         Icons.menu_rounded,
-                        color: Color(0xFF111827),
+                        color: Colors.white,
                         size: 26,
                       ),
                       padding: EdgeInsets.zero,
@@ -89,7 +89,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                       alignment: Alignment.center,
                       child: const Icon(
                         Icons.directions_car_filled_rounded,
-                        color: Color(0xFF111827),
+                        color: Color(0xFF0038A8),
                         size: 22,
                       ),
                     ),
@@ -105,7 +105,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                             TextSpan(
                               text: 'Tor',
                               style: TextStyle(
-                                color: Color(0xFF111827),
+                                color: Colors.white,
                                 fontSize: 19,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.4,
@@ -125,7 +125,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                             TextSpan(
                               text: 'x',
                               style: TextStyle(
-                                color: Color(0xFF111827),
+                                color: Colors.white,
                                 fontSize: 19,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.4,
@@ -138,7 +138,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                       const Text(
                         'auto',
                         style: TextStyle(
-                          color: Color(0xFF6B7280),
+                          color: Color(0xFFBFDBFE),
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 1.2,
@@ -155,7 +155,7 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Color(0xFF111827),
+                        color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),

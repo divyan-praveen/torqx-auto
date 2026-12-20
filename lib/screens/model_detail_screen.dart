@@ -1394,7 +1394,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         min: 10,
                         max: 60,
                         divisions: 10,
-                        activeColor: const Color(0xFF111827),
+                        activeColor: const Color(0xFF0038A8),
                         onChanged: (v) =>
                             setModalState(() => downPaymentPct = v),
                       ),
@@ -1411,7 +1411,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         min: 7.0,
                         max: 15.0,
                         divisions: 16,
-                        activeColor: const Color(0xFF111827),
+                        activeColor: const Color(0xFF0038A8),
                         onChanged: (v) => setModalState(() => interestRate = v),
                       ),
                       Text(
@@ -1427,7 +1427,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         min: 12,
                         max: 84,
                         divisions: 6,
-                        activeColor: const Color(0xFF111827),
+                        activeColor: const Color(0xFF0038A8),
                         onChanged: (v) =>
                             setModalState(() => tenureMonths = v.round()),
                       ),
@@ -1451,13 +1451,13 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         : null;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
         title: model?.displayTitle ?? 'Vehicle Details',
         showBackButton: true,
         trailing: model != null
             ? IconButton(
-                icon: const Icon(Icons.share_outlined, color: Color(0xFF111827)),
+                icon: const Icon(Icons.share_outlined, color: Colors.white),
                 onPressed: () {
                   final pricePart = model.startingPriceLakh > 0
                       ? ' (${model.formattedPrice})'
@@ -2904,9 +2904,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   ),
                   label: Text(_showAllVariants ? 'Show Less' : 'View More'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF111827),
-                    backgroundColor: const Color(0xFFF9FAFB),
-                    side: const BorderSide(color: Color(0xFFE5E7EB)),
+                    foregroundColor: const Color(0xFF0038A8),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(999),
                     ),
@@ -3247,8 +3247,9 @@ class _NextMoveRow extends StatelessWidget {
           OutlinedButton(
             onPressed: onPressed,
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF111827),
-              side: const BorderSide(color: Color(0xFF111827), width: 1.2),
+              foregroundColor: const Color(0xFF0038A8),
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),

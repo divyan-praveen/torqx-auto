@@ -247,7 +247,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
           if (widget.isSeller)
             TextButton.icon(
               onPressed: _sharePhone,
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFF111827)),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               icon: const Icon(Icons.call_outlined, size: 18),
               label: const Text('Share My Number'),
             ),
@@ -296,7 +296,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
                               decoration: BoxDecoration(
                                 color: m.messageType == 'offer'
                                     ? const Color(0xFFFEF3C7)
-                                    : (isMe ? const Color(0xFF111827) : Colors.white),
+                                    : (isMe ? const Color(0xFF0038A8) : Colors.white),
                                 borderRadius: BorderRadius.circular(14),
                                 border: m.messageType == 'offer'
                                     ? Border.all(color: const Color(0xFFF59E0B))
@@ -402,7 +402,7 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     onPressed: _sending ? null : () => _send(_msgCtrl.text),
-                    style: IconButton.styleFrom(backgroundColor: const Color(0xFF111827)),
+                    style: IconButton.styleFrom(backgroundColor: const Color(0xFF0038A8)),
                     icon: const Icon(Icons.send_rounded, color: Colors.white),
                   ),
                 ],

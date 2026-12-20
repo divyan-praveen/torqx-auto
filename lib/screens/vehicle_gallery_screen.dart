@@ -75,7 +75,7 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
         title: '${widget.model.displayTitle} Gallery',
         showBackButton: true,
@@ -86,13 +86,13 @@ class _VehicleGalleryScreenState extends State<VehicleGalleryScreen>
             color: Colors.white,
             child: TabBar(
               controller: _tabController,
-              labelColor: const Color(0xFF0F172A),
+              labelColor: const Color(0xFF0038A8),
               unselectedLabelColor: Colors.grey.shade600,
               labelStyle: const TextStyle(
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
               ),
-              indicatorColor: const Color(0xFFE11D48),
+              indicatorColor: const Color(0xFF0038A8),
               indicatorWeight: 3,
               tabs: const [
                 Tab(text: 'IMAGES'),

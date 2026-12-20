@@ -734,7 +734,7 @@ class _CompareScreenState extends State<CompareScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E4E4),
+      backgroundColor: const Color(0xFFF2F3F5),
       appBar: TorqXBrandHeader(
         title: 'Compare Vehicles',
         showBackButton: widget.showBackButton,
@@ -1558,8 +1558,11 @@ class _VariantFilterChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF111827) : const Color(0xFFF1F5F9),
+          color: active ? const Color(0xFF0038A8) : Colors.white,
           borderRadius: BorderRadius.circular(18),
+          border: active
+              ? null
+              : Border.all(color: const Color(0xFFE5E7EB)),
         ),
         child: Text(
           label,
