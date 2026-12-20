@@ -289,8 +289,8 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
                     formatUsedRupees(t.askingPrice),
                     style: const TextStyle(
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF111827),
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0038A8),
                     ),
                   ),
                 ],
@@ -305,7 +305,7 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
                           color: isSeller
-                              ? const Color(0xFFF3F4F6)
+                              ? const Color(0xFFEFF6FF)
                               : const Color(0xFFDCFCE7),
                           borderRadius: BorderRadius.circular(99),
                         ),
@@ -315,8 +315,8 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                             color: isSeller
-                                ? const Color(0xFF1F2937)
-                                : const Color(0xFF166534),
+                                ? const Color(0xFF0038A8)
+                                : const Color(0xFF15803D),
                           ),
                         ),
                       ),

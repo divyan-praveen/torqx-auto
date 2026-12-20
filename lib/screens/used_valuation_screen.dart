@@ -898,7 +898,7 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                   ],
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    labelText: 'Ex-Showroom Price (Rs. Lakh)',
+                    labelText: 'Ex-Showroom Price (₹ Lakh)',
                     hintText: 'e.g. 10.50',
                     suffixText: 'Lakh',
                     filled: true,
@@ -1177,7 +1177,7 @@ class _SegmentPill extends StatelessWidget {
         child: Container(
           height: 40,
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF111827) : Colors.transparent,
+            color: selected ? const Color(0xFF0038A8) : Colors.transparent,
             borderRadius: BorderRadius.circular(11),
           ),
           child: Row(
