@@ -1728,10 +1728,29 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (_dealer == null && _selectedBranchId == null) {
+      final cached = await UsedMarketplaceService.instance
+          .getCachedDealerStorefrontFromDisk(widget.dealerId);
+      if (cached != null && mounted) {
+        setState(() {
+          _dealer = cached.dealer;
+          _branches = cached.branches;
+          _listings = cached.listings;
+          _loading = false;
+          _error = null;
+        });
+      } else if (mounted) {
+        setState(() {
+          _loading = true;
+          _error = null;
+        });
+      }
+    } else if (_dealer == null && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final res = await UsedMarketplaceService.instance.fetchDealerStorefront(
         widget.dealerId,
@@ -1743,12 +1762,15 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
           _branches = res.branches;
           _listings = res.listings;
           _loading = false;
+          _error = null;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString().replaceFirst('Exception: ', '');
+          if (_dealer == null) {
+            _error = e.toString().replaceFirst('Exception: ', '');
+          }
           _loading = false;
         });
       }

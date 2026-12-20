@@ -103,6 +103,7 @@ class LocalApiCacheService {
       'dealer_portal_',
       'my_listings_',
       'chats_inbox_',
+      'chat_thread_',
       'user_profile_',
     ];
     for (final prefix in userPrefixes) {

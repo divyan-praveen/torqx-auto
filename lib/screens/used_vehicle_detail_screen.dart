@@ -63,7 +63,19 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
   }
 
   Future<void> _load({bool silent = false}) async {
-    if (!silent || _listing == null) {
+    final cached = await UsedMarketplaceService.instance
+        .getCachedListingDetailFromDisk(widget.listingId);
+    if (cached != null && mounted) {
+      final totalSlides = cached.photoUrls.isNotEmpty ? cached.photoUrls.length + 1 : 0;
+      if (totalSlides > 1 && _carouselController == null) {
+        _carouselController = PageController(initialPage: totalSlides * 1000);
+      }
+      setState(() {
+        _listing = cached;
+        _loading = false;
+        _error = null;
+      });
+    } else if ((!silent || _listing == null) && mounted) {
       setState(() {
         _loading = true;
         _error = null;

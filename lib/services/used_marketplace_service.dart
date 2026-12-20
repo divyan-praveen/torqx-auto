@@ -216,6 +216,18 @@ class UsedMarketplaceService {
         .toList();
   }
 
+  Future<UsedVehicleListing?> getCachedListingDetailFromDisk(int id) async {
+    try {
+      final raw = await LocalApiCacheService.instance.getCached('used_detail_$id');
+      if (raw == null || raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      return UsedVehicleListing.fromJson(decoded);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<UsedVehicleListing> fetchListingDetail(int id) async {
     final res = await _getWithEdgeRetry(
       Uri.parse('${ApiConfig.baseUrl}/used-vehicles/$id'),
@@ -225,7 +237,12 @@ class UsedMarketplaceService {
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load listing details');
     }
-    return UsedVehicleListing.fromJson(data['listing'] as Map<String, dynamic>);
+    final listingMap = data['listing'] as Map<String, dynamic>;
+    await LocalApiCacheService.instance.putCached(
+      'used_detail_$id',
+      jsonEncode(listingMap),
+    );
+    return UsedVehicleListing.fromJson(listingMap);
   }
 
   Future<List<UsedVehicleListing>?> getCachedMyListingsFromDisk() async {
@@ -760,6 +777,28 @@ class UsedMarketplaceService {
     } catch (_) {}
   }
 
+  Future<({DealerProfile dealer, List<DealerBranch> branches, List<UsedVehicleListing> listings})?>
+      getCachedDealerStorefrontFromDisk(int dealerId) async {
+    try {
+      final raw = await LocalApiCacheService.instance
+          .getCached('dealer_storefront_$dealerId');
+      if (raw == null || raw.trim().isEmpty) return null;
+      final data = jsonDecode(raw);
+      if (data is! Map<String, dynamic>) return null;
+      return (
+        dealer: DealerProfile.fromJson(data['dealer'] as Map<String, dynamic>),
+        branches: ((data['branches'] as List?) ?? [])
+            .map((e) => DealerBranch.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        listings: ((data['listings'] as List?) ?? [])
+            .map((e) => UsedVehicleListing.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<({DealerProfile dealer, List<DealerBranch> branches, List<UsedVehicleListing> listings})>
       fetchDealerStorefront(int dealerId, {int? branchId}) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/dealers/$dealerId/storefront').replace(
@@ -769,6 +808,12 @@ class UsedMarketplaceService {
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load storefront');
+    }
+    if (branchId == null) {
+      await LocalApiCacheService.instance.putCached(
+        'dealer_storefront_$dealerId',
+        jsonEncode(data),
+      );
     }
     return (
       dealer: DealerProfile.fromJson(data['dealer'] as Map<String, dynamic>),
@@ -862,6 +907,22 @@ class UsedMarketplaceService {
     );
   }
 
+  Future<List<UsedChatMessage>?> getCachedChatMessagesFromDisk(int chatId) async {
+    try {
+      final raw = await LocalApiCacheService.instance
+          .getCached('chat_thread_$chatId');
+      if (raw == null || raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return decoded
+          .whereType<Map>()
+          .map((e) => UsedChatMessage.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<UsedChatMessage>> fetchChatMessages(int chatId, {int afterId = 0}) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/used-chats/$chatId/messages')
         .replace(queryParameters: {'after_id': '$afterId'});
@@ -873,7 +934,14 @@ class UsedMarketplaceService {
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load messages');
     }
-    return ((data['messages'] as List?) ?? [])
+    final rawMessages = (data['messages'] as List?) ?? [];
+    if (afterId == 0) {
+      await LocalApiCacheService.instance.putCached(
+        'chat_thread_$chatId',
+        jsonEncode(rawMessages),
+      );
+    }
+    return rawMessages
         .map((e) => UsedChatMessage.fromJson(e as Map<String, dynamic>))
         .toList();
   }

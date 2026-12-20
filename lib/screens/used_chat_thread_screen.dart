@@ -73,6 +73,15 @@ class _UsedChatThreadScreenState extends State<UsedChatThreadScreen> {
   Future<void> _init() async {
     final user = await AuthService.instance.getUser();
     _myUserId = user?.id;
+    final cached = await UsedMarketplaceService.instance
+        .getCachedChatMessagesFromDisk(widget.chatId);
+    if (cached != null && cached.isNotEmpty && mounted) {
+      setState(() {
+        _upsertMessages(cached);
+        _loading = false;
+      });
+      _scrollToBottom();
+    }
     await _fetchMessages(initial: true);
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) => _fetchMessages());
   }
