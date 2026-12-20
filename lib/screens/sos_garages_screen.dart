@@ -57,14 +57,28 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
   }
 
   Future<void> _loadGarages() async {
-    setState(() {
-      _loading = true;
-      _activeRoutePoints = const [];
-      _selectedGarageId = null;
-      _pinnedTopGarageId = null;
-    });
+    if (_result == null) {
+      final cached = await GarageFinderService.instance.getCachedNearbyGarages();
+      if (cached != null && mounted) {
+        setState(() {
+          _result = cached;
+          _loading = false;
+        });
+      } else if (mounted) {
+        setState(() {
+          _loading = true;
+          _activeRoutePoints = const [];
+          _selectedGarageId = null;
+          _pinnedTopGarageId = null;
+        });
+      }
+    }
     final res = await GarageFinderService.instance.findNearbyGarages();
     if (!mounted) return;
+    if (res.hasError && (_result?.garages.isNotEmpty ?? false)) {
+      setState(() => _loading = false);
+      return;
+    }
     setState(() {
       _result = res;
       _loading = false;

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import 'garage_finder_service.dart';
+import 'local_api_cache_service.dart';
 
 class EvChargingStation {
   final String id;
@@ -83,6 +84,25 @@ class EvChargingStation {
       source: (map['source'] ?? 'manual').toString(),
     );
   }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'name': name,
+        'operator': operatorName,
+        'address': address,
+        'latitude': latitude,
+        'longitude': longitude,
+        'distance_km': distanceKm,
+        'distance_type': distanceType,
+        'connector_types': connectorTypes,
+        'power_kw': powerKw,
+        'power_kw_display': powerKwDisplay,
+        'vehicle_types': vehicleTypes,
+        'is_24x7': is24x7,
+        'is_govt': isGovt,
+        'charger_codes': chargerCodes,
+        'source': source,
+      };
 
   bool get isFastDc {
     if (powerKw != null && powerKw! >= 20) return true;
@@ -284,6 +304,75 @@ class EvChargingService {
     );
     if (stations.isNotEmpty) {
       _lastSuccessfulStations = stations;
+      LocalApiCacheService.instance.putCached(
+        'ev_nearby',
+        jsonEncode(stations.map((s) => s.toMap()).toList()),
+      );
+    }
+  }
+
+  Future<EvChargingResult?> getCachedNearbyStations() async {
+    try {
+      final raw = await LocalApiCacheService.instance.getCached('ev_nearby');
+      if (raw == null || raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      final stations = decoded
+          .whereType<Map>()
+          .map((e) => EvChargingStation.fromMap(Map<String, dynamic>.from(e)))
+          .where((s) => s.latitude != 0 && s.longitude != 0)
+          .toList();
+      if (stations.isEmpty) return null;
+
+      Position? pos;
+      try {
+        pos = await Geolocator.getLastKnownPosition()
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {}
+
+      final List<EvChargingStation> sorted = pos == null
+          ? stations
+          : (stations.map((s) {
+              final km = Geolocator.distanceBetween(
+                    pos!.latitude,
+                    pos.longitude,
+                    s.latitude,
+                    s.longitude,
+                  ) /
+                  1000.0;
+              return EvChargingStation(
+                id: s.id,
+                name: s.name,
+                operatorName: s.operatorName,
+                address: s.address,
+                latitude: s.latitude,
+                longitude: s.longitude,
+                distanceKm: km,
+                distanceType: 'haversine',
+                connectorTypes: s.connectorTypes,
+                powerKw: s.powerKw,
+                powerKwDisplay: s.powerKwDisplay,
+                vehicleTypes: s.vehicleTypes,
+                is24x7: s.is24x7,
+                isGovt: s.isGovt,
+                chargerCodes: s.chargerCodes,
+                source: s.source,
+              );
+            }).toList()
+              ..sort(
+                (a, b) => (a.distanceKm ?? 9999).compareTo(b.distanceKm ?? 9999),
+              ));
+
+      return EvChargingResult(
+        stations: sorted,
+        usedGps: pos != null,
+        locationStatus: GarageLocationStatus.ready,
+        locationNote: 'Showing saved stations...',
+        userLat: pos?.latitude ?? stations.first.latitude,
+        userLng: pos?.longitude ?? stations.first.longitude,
+      );
+    } catch (_) {
+      return null;
     }
   }
 

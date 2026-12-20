@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../models/used_marketplace_models.dart';
 import 'auth_service.dart';
+import 'local_api_cache_service.dart';
 
 typedef MyDealershipBundle = ({
   DealerProfile? dealer,
@@ -38,6 +39,9 @@ class UsedMarketplaceService {
   void invalidateListingsCache() {
     _listingsCache.clear();
     _myListingsCache = null;
+    LocalApiCacheService.instance.invalidatePrefix('my_listings_');
+    LocalApiCacheService.instance.invalidatePrefix('used_feed_');
+    LocalApiCacheService.instance.invalidatePrefix('dealer_portal_');
   }
 
   String _diskFeedKey(String? category) {
@@ -64,8 +68,24 @@ class UsedMarketplaceService {
     return null;
   }
 
-  Future<List<UsedVehicleListing>> getCachedFeedFromDisk(String category) async {
+  Future<List<UsedVehicleListing>> getCachedFeedFromDisk(
+    String category, {
+    String city = 'All India',
+  }) async {
     try {
+      final normCat = category == 'bike' ? 'bike' : 'car';
+      final normCity = city.trim().isEmpty ? 'All India' : city.trim();
+      final sqliteRaw = await LocalApiCacheService.instance
+          .getCached('used_feed_${normCat}_$normCity');
+      if (sqliteRaw != null && sqliteRaw.trim().isNotEmpty) {
+        final decoded = jsonDecode(sqliteRaw);
+        if (decoded is List) {
+          return decoded
+              .whereType<Map>()
+              .map((e) => UsedVehicleListing.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+        }
+      }
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_diskFeedKey(category));
       if (raw == null || raw.trim().isEmpty) return const [];
@@ -141,8 +161,7 @@ class UsedMarketplaceService {
     final items = list.map((e) => UsedVehicleListing.fromJson(e as Map<String, dynamic>)).toList();
     _listingsCache[cacheKey] = _CachedListings(items: items, fetchedAt: DateTime.now());
 
-    final isDefaultFeed = (city == null || city.isEmpty || city == 'All India') &&
-        (brand == null || brand.isEmpty) &&
+    final isDefaultFeed = (brand == null || brand.isEmpty) &&
         (fuelType == null || fuelType.isEmpty) &&
         (transmission == null || transmission.isEmpty) &&
         (sellerType == null || sellerType == 'all') &&
@@ -154,10 +173,19 @@ class UsedMarketplaceService {
         (effectiveSort == 'newest' || effectiveSort == 'nearest') &&
         page == 1;
     if (isDefaultFeed) {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_diskFeedKey(category), jsonEncode(list));
-      } catch (_) {}
+      final normCat = category == 'bike' ? 'bike' : 'car';
+      final normCity = (city == null || city.trim().isEmpty) ? 'All India' : city.trim();
+      final encoded = jsonEncode(list);
+      await LocalApiCacheService.instance.putCached(
+        'used_feed_${normCat}_$normCity',
+        encoded,
+      );
+      if (normCity == 'All India') {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_diskFeedKey(category), encoded);
+        } catch (_) {}
+      }
     }
 
     return items;
@@ -200,6 +228,25 @@ class UsedMarketplaceService {
     return UsedVehicleListing.fromJson(data['listing'] as Map<String, dynamic>);
   }
 
+  Future<List<UsedVehicleListing>?> getCachedMyListingsFromDisk() async {
+    try {
+      final user = AuthService.instance.currentUserNotifier.value ??
+          await AuthService.instance.getUser();
+      if (user == null) return null;
+      final raw = await LocalApiCacheService.instance
+          .getCached('my_listings_${user.id}');
+      if (raw == null || raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return decoded
+          .whereType<Map>()
+          .map((e) => UsedVehicleListing.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<UsedVehicleListing>> fetchMyListings({bool forceRefresh = false}) async {
     if (!forceRefresh) {
       final cached = _myListingsCache;
@@ -218,6 +265,16 @@ class UsedMarketplaceService {
     final list = (data['listings'] as List?) ?? [];
     final items = list.map((e) => UsedVehicleListing.fromJson(e as Map<String, dynamic>)).toList();
     _myListingsCache = _CachedListings(items: items, fetchedAt: DateTime.now());
+    try {
+      final user = AuthService.instance.currentUserNotifier.value ??
+          await AuthService.instance.getUser();
+      if (user != null) {
+        await LocalApiCacheService.instance.putCached(
+          'my_listings_${user.id}',
+          jsonEncode(list),
+        );
+      }
+    } catch (_) {}
     return items;
   }
 
@@ -362,7 +419,8 @@ class UsedMarketplaceService {
         _isHtmlBody(trimmed) ||
         res.statusCode == 403 ||
         res.statusCode == 502 ||
-        res.statusCode == 503;
+        res.statusCode == 503 ||
+        res.statusCode == 504;
   }
 
   Future<http.Response> _getWithEdgeRetry(
@@ -371,32 +429,46 @@ class UsedMarketplaceService {
   }) async {
     const networkErrorMessage =
         'Unable to connect to the server. Please check your internet connection and try again.';
-    final effectiveHeaders =
-        headers ?? AuthService.instance.publicHeaders(json: false);
-    try {
-      final first = await http
-          .get(uri, headers: effectiveHeaders)
-          .timeout(const Duration(seconds: 15));
-      if (!_shouldRetryEdgeResponse(first)) {
-        return first;
+    final effectiveHeaders = <String, String>{
+      'Accept': 'application/json',
+      ...(headers ?? AuthService.instance.publicHeaders(json: false)),
+    };
+    const retryDelays = [
+      Duration(milliseconds: 1500),
+      Duration(milliseconds: 3500),
+      Duration(milliseconds: 6000),
+    ];
+
+    http.Response? lastResponse;
+    for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
+      try {
+        final res = await http
+            .get(uri, headers: effectiveHeaders)
+            .timeout(const Duration(seconds: 25));
+        lastResponse = res;
+        if (!_shouldRetryEdgeResponse(res)) {
+          return res;
+        }
+      } on TimeoutException {
+        if (attempt == retryDelays.length) {
+          throw Exception('Server is waking up. Please try again in a moment.');
+        }
+      } on http.ClientException {
+        if (attempt == retryDelays.length) {
+          throw Exception(networkErrorMessage);
+        }
+      } on SocketException {
+        if (attempt == retryDelays.length) {
+          throw Exception(networkErrorMessage);
+        }
       }
-    } on TimeoutException {
-      // Retry once after brief delay
-    } on http.ClientException {
-      throw Exception(networkErrorMessage);
-    } on SocketException {
-      throw Exception(networkErrorMessage);
+
+      if (attempt < retryDelays.length) {
+        await Future<void>.delayed(retryDelays[attempt]);
+      }
     }
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    try {
-      return await http
-          .get(uri, headers: effectiveHeaders)
-          .timeout(const Duration(seconds: 15));
-    } on http.ClientException {
-      throw Exception(networkErrorMessage);
-    } on SocketException {
-      throw Exception(networkErrorMessage);
-    }
+
+    return lastResponse!;
   }
 
   dynamic _safeDecodeJson(http.Response res) {
@@ -521,6 +593,16 @@ class UsedMarketplaceService {
       final user = AuthService.instance.currentUserNotifier.value ??
           await AuthService.instance.getUser();
       if (user == null) return null;
+      final sqliteRaw = await LocalApiCacheService.instance
+          .getCached('dealer_portal_${user.id}');
+      if (sqliteRaw != null && sqliteRaw.trim().isNotEmpty) {
+        final decoded = jsonDecode(sqliteRaw);
+        if (decoded is Map<String, dynamic>) {
+          final bundle = _parseDealershipBundle(decoded);
+          cachedMyDealership = bundle;
+          return bundle;
+        }
+      }
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_myDealersDiskKey(user.id));
       if (raw == null || raw.trim().isEmpty) return null;
@@ -545,6 +627,16 @@ class UsedMarketplaceService {
     }
     final bundle = _parseDealershipBundle(data);
     cachedMyDealership = bundle;
+    try {
+      final user = AuthService.instance.currentUserNotifier.value ??
+          await AuthService.instance.getUser();
+      if (user != null) {
+        await LocalApiCacheService.instance.putCached(
+          'dealer_portal_${user.id}',
+          jsonEncode(data),
+        );
+      }
+    } catch (_) {}
     try {
       final user = AuthService.instance.currentUserNotifier.value ??
           await AuthService.instance.getUser();
@@ -710,6 +802,30 @@ class UsedMarketplaceService {
     return int.tryParse('${data['chat']?['id'] ?? ''}') ?? 0;
   }
 
+  Future<({List<UsedChatThread> buying, List<UsedChatThread> selling})?>
+      getCachedChatsFromDisk() async {
+    try {
+      final user = AuthService.instance.currentUserNotifier.value ??
+          await AuthService.instance.getUser();
+      if (user == null) return null;
+      final raw = await LocalApiCacheService.instance
+          .getCached('chats_inbox_${user.id}');
+      if (raw == null || raw.trim().isEmpty) return null;
+      final data = jsonDecode(raw);
+      if (data is! Map<String, dynamic>) return null;
+      return (
+        buying: ((data['buying'] as List?) ?? [])
+            .map((e) => UsedChatThread.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        selling: ((data['selling'] as List?) ?? [])
+            .map((e) => UsedChatThread.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<({List<UsedChatThread> buying, List<UsedChatThread> selling})> fetchChats({
     int? branchId,
   }) async {
@@ -723,6 +839,18 @@ class UsedMarketplaceService {
     final data = _decodeMapResponse(res);
     if (data['success'] != true) {
       throw Exception(data['message'] ?? 'Failed to load chats');
+    }
+    if (branchId == null) {
+      try {
+        final user = AuthService.instance.currentUserNotifier.value ??
+            await AuthService.instance.getUser();
+        if (user != null) {
+          await LocalApiCacheService.instance.putCached(
+            'chats_inbox_${user.id}',
+            jsonEncode(data),
+          );
+        }
+      } catch (_) {}
     }
     return (
       buying: ((data['buying'] as List?) ?? [])

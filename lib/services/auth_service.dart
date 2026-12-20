@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
+import 'local_api_cache_service.dart';
 import 'push_notification_service.dart';
 import 'used_marketplace_service.dart';
 
@@ -150,6 +151,7 @@ class AuthService {
     if (prevUserId != null) {
       await prefs.remove('torqx_my_dealers_cache_$prevUserId');
     }
+    await LocalApiCacheService.instance.clearUserCache();
   }
 
   static const String _mobileUserAgent =
@@ -309,7 +311,62 @@ class AuthService {
     currentUserNotifier.value = updated;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+    await LocalApiCacheService.instance.putCached(
+      'user_profile_${updated.id}',
+      jsonEncode(updated.toJson()),
+    );
     return updated;
+  }
+
+  Future<AuthUser?> fetchProfile() async {
+    final headers = await authHeaders(json: false);
+    const retryDelays = [
+      Duration(milliseconds: 1500),
+      Duration(milliseconds: 3500),
+      Duration(milliseconds: 6000),
+    ];
+    final uri = Uri.parse('${ApiConfig.baseUrl}/auth/profile');
+    for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
+      try {
+        final res = await http
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 25));
+        final trimmed = res.body.trim();
+        final lower = trimmed.toLowerCase();
+        final isEdge = trimmed.isEmpty ||
+            lower.startsWith('<!doctype') ||
+            lower.startsWith('<html') ||
+            trimmed.startsWith('<') ||
+            res.statusCode == 403 ||
+            res.statusCode == 502 ||
+            res.statusCode == 503 ||
+            res.statusCode == 504;
+        if (!isEdge) {
+          final data = _decodeJsonResponse(res);
+          if (res.statusCode >= 200 &&
+              res.statusCode < 300 &&
+              data['success'] == true &&
+              data['user'] is Map) {
+            final updated =
+                AuthUser.fromJson(Map<String, dynamic>.from(data['user'] as Map));
+            _cachedUser = updated;
+            currentUserNotifier.value = updated;
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+            await LocalApiCacheService.instance.putCached(
+              'user_profile_${updated.id}',
+              jsonEncode(updated.toJson()),
+            );
+            return updated;
+          }
+          return null;
+        }
+      } catch (_) {}
+      if (attempt < retryDelays.length) {
+        await Future<void>.delayed(retryDelays[attempt]);
+      }
+    }
+    return null;
   }
 
   Future<AuthUser?> refreshMe() async {

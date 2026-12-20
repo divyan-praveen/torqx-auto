@@ -80,19 +80,35 @@ class _EvChargingScreenState extends State<EvChargingScreen>
   }
 
   Future<void> _loadStations() async {
-    setState(() {
-      _loading = true;
-      _isMapPannedAway = false;
-      _loadingMapRegion = false;
-      _activeRoutePoints = const [];
-      _selectedStationKey = null;
-      _pinnedTopStationId = null;
-    });
+    if (_result == null) {
+      final cached = await EvChargingService.instance.getCachedNearbyStations();
+      if (cached != null && mounted) {
+        setState(() {
+          _result = cached;
+          _loading = false;
+        });
+      } else if (mounted) {
+        setState(() {
+          _loading = true;
+          _isMapPannedAway = false;
+          _loadingMapRegion = false;
+          _activeRoutePoints = const [];
+          _selectedStationKey = null;
+          _pinnedTopStationId = null;
+        });
+      }
+    }
     final res = await EvChargingService.instance.findNearbyStations();
     if (!mounted) return;
+    if (res.hasError && (_result?.stations.isNotEmpty ?? false)) {
+      setState(() => _loading = false);
+      return;
+    }
     setState(() {
       _result = res;
       _loading = false;
+      _isMapPannedAway = false;
+      _loadingMapRegion = false;
     });
     if (res.stations.isNotEmpty) {
       _prefetchTopStationStatuses(res.stations);

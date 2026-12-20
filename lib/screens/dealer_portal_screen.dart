@@ -26,6 +26,8 @@ class DealerPortalScreen extends StatefulWidget {
 
 class _DealerPortalScreenState extends State<DealerPortalScreen> {
   bool _loading = true;
+  bool _hasCachedData = false;
+  bool _offlineStale = false;
   String? _error;
   DealerProfile? _dealer;
   List<DealerBranch> _branches = [];
@@ -96,10 +98,24 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!_hasCachedData) {
+      final instant = UsedMarketplaceService.instantMyDealership ??
+          await UsedMarketplaceService.instance.getCachedMyDealershipFromDisk();
+      if (instant != null && mounted) {
+        setState(() {
+          _dealer = instant.dealer;
+          _branches = instant.branches;
+          _loading = false;
+          _hasCachedData = true;
+          _error = null;
+        });
+      } else if (mounted) {
+        setState(() {
+          _loading = true;
+          _error = null;
+        });
+      }
+    }
     try {
       final res = await UsedMarketplaceService.instance.fetchMyDealership();
       if (mounted) {
@@ -107,13 +123,21 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
           _dealer = res.dealer;
           _branches = res.branches;
           _loading = false;
+          _hasCachedData = true;
+          _offlineStale = false;
+          _error = null;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString().replaceFirst('Exception: ', '');
-          _loading = false;
+          if (_hasCachedData) {
+            _offlineStale = true;
+            _loading = false;
+          } else {
+            _error = e.toString().replaceFirst('Exception: ', '');
+            _loading = false;
+          }
         });
       }
     }
@@ -1244,7 +1268,39 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                 )
               : _dealer == null
                   ? _buildRegisterForm()
-                  : _buildPortalDashboard(_dealer!),
+                  : Column(
+                      children: [
+                        if (_offlineStale)
+                          Container(
+                            width: double.infinity,
+                            color: const Color(0xFFEFF6FF),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.cloud_off_rounded,
+                                  size: 14,
+                                  color: Color(0xFF0038A8),
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Showing saved data • Offline',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0038A8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        Expanded(child: _buildPortalDashboard(_dealer!)),
+                      ],
+                    ),
     );
   }
 

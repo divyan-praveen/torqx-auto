@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
+import 'local_api_cache_service.dart';
 
 class NearbyGarage {
   final int id;
@@ -327,6 +328,30 @@ class GarageFinderService {
     return updated;
   }
 
+  Future<GarageSearchResult?> getCachedNearbyGarages() async {
+    try {
+      final raw = await LocalApiCacheService.instance.getCached('sos_nearby');
+      if (raw == null || raw.trim().isEmpty) return null;
+      Position? pos;
+      try {
+        pos = await Geolocator.getLastKnownPosition()
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {}
+      final parsed = _parseGaragesPayload(raw, pos);
+      if (parsed.isEmpty) return null;
+      return GarageSearchResult(
+        garages: parsed,
+        usedGps: pos != null,
+        locationStatus: GarageLocationStatus.ready,
+        locationNote: 'Showing saved garages...',
+        userLat: pos?.latitude ?? parsed.first.latitude,
+        userLng: pos?.longitude ?? parsed.first.longitude,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<GarageSearchResult> findNearbyGarages({
     double radiusKm = 15,
   }) async {
@@ -350,6 +375,7 @@ class GarageFinderService {
       if (resp.statusCode == 200) {
         final parsed = _parseGaragesPayload(resp.body, position);
         if (parsed.isNotEmpty) {
+          await LocalApiCacheService.instance.putCached('sos_nearby', resp.body);
           final withRoad = await _applyOsrmRoadDistances(parsed, position);
           return GarageSearchResult(
             garages: withRoad,
@@ -370,6 +396,9 @@ class GarageFinderService {
           await http.get(fallbackUri).timeout(const Duration(seconds: 20));
       if (resp.statusCode == 200) {
         final parsed = _parseGaragesPayload(resp.body, position);
+        if (parsed.isNotEmpty) {
+          await LocalApiCacheService.instance.putCached('sos_nearby', resp.body);
+        }
         final withRoad = await _applyOsrmRoadDistances(parsed, position);
         return GarageSearchResult(
           garages: withRoad,
@@ -379,6 +408,25 @@ class GarageFinderService {
           userLat: position.latitude,
           userLng: position.longitude,
         );
+      }
+    } catch (_) {}
+
+    try {
+      final cachedRaw =
+          await LocalApiCacheService.instance.getCached('sos_nearby');
+      if (cachedRaw != null && cachedRaw.trim().isNotEmpty) {
+        final parsed = _parseGaragesPayload(cachedRaw, position);
+        if (parsed.isNotEmpty) {
+          final withRoad = await _applyOsrmRoadDistances(parsed, position);
+          return GarageSearchResult(
+            garages: withRoad,
+            usedGps: true,
+            locationStatus: GarageLocationStatus.ready,
+            locationNote: 'Showing saved garages • Offline',
+            userLat: position.latitude,
+            userLng: position.longitude,
+          );
+        }
       }
     } catch (_) {}
 

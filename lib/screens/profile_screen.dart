@@ -59,9 +59,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _detectCityFromGps(silent: true);
     }
 
-    final refreshed = await AuthService.instance.refreshMe();
+    final refreshed = await AuthService.instance.fetchProfile() ??
+        await AuthService.instance.refreshMe();
     if (mounted && refreshed != null) {
-      setState(() => _user = refreshed);
+      setState(() {
+        _user = refreshed;
+        if (_nameCtrl.text.trim().isEmpty) _nameCtrl.text = refreshed.fullName;
+        if (_phoneCtrl.text.trim().isEmpty) _phoneCtrl.text = refreshed.phone ?? '';
+        if (_cityCtrl.text.trim().isEmpty) _cityCtrl.text = refreshed.city ?? '';
+      });
     }
   }
 

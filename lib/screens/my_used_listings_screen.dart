@@ -19,6 +19,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   bool _loading = true;
+  bool _hasCachedData = false;
   String? _error;
   List<UsedVehicleListing> _all = [];
 
@@ -36,10 +37,23 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!_hasCachedData) {
+      final cached = await UsedMarketplaceService.instance
+          .getCachedMyListingsFromDisk();
+      if (cached != null && mounted) {
+        setState(() {
+          _all = cached;
+          _loading = false;
+          _hasCachedData = true;
+          _error = null;
+        });
+      } else if (mounted) {
+        setState(() {
+          _loading = true;
+          _error = null;
+        });
+      }
+    }
     try {
       final items = await UsedMarketplaceService.instance.fetchMyListings(
         forceRefresh: forceRefresh,
@@ -48,13 +62,19 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
         setState(() {
           _all = items;
           _loading = false;
+          _hasCachedData = true;
+          _error = null;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString().replaceFirst('Exception: ', '');
-          _loading = false;
+          if (_hasCachedData) {
+            _loading = false;
+          } else {
+            _error = e.toString().replaceFirst('Exception: ', '');
+            _loading = false;
+          }
         });
       }
     }

@@ -39,11 +39,61 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
     _load();
   }
 
+  List<_UnifiedThreadEntry> _mergeAndSortChats(
+    ({List<UsedChatThread> buying, List<UsedChatThread> selling}) res,
+  ) {
+    final byId = <int, _UnifiedThreadEntry>{};
+    for (final c in res.buying) {
+      byId[c.id] = _UnifiedThreadEntry(thread: c, isSeller: false);
+    }
+    for (final c in res.selling) {
+      byId[c.id] = _UnifiedThreadEntry(thread: c, isSeller: true);
+    }
+
+    return byId.values.toList()
+      ..sort((a, b) {
+        final da = DateTime.tryParse(a.thread.lastMessageAt ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final db = DateTime.tryParse(b.thread.lastMessageAt ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        return db.compareTo(da);
+      });
+  }
+
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    final hasThreads = _threads.isNotEmpty;
+    if (!hasThreads && _selectedBranchId == null) {
+      final cached =
+          await UsedMarketplaceService.instance.getCachedChatsFromDisk();
+      final cachedDealer =
+          UsedMarketplaceService.instantMyDealership ??
+              await UsedMarketplaceService.instance
+                  .getCachedMyDealershipFromDisk();
+      if (cached != null && mounted) {
+        setState(() {
+          _threads = _mergeAndSortChats(cached);
+          if (cachedDealer != null) {
+            _branches = [
+              ...cachedDealer.branches,
+              ...cachedDealer.managedBranches,
+            ];
+          }
+          _loading = false;
+          _error = null;
+        });
+      } else if (mounted) {
+        setState(() {
+          _loading = true;
+          _error = null;
+        });
+      }
+    } else if (!hasThreads && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+
     try {
       final res = await UsedMarketplaceService.instance.fetchChats(
         branchId: _selectedBranchId,
@@ -56,34 +106,22 @@ class _UsedChatsInboxScreenState extends State<UsedChatsInboxScreen> {
         } catch (_) {}
       }
 
-      final byId = <int, _UnifiedThreadEntry>{};
-      for (final c in res.buying) {
-        byId[c.id] = _UnifiedThreadEntry(thread: c, isSeller: false);
-      }
-      for (final c in res.selling) {
-        byId[c.id] = _UnifiedThreadEntry(thread: c, isSeller: true);
-      }
-
-      final merged = byId.values.toList()
-        ..sort((a, b) {
-          final da = DateTime.tryParse(a.thread.lastMessageAt ?? '') ??
-              DateTime.fromMillisecondsSinceEpoch(0);
-          final db = DateTime.tryParse(b.thread.lastMessageAt ?? '') ??
-              DateTime.fromMillisecondsSinceEpoch(0);
-          return db.compareTo(da);
-        });
+      final merged = _mergeAndSortChats(res);
 
       if (mounted) {
         setState(() {
           _threads = merged;
           _branches = branches;
           _loading = false;
+          _error = null;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString().replaceFirst('Exception: ', '');
+          if (_threads.isEmpty) {
+            _error = e.toString().replaceFirst('Exception: ', '');
+          }
           _loading = false;
         });
       }
