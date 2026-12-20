@@ -7,6 +7,7 @@ import '../widgets/sell_vehicle_type_dialog.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'dealer_portal_screen.dart';
 import 'sell_used_vehicle_screen.dart';
+import 'used_vehicle_detail_screen.dart';
 
 class MyUsedListingsScreen extends StatefulWidget {
   const MyUsedListingsScreen({super.key});
@@ -382,43 +383,94 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
     final sold = _all.where((l) => l.status == 'sold').toList();
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF2F3F5),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Post Vehicle',
+        onPressed: () async {
+          final posted = await showSellVehicleTypeDialog(context);
+          if (posted == true) _load(forceRefresh: true);
+        },
+        backgroundColor: const Color(0xFF0038A8),
+        foregroundColor: Colors.white,
+        child: const Icon(Icons.add_rounded),
+      ),
       appBar: AppBar(
         title: const Text('My Listings', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          IconButton(
-            tooltip: 'Post Vehicle',
-            onPressed: () async {
-              final posted = await showSellVehicleTypeDialog(context);
-              if (posted == true) _load();
-            },
-            icon: const Icon(Icons.add),
-          ),
-          TextButton.icon(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DealerPortalScreen()),
-              );
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            icon: const Icon(Icons.storefront_outlined, size: 18),
-            label: const Text('Dealer Portal'),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const DealerPortalScreen()),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.storefront_outlined, size: 15, color: Colors.white),
+                    SizedBox(width: 5),
+                    Text(
+                      'Dealer',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
         bottom: TabBar(
           controller: _tabs,
-          isScrollable: true,
+          isScrollable: false,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           indicatorColor: Colors.white,
           indicatorWeight: 2.5,
           dividerColor: Colors.white24,
           tabs: [
-            Tab(text: 'Active (${active.length})'),
-            Tab(text: 'Expiring Soon (${expiring.length})'),
-            Tab(text: 'Expired (${expired.length})'),
-            Tab(text: 'Sold (${sold.length})'),
+            Tab(
+              child: Text(
+                'Active (${active.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Tab(
+              child: Text(
+                'Expiring (${expiring.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Tab(
+              child: Text(
+                'Expired (${expired.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Tab(
+              child: Text(
+                'Sold (${sold.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
       ),
@@ -458,205 +510,296 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
     return RefreshIndicator(
       onRefresh: () => _load(forceRefresh: true),
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 84),
         itemCount: items.length,
         itemBuilder: (_, i) {
           final item = items[i];
           final days = item.daysRemaining ?? 30;
           final showExpiryReminder = item.status == 'active' && days <= 2;
           final showRenew = showExpiryReminder || item.status == 'expired';
-          final expiryReminderText = days <= 0
-              ? 'Expires today • Renew now'
-              : days == 1
-                  ? '1 day remaining • Renew to keep live'
-                  : '2 days remaining • Renew to keep live';
-          final expiryReminderColor =
-              days <= 0 ? const Color(0xFFDC2626) : const Color(0xFFB45309);
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            color: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: item.photoUrls.isNotEmpty
-                            ? CachedNetworkImage(
-                                imageUrl: item.photoUrls.first,
-                                width: 76,
-                                height: 64,
-                                fit: BoxFit.cover,
-                              )
-                            : Container(
-                                width: 76,
-                                height: 64,
-                                color: const Color(0xFFE5E7EB),
-                                child: const Icon(Icons.directions_car, color: Color(0xFF9CA3AF)),
-                              ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${item.mfgYear} ${item.displayTitle}',
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              formatUsedRupees(item.askingPrice),
-                              style: const TextStyle(
-                                color: Color(0xFF0038A8),
-                                fontWeight: FontWeight.w800,
+          final baseName = '${item.mfgYear} ${item.brand} ${item.modelName}';
+          final variant = (item.variantName ?? '').trim();
+          final titleText = (variant.isNotEmpty &&
+                  !item.modelName.toLowerCase().contains(variant.toLowerCase()))
+              ? '$baseName $variant'
+              : baseName;
+          final specsText =
+              '${formatKmDriven(item.kmDriven)} • ${item.fuelType} • ${item.transmission}';
+          final locText = (item.locality ?? '').trim().isNotEmpty
+              ? item.locality!.split(',').first.trim()
+              : item.city;
+          final badgeText = showExpiryReminder
+              ? (days <= 0 ? 'Expires today' : '${days}d left')
+              : (item.status != 'active'
+                  ? item.status.toUpperCase()
+                  : locText);
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: item.photoUrls.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: item.photoUrls.first,
+                              width: 96,
+                              height: 74,
+                              fit: BoxFit.cover,
+                            )
+                          : Container(
+                              width: 96,
+                              height: 74,
+                              color: const Color(0xFFE5E7EB),
+                              child: const Icon(
+                                Icons.directions_car,
+                                color: Color(0xFF9CA3AF),
                               ),
                             ),
-                            if (showExpiryReminder) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                expiryReminderText,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: expiryReminderColor,
-                                ),
-                              ),
-                            ] else if (item.status != 'active') ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                item.status.toUpperCase(),
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF6B7280)),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (item.status != 'sold') ...[
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 36,
-                      child: Row(
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (item.status == 'active') ...[
-                            Expanded(
-                              child: SizedBox(
-                                height: 36,
-                                child: OutlinedButton.icon(
-                                  onPressed: () async {
-                                    final updated = await Navigator.of(context).push<bool>(
-                                      MaterialPageRoute(
-                                        builder: (_) => SellUsedVehicleScreen(existingListing: item),
-                                      ),
-                                    );
-                                    if (updated == true) _load();
-                                  },
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.edit_outlined, size: 14),
-                                  label: const Text(
-                                    'Edit',
-                                    style: TextStyle(fontSize: 12),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
+                          Text(
+                            titleText,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                              color: Color(0xFF111827),
                             ),
-                            const SizedBox(width: 6),
-                          ],
-                          if (showRenew) ...[
-                            Expanded(
-                              child: SizedBox(
-                                height: 36,
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _confirmRenew(item),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.refresh_rounded, size: 14),
-                                  label: const Text(
-                                    'Renew',
-                                    style: TextStyle(fontSize: 12),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          Expanded(
-                            child: SizedBox(
-                              height: 36,
-                              child: FilledButton.tonal(
-                                onPressed: () => _confirmMarkSold(item),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFFEFF6FF),
-                                  foregroundColor: const Color(0xFF0038A8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Mark Sold',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(width: 6),
-                          Tooltip(
-                            message: 'Delete Listing',
-                            child: Material(
-                              color: const Color(0xFFFEF2F2),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                side: const BorderSide(color: Color(0xFFFECACA)),
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: () => _confirmDelete(item),
-                                child: const SizedBox(
-                                  width: 36,
-                                  height: 36,
-                                  child: Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 18,
-                                    color: Color(0xFFDC2626),
-                                  ),
+                          const SizedBox(height: 3),
+                          Text(
+                            specsText,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF6B7280),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Text(
+                                formatUsedRupees(item.askingPrice),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  color: Color(0xFF0038A8),
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                            ),
+                              if (badgeText.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: showExpiryReminder
+                                          ? const Color(0xFFFEF3C7)
+                                          : const Color(0xFFF3F4F6),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      badgeText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: showExpiryReminder
+                                            ? const Color(0xFFB45309)
+                                            : const Color(0xFF4B5563),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       ),
                     ),
+                    PopupMenuButton<String>(
+                      icon: const Icon(
+                        Icons.more_vert_rounded,
+                        color: Color(0xFF6B7280),
+                        size: 20,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      onSelected: (value) async {
+                        if (value == 'edit') {
+                          final updated = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  SellUsedVehicleScreen(existingListing: item),
+                            ),
+                          );
+                          if (updated == true) _load(forceRefresh: true);
+                        } else if (value == 'view') {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => UsedVehicleDetailScreen(
+                                listingId: item.id,
+                                initialListing: item,
+                              ),
+                            ),
+                          );
+                        } else if (value == 'delete') {
+                          _confirmDelete(item);
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit Listing'),
+                        ),
+                        PopupMenuItem(
+                          value: 'view',
+                          child: Text('View Listing'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Delete',
+                            style: TextStyle(
+                              color: Color(0xFFDC2626),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
+                ),
+                if (item.status != 'sold') ...[
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        if (item.status == 'active')
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () async {
+                              final updated =
+                                  await Navigator.of(context).push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => SellUsedVehicleScreen(
+                                    existingListing: item,
+                                  ),
+                                ),
+                              );
+                              if (updated == true) _load(forceRefresh: true);
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.edit_outlined,
+                                    size: 16,
+                                    color: Color(0xFF374151),
+                                  ),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Edit',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF374151),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (showRenew) ...[
+                          const SizedBox(width: 10),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => _confirmRenew(item),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.refresh_rounded,
+                                    size: 16,
+                                    color: Color(0xFF0038A8),
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Renew',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0038A8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        Material(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () => _confirmMarkSold(item),
+                            child: Container(
+                              height: 34,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              alignment: Alignment.center,
+                              child: const Text(
+                                'Mark Sold',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0038A8),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
           );
         },
