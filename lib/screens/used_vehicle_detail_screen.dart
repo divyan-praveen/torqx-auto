@@ -490,7 +490,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
+                    color: Color(0xFF0038A8),
                   ),
                 ),
               ),
@@ -640,7 +640,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF111827),
+                        color: Color(0xFF0038A8),
                       ),
                     ),
                   ],

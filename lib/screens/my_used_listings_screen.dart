@@ -495,7 +495,7 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                             Text(
                               formatUsedRupees(item.askingPrice),
                               style: const TextStyle(
-                                color: Color(0xFF111827),
+                                color: Color(0xFF0038A8),
                                 fontWeight: FontWeight.w800,
                               ),
                             ),

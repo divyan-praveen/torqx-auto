@@ -416,14 +416,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEEF2FF),
+                                  color: const Color(0xFFEFF6FF),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: const Text(
                                   'TorqX Auto Member',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: Color(0xFF111827),
+                                    color: Color(0xFF0038A8),
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),

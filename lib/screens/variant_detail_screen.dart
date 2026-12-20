@@ -590,7 +590,7 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
                       if (breakdown.tcsRupees > 0) ...[
                         const Divider(height: 18, color: Color(0xFFF1F5F9)),
                         breakupRow(
-                          'TCS (1% above Rs. 10 Lakh)',
+                          'TCS (1% above ₹10 Lakh)',
                           OnRoadPriceService.formatRupees(breakdown.tcsRupees),
                         ),
                       ],

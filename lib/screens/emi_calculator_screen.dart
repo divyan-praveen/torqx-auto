@@ -272,20 +272,20 @@ class _EmiCalculatorScreenState extends State<EmiCalculatorScreen> {
                     return ChoiceChip(
                       label: Text('${m ~/ 12} yr'),
                       selected: selected,
-                      selectedColor: const Color(0xFFEEF2FF),
-                      backgroundColor: const Color(0xFFF8FAFC),
+                      selectedColor: const Color(0xFFEFF6FF),
+                      backgroundColor: Colors.white,
                       labelStyle: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: selected
-                            ? const Color(0xFF111827)
+                            ? const Color(0xFF0038A8)
                             : const Color(0xFF374151),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                         side: BorderSide(
                           color: selected
-                              ? const Color(0xFF111827)
-                              : const Color(0xFFE2E8F0),
+                              ? const Color(0xFF0038A8)
+                              : const Color(0xFFE5E7EB),
                         ),
                       ),
                       onSelected: (_) => setState(() => _tenureMonths = m),
@@ -485,10 +485,10 @@ class _EditVehiclePriceDialogState extends State<_EditVehiclePriceDialog> {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF111827),
+                      color: Color(0xFF0038A8),
                     ),
                   ),
-                  backgroundColor: const Color(0xFFEEF2FF),
+                  backgroundColor: const Color(0xFFEFF6FF),
                   side: BorderSide.none,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),

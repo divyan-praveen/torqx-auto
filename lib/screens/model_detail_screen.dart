@@ -372,7 +372,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       if (breakdown.tcsRupees > 0) ...[
                         const Divider(height: 18, color: Color(0xFFF1F5F9)),
                         _PriceBreakupRow(
-                          label: 'TCS (1% above Rs. 10 Lakh)',
+                          label: 'TCS (1% above ₹10 Lakh)',
                           value: _formatRupees(breakdown.tcsRupees),
                         ),
                       ],
@@ -1284,7 +1284,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             ),
                             if (breakdown.tcsRupees > 0)
                               _buildBreakdownLine(
-                                'TCS (1% above Rs. 10L)',
+                                'TCS (1% above ₹10L)',
                                 _formatRupees(breakdown.tcsRupees),
                               ),
                             _buildBreakdownLine(
@@ -2100,7 +2100,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF111827),
+                          color: Color(0xFF0038A8),
                         ),
                       ),
                     ],
@@ -2154,7 +2154,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           ),
           if (breakdown.tcsRupees > 0)
             _buildBreakdownLine(
-              'TCS (1% above Rs. 10L)',
+              'TCS (1% above ₹10L)',
               _formatRupees(breakdown.tcsRupees),
             ),
           _buildBreakdownLine(
@@ -2230,7 +2230,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   String _formatRupees(int rupees) {
     final s = rupees.abs().toString();
     if (s.length <= 3) {
-      return rupees < 0 ? '-Rs. $s' : 'Rs. $s';
+      return rupees < 0 ? '-₹$s' : '₹$s';
     }
     final last3 = s.substring(s.length - 3);
     var rest = s.substring(0, s.length - 3);
@@ -2241,7 +2241,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     }
     if (rest.isNotEmpty) groups.insert(0, rest);
     final formatted = '${groups.join(',')},$last3';
-    return rupees < 0 ? '-Rs. $formatted' : 'Rs. $formatted';
+    return rupees < 0 ? '-₹$formatted' : '₹$formatted';
   }
 
   Widget _buildOverviewStatsSection(

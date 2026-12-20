@@ -1178,7 +1178,7 @@ class _CompareScreenState extends State<CompareScreen> {
         right: v2 != null
             ? PriceFormatter.formatLakh(v2.exShowroomPriceLakh)
             : m2.formattedPrice,
-        valueColor: const Color(0xFF111827),
+        valueColor: const Color(0xFF0038A8),
         valueWeight: FontWeight.w700,
       ),
       _CompareRow(

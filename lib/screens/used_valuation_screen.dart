@@ -842,7 +842,7 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                                   items: _models,
                                   labelOf: (m) => m.modelName,
                                   subtitleOf: (m) =>
-                                      'From Rs. ${m.startingPriceLakh.toStringAsFixed(2)} Lakh',
+                                      'From ₹${m.startingPriceLakh.toStringAsFixed(2)} Lakh',
                                   onSelected: _onModelSelected,
                                 ),
                       ),
@@ -857,7 +857,7 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                       child: _SelectorTile(
                         label: 'Variant',
                         value: _selectedVariant != null
-                            ? '${_selectedVariant!.variantName} (Rs. ${_selectedVariant!.exShowroomPriceLakh.toStringAsFixed(2)}L)'
+                            ? '${_selectedVariant!.variantName} (₹${_selectedVariant!.exShowroomPriceLakh.toStringAsFixed(2)}L)'
                             : (_variants.isEmpty ? 'Select Model First' : 'Select Variant'),
                         hasValue: _selectedVariant != null,
                         onTap: _variants.isEmpty
@@ -867,7 +867,7 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                                   items: _variants,
                                   labelOf: (v) => v.variantName,
                                   subtitleOf: (v) =>
-                                      'Rs. ${v.exShowroomPriceLakh.toStringAsFixed(2)} Lakh • ${v.fuelType} • ${v.transmission}',
+                                      '₹${v.exShowroomPriceLakh.toStringAsFixed(2)} Lakh • ${v.fuelType} • ${v.transmission}',
                                   onSelected: _onVariantSelected,
                                 ),
                       ),

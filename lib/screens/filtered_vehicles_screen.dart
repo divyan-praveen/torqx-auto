@@ -625,7 +625,7 @@ class _FilteredVehicleCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF111827),
+                          color: Color(0xFF0038A8),
                         ),
                       ),
                     ],

@@ -1927,7 +1927,7 @@ class _DealerStorefrontScreenState extends State<DealerStorefrontScreen> {
                                                         style: const TextStyle(
                                                           fontSize: 15.5,
                                                           fontWeight: FontWeight.w900,
-                                                          color: Color(0xFF111827),
+                                                          color: Color(0xFF0038A8),
                                                         ),
                                                       ),
                                                     ],
