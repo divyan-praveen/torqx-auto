@@ -1623,8 +1623,8 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
                       initialBranchId: b.id,
                     ),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFF3F4F6),
-                      foregroundColor: const Color(0xFF111827),
+                      backgroundColor: const Color(0xFFEFF6FF),
+                      foregroundColor: const Color(0xFF0038A8),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       minimumSize: const Size(0, 32),
                     ),

@@ -531,7 +531,7 @@ class _CompleteProfilePhoneDialogState
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: radius,
-                  borderSide: const BorderSide(color: Color(0xFF111827), width: 1.5),
+                  borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
                 ),
               ),
             ),
@@ -541,7 +541,7 @@ class _CompleteProfilePhoneDialogState
               child: FilledButton(
                 onPressed: _saving ? null : _save,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF111827),
+                  backgroundColor: const Color(0xFF0038A8),
                   shape: RoundedRectangleBorder(borderRadius: radius),
                 ),
                 child: _saving
@@ -617,7 +617,7 @@ class _AuthDialogState extends State<_AuthDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: const BorderSide(color: Color(0xFF111827), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: radius,
@@ -749,7 +749,7 @@ class _AuthDialogState extends State<_AuthDialog> {
                 onPressed: anyBusy ? null : _handleGoogleSignIn,
                 style: OutlinedButton.styleFrom(
                   backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF111827),
+                  foregroundColor: const Color(0xFF0038A8),
                   side: const BorderSide(color: Color(0xFFD1D5DB), width: 1.2),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -864,7 +864,7 @@ class _AuthDialogState extends State<_AuthDialog> {
               child: FilledButton(
                 onPressed: anyBusy ? null : _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF111827),
+                  backgroundColor: const Color(0xFF0038A8),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),

@@ -913,7 +913,7 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFF111827), width: 1.5),
+                      borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
                     ),
                   ),
                 ),
@@ -950,7 +950,7 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFF111827), width: 1.5),
+                      borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
                     ),
                   ),
                 ),

@@ -291,8 +291,8 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                   onPressed: () =>
                       Navigator.of(ctx).pop((status: 'sold', soldVia: 'torqx_auto')),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFEEF2FF),
-                    foregroundColor: const Color(0xFF111827),
+                    backgroundColor: const Color(0xFFEFF6FF),
+                    foregroundColor: const Color(0xFF0038A8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -588,8 +588,8 @@ class _MyUsedListingsScreenState extends State<MyUsedListingsScreen>
                               child: FilledButton.tonal(
                                 onPressed: () => _confirmMarkSold(item),
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFFF3F4F6),
-                                  foregroundColor: const Color(0xFF1F2937),
+                                  backgroundColor: const Color(0xFFEFF6FF),
+                                  foregroundColor: const Color(0xFF0038A8),
                                   padding: const EdgeInsets.symmetric(horizontal: 8),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10),

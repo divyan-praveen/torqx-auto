@@ -945,8 +945,8 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
               }
             },
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFF3F4F6),
-              foregroundColor: const Color(0xFF111827),
+              backgroundColor: const Color(0xFFEFF6FF),
+              foregroundColor: const Color(0xFF0038A8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             ),
             icon: const Icon(Icons.call_outlined, size: 16),

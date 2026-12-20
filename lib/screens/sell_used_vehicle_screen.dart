@@ -961,7 +961,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: const BorderSide(color: Color(0xFF111827), width: 1.4),
+        borderSide: const BorderSide(color: Color(0xFF0038A8), width: 1.5),
       ),
     );
   }
