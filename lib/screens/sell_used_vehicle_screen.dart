@@ -567,7 +567,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                           return ListTile(
                             leading: const CircleAvatar(
                               backgroundColor: Color(0xFFF3F4F6),
-                              child: Icon(Icons.edit_outlined, color: Color(0xFF111827), size: 18),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
                             ),
                             title: const Text(
                               'Other (Enter manually)',
@@ -700,7 +700,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                           return ListTile(
                             leading: const CircleAvatar(
                               backgroundColor: Color(0xFFF3F4F6),
-                              child: Icon(Icons.edit_outlined, color: Color(0xFF111827), size: 18),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
                             ),
                             title: const Text(
                               'Other (Enter manually)',
@@ -846,7 +846,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                           return ListTile(
                             leading: const CircleAvatar(
                               backgroundColor: Color(0xFFF3F4F6),
-                              child: Icon(Icons.edit_outlined, color: Color(0xFF111827), size: 18),
+                              child: Icon(Icons.edit_outlined, color: Color(0xFF0038A8), size: 18),
                             ),
                             title: const Text(
                               'Other (Enter manually)',
@@ -1475,7 +1475,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.storefront_outlined, size: 15, color: Color(0xFF111827)),
+                          Icon(Icons.storefront_outlined, size: 15, color: Color(0xFF0038A8)),
                           SizedBox(width: 6),
                           Text(
                             'Dealer Portal ›',
@@ -1641,7 +1641,7 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                                       width: 64,
                                       height: 44,
                                       color: const Color(0xFFF3F4F6),
-                                      child: const Icon(Icons.directions_car_filled_rounded, color: Color(0xFF111827)),
+                                      child: const Icon(Icons.directions_car_filled_rounded, color: Color(0xFF0038A8)),
                                     ),
                                   )
                                 : Container(
@@ -1920,9 +1920,9 @@ class _SellUsedVehicleScreenState extends State<SellUsedVehicleScreen> {
                           child: const Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add_a_photo_outlined, color: Color(0xFF111827), size: 22),
+                              Icon(Icons.add_a_photo_outlined, color: Color(0xFF0038A8), size: 22),
                               SizedBox(height: 4),
-                              Text('Add', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF111827))),
+                              Text('Add', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF0038A8))),
                             ],
                           ),
                         ),

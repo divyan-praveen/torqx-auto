@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/auth_service.dart';
+import '../theme/torqx_colors.dart';
 import '../widgets/location_picker_map_sheet.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'dealer_portal_screen.dart';
@@ -133,7 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 8),
               ListTile(
-                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF111827)),
+                leading: const Icon(Icons.camera_alt_outlined, color: TorqxColors.primary),
                 title: const Text('Take Photo (Camera)'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -141,7 +142,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF111827)),
+                leading: const Icon(Icons.photo_library_outlined, color: TorqxColors.primary),
                 title: const Text('Choose from Gallery'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -333,7 +334,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   children: [
                                     CircleAvatar(
                                       radius: 34,
-                                      backgroundColor: const Color(0xFFF3F4F6),
+                                      backgroundColor: TorqxColors.primaryTint,
                                       child: _uploadingAvatar
                                           ? const SizedBox(
                                               width: 24,
@@ -350,7 +351,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                     errorWidget: (_, _, _) => Text(
                                                       initial,
                                                       style: const TextStyle(
-                                                        color: Color(0xFF111827),
+                                                        color: TorqxColors.primary,
                                                         fontWeight: FontWeight.w800,
                                                         fontSize: 26,
                                                       ),
@@ -360,7 +361,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                               : Text(
                                                   initial,
                                                   style: const TextStyle(
-                                                    color: Color(0xFF111827),
+                                                    color: TorqxColors.primary,
                                                     fontWeight: FontWeight.w800,
                                                     fontSize: 26,
                                                   ),
@@ -372,7 +373,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       child: Container(
                                         padding: const EdgeInsets.all(5),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF111827),
+                                          color: TorqxColors.primary,
                                           shape: BoxShape.circle,
                                           border: Border.all(color: Colors.white, width: 2),
                                         ),
@@ -501,7 +502,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           )
                                         : const Icon(
                                             Icons.my_location_rounded,
-                                            color: Color(0xFF111827),
+                                            color: TorqxColors.primary,
                                           ),
                                   ),
                                 ),
@@ -545,7 +546,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ListTile(
                                 leading: const Icon(
                                   Icons.inventory_2_outlined,
-                                  color: Color(0xFF111827),
+                                  color: TorqxColors.primary,
                                 ),
                                 title: const Text(
                                   'My Used Car/Bike Listings',
@@ -562,7 +563,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ListTile(
                                 leading: const Icon(
                                   Icons.storefront_outlined,
-                                  color: Color(0xFF111827),
+                                  color: TorqxColors.primary,
                                 ),
                                 title: const Text(
                                   'Dealer & Branch Portal',

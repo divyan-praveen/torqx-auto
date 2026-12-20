@@ -680,7 +680,7 @@ class SosGaragesScreenState extends State<SosGaragesScreen>
                                         const Icon(
                                           Icons.near_me_rounded,
                                           size: 13,
-                                          color: Color(0xFF111827),
+                                          color: Color(0xFF0038A8),
                                         ),
                                         const SizedBox(width: 3),
                                         Text(

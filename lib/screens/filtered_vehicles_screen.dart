@@ -674,7 +674,7 @@ class _FilteredVehicleCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: isSelectedFuel
-                                  ? const Color(0xFF111827)
+                                  ? const Color(0xFF0038A8)
                                   : const Color(0xFFF3F4F6),
                               borderRadius: BorderRadius.circular(8),
                             ),

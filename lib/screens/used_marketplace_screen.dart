@@ -575,17 +575,17 @@ class UsedMarketplaceScreenState extends State<UsedMarketplaceScreen> {
                 ListTile(
                   leading: Icon(
                     opt.icon,
-                    color: _sortBy == opt.key ? const Color(0xFF111827) : const Color(0xFF4B5563),
+                    color: _sortBy == opt.key ? const Color(0xFF0038A8) : const Color(0xFF4B5563),
                   ),
                   title: Text(
                     opt.label,
                     style: TextStyle(
                       fontWeight: _sortBy == opt.key ? FontWeight.w800 : FontWeight.w500,
-                      color: _sortBy == opt.key ? const Color(0xFF111827) : const Color(0xFF111827),
+                      color: _sortBy == opt.key ? const Color(0xFF0038A8) : const Color(0xFF111827),
                     ),
                   ),
                   trailing: _sortBy == opt.key
-                      ? const Icon(Icons.check_rounded, color: Color(0xFF111827))
+                      ? const Icon(Icons.check_rounded, color: Color(0xFF0038A8))
                       : null,
                   onTap: () => Navigator.pop(ctx, opt.key),
                 ),

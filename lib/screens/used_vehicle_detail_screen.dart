@@ -918,11 +918,11 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                     fit: BoxFit.cover,
                     errorWidget: (_, _, _) => const Icon(
                       Icons.person_outline_rounded,
-                      color: Color(0xFF111827),
+                      color: Color(0xFF0038A8),
                     ),
                   ),
                 )
-              : const Icon(Icons.person_outline_rounded, color: Color(0xFF111827)),
+              : const Icon(Icons.person_outline_rounded, color: Color(0xFF0038A8)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -986,7 +986,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                         ),
                       ),
                     )
-                  : const Icon(Icons.storefront_rounded, color: Color(0xFF1F2937)),
+                  : const Icon(Icons.storefront_rounded, color: Color(0xFF0038A8)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1078,7 +1078,7 @@ class _UsedVehicleDetailScreenState extends State<UsedVehicleDetailScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.directions_rounded, size: 16, color: Color(0xFF111827)),
+                              Icon(Icons.directions_rounded, size: 16, color: Color(0xFF0038A8)),
                               SizedBox(width: 4),
                               Text(
                                 'Open in Maps',

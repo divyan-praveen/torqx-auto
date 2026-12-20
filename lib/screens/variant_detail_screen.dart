@@ -898,9 +898,9 @@ class _VariantDetailScreenState extends State<VariantDetailScreen> {
             Container(
               color: Colors.white,
               child: TabBar(
-                labelColor: const Color(0xFF0F172A),
+                labelColor: const Color(0xFF0038A8),
                 unselectedLabelColor: Colors.grey.shade600,
-                indicatorColor: const Color(0xFFE11D48),
+                indicatorColor: const Color(0xFF0038A8),
                 indicatorWeight: 3,
                 labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                 labelStyle: const TextStyle(
@@ -1137,7 +1137,7 @@ class _MetaChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF111827)),
+          Icon(icon, size: 14, color: const Color(0xFF0038A8)),
           const SizedBox(width: 5),
           Text(
             label,

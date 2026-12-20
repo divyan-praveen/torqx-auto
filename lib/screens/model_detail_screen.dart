@@ -617,7 +617,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: isActive
-                                    ? const Color(0xFF111827)
+                                    ? const Color(0xFF0038A8)
                                     : const Color(0xFFF3F4F6),
                                 borderRadius: BorderRadius.circular(20),
                               ),
@@ -665,7 +665,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: isActive
-                                    ? const Color(0xFF111827)
+                                    ? const Color(0xFF0038A8)
                                     : const Color(0xFFEFEFEF),
                                 borderRadius: BorderRadius.circular(20),
                               ),
@@ -2598,7 +2598,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: active
-                            ? const Color(0xFF111827)
+                            ? const Color(0xFF0038A8)
                             : const Color(0xFFF3F4F6),
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -2644,7 +2644,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: active
-                            ? const Color(0xFF111827)
+                            ? const Color(0xFF0038A8)
                             : const Color(0xFFEFEFEF),
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -3132,7 +3132,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: isSelected
-                            ? const Color(0xFF111827)
+                            ? const Color(0xFF0038A8)
                             : Colors.grey.shade300,
                         width: isSelected ? 2.2 : 1,
                       ),
@@ -3214,10 +3214,10 @@ class _NextMoveRow extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: const BoxDecoration(
-              color: Color(0xFFF3F4F6),
+              color: Color(0xFFEFF6FF),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 20, color: const Color(0xFF111827)),
+            child: Icon(icon, size: 20, color: const Color(0xFF0038A8)),
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -141,12 +141,12 @@ class _DealerPortalScreenState extends State<DealerPortalScreen> {
               ),
               const SizedBox(height: 8),
               ListTile(
-                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF111827)),
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF0038A8)),
                 title: const Text('Take Photo (Camera)'),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF111827)),
+                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF0038A8)),
                 title: const Text('Choose from Gallery'),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
