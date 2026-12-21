@@ -54,6 +54,11 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   bool _showAllVariants = false;
   String _selectedStateCode = 'KA';
   bool _isOnRoadExpanded = false;
+  bool _isEmiExpanded = false;
+  bool _isBreakupExpanded = false;
+  double _downPaymentPct = 20;
+  double _interestRate = 9.2;
+  int _tenureMonths = 60;
   bool _showColourStrip = false;
   int? _selectedColorIndex;
 
@@ -220,235 +225,98 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return Colors.grey.shade400;
   }
 
-  void _showOnRoadBreakup(CatalogModel model, CatalogVariant? variant) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setModalState) {
-            final breakdown = _computeOnRoadBreakdown(model, variant);
-            final rtoNote = breakdown.rtoRoadTaxRupees == 0
-                ? 'EV Exempt'
-                : '${breakdown.effectiveRtoPct % 1 == 0 ? breakdown.effectiveRtoPct.toStringAsFixed(0) : breakdown.effectiveRtoPct.toStringAsFixed(2)}%';
-
-            return SafeArea(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(sheetContext).size.height * 0.88,
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 38,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE5E7EB),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'On-Road Price Breakup',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  variant != null
-                                      ? '${model.displayTitle} • ${variant.variantName}'
-                                      : model.displayTitle,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF6B7280),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close, size: 20),
-                            onPressed: () => Navigator.of(sheetContext).pop(),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      GestureDetector(
-                        onTap: () async {
-                          final picked = await _pickStateCodeSheet();
-                          if (picked != null && mounted) {
-                            await OnRoadPriceService.instance
-                                .saveSelectedStateCode(
-                              picked,
-                              autoDetected: false,
-                            );
-                            if (!mounted) return;
-                            setState(() => _selectedStateCode = picked);
-                            if (sheetContext.mounted) {
-                              setModalState(() {});
-                            }
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF3F4F6),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: const Color(0xFFE5E7EB),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.location_on_outlined,
-                                size: 15,
-                                color: Color(0xFF374151),
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  breakdown.stateName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF374151),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 16,
-                                color: Color(0xFF4B5563),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _PriceBreakupRow(
-                        label: 'Ex-Showroom Price',
-                        value:
-                            '${_formatRupees(breakdown.exShowroomRupees)} (${PriceFormatter.formatLakh(breakdown.exShowroomLakh, shortLakh: true)})',
-                      ),
-                      const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                      _PriceBreakupRow(
-                        label: 'RTO & Road Tax (${breakdown.stateCode} • $rtoNote)',
-                        value: _formatRupees(breakdown.rtoRoadTaxRupees),
-                      ),
-                      const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                      _PriceBreakupRow(
-                        label: 'Comprehensive Insurance (TP + OD)',
-                        value: _formatRupees(breakdown.insuranceRupees),
-                      ),
-                      if (breakdown.tcsRupees > 0) ...[
-                        const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                        _PriceBreakupRow(
-                          label: 'TCS (1% above ₹10 Lakh)',
-                          value: _formatRupees(breakdown.tcsRupees),
-                        ),
-                      ],
-                      const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                      _PriceBreakupRow(
-                        label: 'Registration, Smart Card, HSRP & FASTag',
-                        value: _formatRupees(breakdown.regFastagRupees),
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Flexible(
-                              child: Text(
-                                'Total Est. On-Road Price',
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF065F46),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  PriceFormatter.formatLakh(
-                                    breakdown.totalOnRoadLakh,
-                                  ),
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                                Text(
-                                  _formatRupees(breakdown.totalOnRoadRupees),
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF047857),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        '*Indicative state-wise on-road estimate; actual dealer insurance & accessories may vary.',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xFF6B7280),
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
+  Widget _buildInlineBreakupPanel(
+    CatalogModel model,
+    CatalogVariant? selectedVariant,
+  ) {
+    final breakdown = _computeOnRoadBreakdown(model, selectedVariant);
+    if (model.isDiscontinued || breakdown.totalOnRoadLakh <= 0) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${selectedVariant?.variantName ?? model.modelName} • ${breakdown.stateName}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0038A8),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _buildBreakdownLine(
+              'Ex-Showroom Price',
+              _formatRupees(breakdown.exShowroomRupees),
+            ),
+            _buildBreakdownLine(
+              'RTO & Road Tax (${breakdown.stateCode})',
+              _formatRupees(breakdown.rtoRoadTaxRupees),
+            ),
+            _buildBreakdownLine(
+              'Comprehensive Insurance',
+              _formatRupees(breakdown.insuranceRupees),
+            ),
+            if (breakdown.tcsRupees > 0)
+              _buildBreakdownLine(
+                'TCS (1% above Rs. 10L)',
+                _formatRupees(breakdown.tcsRupees),
+              ),
+            _buildBreakdownLine(
+              'Registration, HSRP & FASTag',
+              _formatRupees(breakdown.regFastagRupees),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Total On-Road Price',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF059669),
                   ),
                 ),
-              ),
-            );
-          },
-        );
-      },
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      PriceFormatter.formatLakh(breakdown.totalOnRoadLakh),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF059669),
+                      ),
+                    ),
+                    Text(
+                      _formatRupees(breakdown.totalOnRoadRupees),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF047857),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1135,310 +1003,180 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       );
   }
 
-  void _showEmiCalculator(CatalogModel model, CatalogVariant? variant) {
-    final breakdown = _computeOnRoadBreakdown(model, variant);
-    if (model.isDiscontinued || breakdown.totalOnRoadLakh <= 0) return;
+  Widget _buildInlineEmiPanel(
+    CatalogModel model,
+    CatalogVariant? selectedVariant,
+  ) {
+    final breakdown = _computeOnRoadBreakdown(model, selectedVariant);
+    if (model.isDiscontinued || breakdown.totalOnRoadLakh <= 0) {
+      return const SizedBox.shrink();
+    }
     final totalPrice = breakdown.totalOnRoadRupees.toDouble();
-    double downPaymentPct = 20;
-    double interestRate = 9.2;
-    int tenureMonths = 60;
+    final downPaymentRupees = totalPrice * _downPaymentPct / 100;
+    final downPaymentLakh = downPaymentRupees / 100000;
+    final loanAmount = totalPrice - downPaymentRupees;
+    final loanPrincipalLakh = loanAmount / 100000;
+    final r = _interestRate / 12 / 100;
+    final n = _tenureMonths;
+    final emi = r > 0
+        ? (loanAmount * r * math.pow(1 + r, n)) / (math.pow(1 + r, n) - 1)
+        : loanAmount / n;
+    final totalPayableRupees = emi * n;
+    final totalPayableLakh = totalPayableRupees / 100000;
+    final totalInterestLakh =
+        math.max(0.0, totalPayableRupees - loanAmount) / 100000;
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setModalState) {
-            final downPaymentRupees = totalPrice * downPaymentPct / 100;
-            final downPaymentLakh = downPaymentRupees / 100000;
-            final loanAmount = totalPrice - downPaymentRupees;
-            final loanPrincipalLakh = loanAmount / 100000;
-            final r = interestRate / 12 / 100;
-            final n = tenureMonths;
-            final emi = r > 0
-                ? (loanAmount * r * math.pow(1 + r, n)) /
-                    (math.pow(1 + r, n) - 1)
-                : loanAmount / n;
-            final totalPayableRupees = emi * n;
-            final totalPayableLakh = totalPayableRupees / 100000;
-            final totalInterestLakh =
-                math.max(0.0, totalPayableRupees - loanAmount) / 100000;
-
-            return SafeArea(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(sheetContext).size.height * 0.88,
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 38,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE5E7EB),
-                            borderRadius: BorderRadius.circular(2),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${selectedVariant?.variantName ?? model.modelName} • ${breakdown.stateName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF374151),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'EMI Calculator • ${model.displayTitle}',
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${variant?.variantName ?? model.modelName} • ${breakdown.stateName}',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF6B7280),
-                                  ),
-                                ),
-                              ],
-                            ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Monthly EMI',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1E3A8A),
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.close, size: 20),
-                            onPressed: () => Navigator.of(sheetContext).pop(),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(18),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Flexible(
-                              child: Text(
-                                'Estimated Monthly EMI (On-Road)',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF065F46),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${_formatRupees(emi.round())}/mo',
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF059669),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildBreakdownLine(
-                              'Ex-Showroom Price',
-                              PriceFormatter.formatLakh(
-                                breakdown.exShowroomLakh,
-                              ),
-                            ),
-                            _buildBreakdownLine(
-                              'RTO & Road Tax (${breakdown.stateCode})',
-                              _formatRupees(breakdown.rtoRoadTaxRupees),
-                            ),
-                            _buildBreakdownLine(
-                              'Comprehensive Insurance',
-                              _formatRupees(breakdown.insuranceRupees),
-                            ),
-                            if (breakdown.tcsRupees > 0)
-                              _buildBreakdownLine(
-                                'TCS (1% above ₹10L)',
-                                _formatRupees(breakdown.tcsRupees),
-                              ),
-                            _buildBreakdownLine(
-                              'Registration, HSRP & FASTag',
-                              _formatRupees(breakdown.regFastagRupees),
-                            ),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 6),
-                              child:
-                                  Divider(height: 1, color: Color(0xFFE2E8F0)),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Total On-Road Price',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                                Text(
-                                  PriceFormatter.formatLakh(
-                                    breakdown.totalOnRoadLakh,
-                                  ),
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            _buildBreakdownLine(
-                              'Down Payment (${downPaymentPct.round()}%)',
-                              '- ${PriceFormatter.formatLakh(downPaymentLakh)}',
-                            ),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 6),
-                              child:
-                                  Divider(height: 1, color: Color(0xFFE2E8F0)),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Principal Loan Amount',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                Text(
-                                  PriceFormatter.formatLakh(loanPrincipalLakh),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            _buildBreakdownLine(
-                              'Total Interest Payable ($tenureMonths mos)',
-                              '+ ${PriceFormatter.formatLakh(totalInterestLakh)}',
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Total Payable (Principal + Interest)',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                Text(
-                                  PriceFormatter.formatLakh(totalPayableLakh),
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'Down Payment: ${downPaymentPct.round()}% (${PriceFormatter.formatLakh(downPaymentLakh)})',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: Color(0xFF374151),
-                        ),
-                      ),
-                      Slider(
-                        value: downPaymentPct,
-                        min: 10,
-                        max: 60,
-                        divisions: 10,
-                        activeColor: const Color(0xFF0038A8),
-                        onChanged: (v) =>
-                            setModalState(() => downPaymentPct = v),
-                      ),
-                      Text(
-                        'Interest Rate: ${interestRate.toStringAsFixed(1)}% p.a.',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: Color(0xFF374151),
-                        ),
-                      ),
-                      Slider(
-                        value: interestRate,
-                        min: 7.0,
-                        max: 15.0,
-                        divisions: 16,
-                        activeColor: const Color(0xFF0038A8),
-                        onChanged: (v) => setModalState(() => interestRate = v),
-                      ),
-                      Text(
-                        'Tenure: $tenureMonths months (${(tenureMonths / 12).toStringAsFixed(0)} yrs)',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: Color(0xFF374151),
-                        ),
-                      ),
-                      Slider(
-                        value: tenureMonths.toDouble(),
-                        min: 12,
-                        max: 84,
-                        divisions: 6,
-                        activeColor: const Color(0xFF0038A8),
-                        onChanged: (v) =>
-                            setModalState(() => tenureMonths = v.round()),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_formatRupees(emi.round())}/mo',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0038A8),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildBreakdownLine(
+              'Down Payment (${_downPaymentPct.round()}%)',
+              PriceFormatter.formatLakh(downPaymentLakh),
+            ),
+            _buildBreakdownLine(
+              'Loan Principal',
+              PriceFormatter.formatLakh(loanPrincipalLakh),
+            ),
+            _buildBreakdownLine(
+              'Total Interest ($_tenureMonths mos)',
+              PriceFormatter.formatLakh(totalInterestLakh),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Total Payable',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
                   ),
                 ),
+                Text(
+                  PriceFormatter.formatLakh(totalPayableLakh),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0038A8),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Down Payment: ${_downPaymentPct.round()}% (${PriceFormatter.formatLakh(downPaymentLakh)})',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+                color: Color(0xFF374151),
               ),
-            );
-          },
-        );
-      },
+            ),
+            Slider(
+              value: _downPaymentPct,
+              min: 10,
+              max: 60,
+              divisions: 10,
+              activeColor: const Color(0xFF0038A8),
+              onChanged: (v) => setState(() => _downPaymentPct = v),
+            ),
+            Text(
+              'Interest Rate: ${_interestRate.toStringAsFixed(1)}% p.a.',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+                color: Color(0xFF374151),
+              ),
+            ),
+            Slider(
+              value: _interestRate,
+              min: 7.0,
+              max: 15.0,
+              divisions: 16,
+              activeColor: const Color(0xFF0038A8),
+              onChanged: (v) => setState(() => _interestRate = v),
+            ),
+            Text(
+              'Tenure: $_tenureMonths months (${(_tenureMonths / 12).toStringAsFixed(0)} yrs)',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+                color: Color(0xFF374151),
+              ),
+            ),
+            Slider(
+              value: _tenureMonths.toDouble(),
+              min: 12,
+              max: 84,
+              divisions: 6,
+              activeColor: const Color(0xFF0038A8),
+              onChanged: (v) => setState(() => _tenureMonths = v.round()),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -2425,10 +2163,20 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               if (!model.isDiscontinued && hasValidPrice) ...[
                 _NextMoveRow(
                   icon: Icons.calculate_outlined,
-                  title: 'Calculate EMI',
+                  title: 'EMI Calculator',
                   subtitle: 'Customise down payment & tenure',
-                  buttonLabel: 'Calculate',
-                  onPressed: () => _showEmiCalculator(model, selectedVariant),
+                  buttonLabel: _isEmiExpanded ? 'Hide' : 'Calculate',
+                  isExpanded: _isEmiExpanded,
+                  onPressed: () =>
+                      setState(() => _isEmiExpanded = !_isEmiExpanded),
+                ),
+                AnimatedCrossFade(
+                  duration: const Duration(milliseconds: 220),
+                  crossFadeState: _isEmiExpanded
+                      ? CrossFadeState.showSecond
+                      : CrossFadeState.showFirst,
+                  firstChild: const SizedBox(width: double.infinity),
+                  secondChild: _buildInlineEmiPanel(model, selectedVariant),
                 ),
                 const Divider(
                   height: 1,
@@ -2465,8 +2213,18 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   icon: Icons.receipt_long_outlined,
                   title: 'On-Road Price Breakup',
                   subtitle: 'Ex-showroom, RTO & insurance',
-                  buttonLabel: 'View',
-                  onPressed: () => _showOnRoadBreakup(model, selectedVariant),
+                  buttonLabel: _isBreakupExpanded ? 'Hide' : 'View',
+                  isExpanded: _isBreakupExpanded,
+                  onPressed: () =>
+                      setState(() => _isBreakupExpanded = !_isBreakupExpanded),
+                ),
+                AnimatedCrossFade(
+                  duration: const Duration(milliseconds: 220),
+                  crossFadeState: _isBreakupExpanded
+                      ? CrossFadeState.showSecond
+                      : CrossFadeState.showFirst,
+                  firstChild: const SizedBox(width: double.infinity),
+                  secondChild: _buildInlineBreakupPanel(model, selectedVariant),
                 ),
               ],
             ],
@@ -2777,7 +2535,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF111827),
+                                        color: const Color(0xFF0038A8),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: const Text(
@@ -2876,11 +2634,11 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   return Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
+                      color: const Color(0xFFF8FBFF),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: const Color(0xFF111827),
-                        width: 1.4,
+                        color: const Color(0xFF0038A8),
+                        width: 1.5,
                       ),
                     ),
                     child: rowContent,
@@ -3154,46 +2912,12 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   }
 }
 
-class _PriceBreakupRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _PriceBreakupRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13.5,
-              color: Color(0xFF4B5563),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 13.5,
-            color: Color(0xFF111827),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _NextMoveRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
   final String buttonLabel;
+  final bool? isExpanded;
   final VoidCallback onPressed;
 
   const _NextMoveRow({
@@ -3201,71 +2925,90 @@ class _NextMoveRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.buttonLabel,
+    this.isExpanded,
     required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: const BoxDecoration(
-              color: Color(0xFFEFF6FF),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 20, color: const Color(0xFF0038A8)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: Color(0xFF6B7280),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          OutlinedButton(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF0038A8),
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: const BoxDecoration(
+                color: Color(0xFFEFF6FF),
+                shape: BoxShape.circle,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              child: Icon(icon, size: 20, color: const Color(0xFF0038A8)),
             ),
-            child: Text(
-              buttonLabel,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            OutlinedButton(
+              onPressed: onPressed,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF0038A8),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    buttonLabel,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (isExpanded != null) ...[
+                    const SizedBox(width: 2),
+                    Icon(
+                      isExpanded!
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
