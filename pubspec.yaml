@@ -75,12 +75,12 @@ flutter_launcher_icons:
   min_sdk_android: 21
 
 flutter_native_splash:
-  color: "#ffffff"
+  color: "#FFFFFF"
   image: assets/splash_logo.png
   android_12:
-    color: "#ffffff"
+    color: "#FFFFFF"
     image: assets/splash_logo_android12.png
-    icon_background_color: "#ffffff"
+    icon_background_color: "#FFFFFF"
   fullscreen: true
   web: false
 
@@ -96,9 +96,9 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/
     - assets/catalog/
     - assets/images/
-    - assets/splash_logo.png
     - assets/icon/
     - assets/onboarding/
 
