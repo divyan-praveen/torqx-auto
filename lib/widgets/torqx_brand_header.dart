@@ -84,11 +84,11 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(2),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(8),
                       child: Image.asset(
-                        'assets/icon/app_icon_foreground.png',
+                        'assets/icon/tq_header_logo.png',
                         fit: BoxFit.contain,
                       ),
                     ),
