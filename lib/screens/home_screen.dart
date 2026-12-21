@@ -392,11 +392,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Expanded(
             child: _buildQuickActionTile(
               title: 'SOS Garages',
-              subtitle: 'Breakdown Help',
-              iconBg: const Color(0xFFFEE2E2),
+              subtitle: 'Breakdown Help ›',
+              cardColor: const Color(0xFFE11D48),
+              shadowColor: const Color(0x33E11D48),
+              iconBg: Colors.white.withValues(alpha: 0.22),
               icon: const Icon(
                 Icons.car_repair_rounded,
-                color: Color(0xFFDC2626),
+                color: Colors.white,
                 size: 18,
               ),
               onTap: widget.onOpenSosTab,
@@ -406,11 +408,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Expanded(
             child: _buildQuickActionTile(
               title: 'EV Charging',
-              subtitle: 'Stations Nearby',
-              iconBg: const Color(0xFFDCFCE7),
+              subtitle: 'Stations Nearby ›',
+              cardColor: const Color(0xFF059669),
+              shadowColor: const Color(0x33059669),
+              iconBg: Colors.white.withValues(alpha: 0.22),
               icon: const EvSocketIcon(
                 size: 19,
-                color: Color(0xFF15803D),
+                color: Colors.white,
               ),
               onTap: () {
                 Navigator.of(context).push(
@@ -429,70 +433,74 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildQuickActionTile({
     required String title,
     required String subtitle,
+    required Color cardColor,
+    required Color shadowColor,
     required Color iconBg,
     required Widget icon,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
+    return Container(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFECEEF2)),
+        boxShadow: [
+          BoxShadow(
+            color: shadowColor,
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(10),
+        ],
+      ),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: icon,
                 ),
-                alignment: Alignment.center,
-                child: icon,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF111827),
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF6B7280),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: Color(0xFF9CA3AF),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
