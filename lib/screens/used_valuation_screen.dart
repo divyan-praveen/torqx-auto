@@ -33,6 +33,53 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
 
   static const _kmPresets = [15000, 35000, 60000, 90000];
 
+  static const _bikeKeywords = [
+    'grazia',
+    'activa',
+    'dio',
+    'shine',
+    'unicorn',
+    'splendor',
+    'passion',
+    'glamour',
+    'pulsar',
+    'discover',
+    'platina',
+    'jupiter',
+    'ntorq',
+    'access',
+    'burgman',
+    'victor',
+    'apache',
+    'bullet',
+    'classic 350',
+    'hunter',
+    'royal enfield',
+    'yamaha',
+    'tvs',
+    'hero',
+    'ktm',
+    'ather',
+    'ola electric',
+    'chetak',
+  ];
+
+  static const _carKeywords = [
+    'maruti',
+    'hyundai',
+    'tata',
+    'kia',
+    'skoda',
+    'volkswagen',
+    'mg',
+    'ford',
+    'toyota',
+    'nissan',
+    'renault',
+    'citroen',
+    'jeep',
+  ];
+
   final _plateCtrl = TextEditingController();
   final _exShowroomCtrl = TextEditingController();
   final _kmCtrl = TextEditingController(text: '35000');
@@ -135,6 +182,90 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
     return null;
   }
 
+  Future<_CatalogCategoryMatch> _findCatalogMatchForCategory(
+    String category,
+    String normalizedMake,
+    String rawModel,
+  ) async {
+    final brands = await CatalogDbService.instance.getBrands(category: category);
+    CatalogBrand? matchedBrand;
+    if (normalizedMake.isNotEmpty) {
+      for (final b in brands) {
+        if (b.brand.toLowerCase() == normalizedMake) {
+          matchedBrand = b;
+          break;
+        }
+      }
+      matchedBrand ??= brands.cast<CatalogBrand?>().firstWhere(
+            (b) {
+              final bLower = b!.brand.toLowerCase();
+              return bLower.contains(normalizedMake) ||
+                  normalizedMake.contains(bLower);
+            },
+            orElse: () => null,
+          );
+    }
+
+    List<CatalogModel> models = [];
+    CatalogModel? matchedModel;
+    if (matchedBrand != null) {
+      models = await CatalogDbService.instance.getModelsByBrand(
+        matchedBrand.brand,
+        category: category,
+      );
+      if (rawModel.isNotEmpty) {
+        final modelLower = rawModel.toLowerCase();
+        for (final m in models) {
+          if (m.modelName.toLowerCase() == modelLower) {
+            matchedModel = m;
+            break;
+          }
+        }
+        matchedModel ??= models.cast<CatalogModel?>().firstWhere(
+              (m) {
+                final mLower = m!.modelName.toLowerCase();
+                return mLower.contains(modelLower) ||
+                    modelLower.contains(mLower);
+              },
+              orElse: () => null,
+            );
+      }
+    }
+
+    return _CatalogCategoryMatch(
+      brands: brands,
+      models: models,
+      brand: matchedBrand,
+      model: matchedModel,
+    );
+  }
+
+  String? _detectCategoryByKeyword(String rawMake, String rawModel) {
+    final combined = '${rawMake.trim()} ${rawModel.trim()}'.toLowerCase();
+    if (combined.trim().isEmpty) return null;
+    if (_bikeKeywords.any(combined.contains)) return 'bike';
+    if (_carKeywords.any(combined.contains)) return 'car';
+    return null;
+  }
+
+  String? _detectCategoryFromApiType(String rawVehicleType) {
+    final vType = rawVehicleType.trim().toLowerCase();
+    if (vType.isEmpty) return null;
+    const bikeTokens = [
+      '2',
+      'two',
+      'bike',
+      'scooter',
+      'motorcycle',
+      '2wn',
+      'm-cycle',
+    ];
+    if (bikeTokens.any(vType.contains)) return 'bike';
+    const carTokens = ['4', 'four', 'car', 'suv', 'lmv'];
+    if (carTokens.any(vType.contains)) return 'car';
+    return null;
+  }
+
   Future<void> _autoFillFromPlate() async {
     final clean = _cleanPlate;
     if (clean.length < 6 || _lookingUpPlate) return;
@@ -162,58 +293,37 @@ class _UsedValuationScreenState extends State<UsedValuationScreen> {
         return;
       }
 
-      final vType = (v['vehicle_type'] ?? '').toString().toLowerCase();
-      final nextCategory =
-          (vType.contains('2') || vType.contains('bike') || vType.contains('scooter'))
-              ? 'bike'
-              : 'car';
-
-      final brands = await CatalogDbService.instance.getBrands(category: nextCategory);
       final normalizedMake = _normalizeMakeAlias(rawMake);
 
-      CatalogBrand? matchedBrand;
-      if (normalizedMake.isNotEmpty) {
-        for (final b in brands) {
-          if (b.brand.toLowerCase() == normalizedMake) {
-            matchedBrand = b;
-            break;
-          }
-        }
-        matchedBrand ??= brands.cast<CatalogBrand?>().firstWhere(
-              (b) {
-                final bLower = b!.brand.toLowerCase();
-                return bLower.contains(normalizedMake) ||
-                    normalizedMake.contains(bLower);
-              },
-              orElse: () => null,
-            );
+      // 1. Cross-check local SQLite catalog across BOTH 'car' and 'bike' first.
+      final results = await Future.wait([
+        _findCatalogMatchForCategory('car', normalizedMake, rawModel),
+        _findCatalogMatchForCategory('bike', normalizedMake, rawModel),
+      ]);
+      final carMatch = results[0];
+      final bikeMatch = results[1];
+
+      String? detectedCategory;
+      if (bikeMatch.model != null && carMatch.model == null) {
+        detectedCategory = 'bike';
+      } else if (carMatch.model != null && bikeMatch.model == null) {
+        detectedCategory = 'car';
       }
 
-      List<CatalogModel> models = [];
-      CatalogModel? matchedModel;
-      if (matchedBrand != null) {
-        models = await CatalogDbService.instance.getModelsByBrand(
-          matchedBrand.brand,
-          category: nextCategory,
-        );
-        if (rawModel.isNotEmpty) {
-          final modelLower = rawModel.toLowerCase();
-          for (final m in models) {
-            if (m.modelName.toLowerCase() == modelLower) {
-              matchedModel = m;
-              break;
-            }
-          }
-          matchedModel ??= models.cast<CatalogModel?>().firstWhere(
-                (m) {
-                  final mLower = m!.modelName.toLowerCase();
-                  return mLower.contains(modelLower) ||
-                      modelLower.contains(mLower);
-                },
-                orElse: () => null,
-              );
-        }
-      }
+      // 2. Keyword safety net if no unique catalog match was found.
+      detectedCategory ??= _detectCategoryByKeyword(rawMake, rawModel);
+
+      // 3. Fallback to API vehicle_type only if steps 1 & 2 are inconclusive.
+      detectedCategory ??=
+          _detectCategoryFromApiType((v['vehicle_type'] ?? '').toString());
+
+      // 4. Preserve user's current Car/Bike tab if everything above is inconclusive.
+      final nextCategory = detectedCategory ?? _category;
+      final chosenMatch = nextCategory == 'bike' ? bikeMatch : carMatch;
+      final brands = chosenMatch.brands;
+      final models = chosenMatch.models;
+      final matchedBrand = chosenMatch.brand;
+      final matchedModel = chosenMatch.model;
 
       final rawFuel = (v['fuel_type'] ?? '').toString().trim();
       final normalizedFuel =
@@ -1270,4 +1380,18 @@ class _SelectorTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CatalogCategoryMatch {
+  final List<CatalogBrand> brands;
+  final List<CatalogModel> models;
+  final CatalogBrand? brand;
+  final CatalogModel? model;
+
+  const _CatalogCategoryMatch({
+    required this.brands,
+    required this.models,
+    required this.brand,
+    required this.model,
+  });
 }
