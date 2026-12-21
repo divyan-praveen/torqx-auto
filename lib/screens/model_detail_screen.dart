@@ -2470,12 +2470,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               ),
             )
           else ...[
-            ListView.separated(
+            ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: visibleEntries.length,
-              separatorBuilder: (_, _) =>
-                  const Divider(height: 12, color: Color(0xFFF1F5F9)),
               itemBuilder: (context, idx) {
                 final entry = visibleEntries[idx];
                 final origIdx = entry.key;
@@ -2484,167 +2482,192 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     (v.id == selectedVariant.id ||
                         origIdx == _selectedVariantIndex);
                 final variantBreakdown = _computeOnRoadBreakdown(model, v);
+                final rawFuel = normalizeDisplayFuel(v.fuelType);
+                final shortFuel = rawFuel.toLowerCase().contains('plug-in hybrid')
+                    ? 'Plug-in Hybrid'
+                    : rawFuel;
+                final specSummary =
+                    '$shortFuel • ${v.transmission}'
+                    '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}';
 
-                final rowContent = InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    setState(() {
-                      _selectedVariantIndex = origIdx;
-                      _isOnRoadExpanded = false;
-                    });
-                    if (_scrollController.hasClients) {
-                      _scrollController.animateTo(
-                        0,
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOut,
-                      );
-                    }
-                  },
-                  child: Padding(
-                    padding: isSelected
-                        ? EdgeInsets.zero
-                        : const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  Text(
+                return Container(
+                  margin: EdgeInsets.only(
+                    bottom: idx == visibleEntries.length - 1 ? 0 : 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? const Color(0xFFF4F8FF)
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isSelected
+                          ? const Color(0xFF0038A8)
+                          : const Color(0xFFE5E7EB),
+                      width: isSelected ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        setState(() {
+                          _selectedVariantIndex = origIdx;
+                          _isOnRoadExpanded = false;
+                        });
+                        if (_scrollController.hasClients) {
+                          _scrollController.animateTo(
+                            0,
+                            duration: const Duration(milliseconds: 350),
+                            curve: Curves.easeOut,
+                          );
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
                                     v.variantName,
-                                    style: TextStyle(
-                                      fontWeight: isSelected
-                                          ? FontWeight.w800
-                                          : FontWeight.w700,
+                                    style: const TextStyle(
                                       fontSize: 14.5,
-                                      color: isSelected
-                                          ? const Color(0xFF111827)
-                                          : const Color(0xFF111827),
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF111827),
+                                      height: 1.25,
                                     ),
                                   ),
-                                  if (isSelected)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
+                                ),
+                                if (v.exShowroomPriceLakh > 0) ...[
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    '₹${v.exShowroomPriceLakh.toStringAsFixed(2)} L',
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0038A8),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                if (isSelected)
+                                  Container(
+                                    margin: const EdgeInsets.only(right: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0038A8),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Text(
+                                      '✓ Selected',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0038A8),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: const Text(
-                                        '✓ Selected',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white,
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: Text(
+                                    specSummary,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: Color(0xFF6B7280),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: v.exShowroomPriceLakh > 0
+                                      ? Text(
+                                          model.isDiscontinued
+                                              ? 'Last recorded ex-showroom'
+                                              : 'Est. On-Road: ₹${variantBreakdown.totalOnRoadLakh.toStringAsFixed(2)} Lakh',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: model.isDiscontinued
+                                                ? FontWeight.w500
+                                                : FontWeight.w600,
+                                            color: model.isDiscontinued
+                                                ? const Color(0xFF6B7280)
+                                                : const Color(0xFF059669),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(20),
+                                  onTap: () async {
+                                    await Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => VariantDetailScreen(
+                                          model: model,
+                                          variant: v,
                                         ),
                                       ),
+                                    );
+                                    final latestState = await OnRoadPriceService
+                                        .instance
+                                        .getSavedStateCode();
+                                    if (mounted &&
+                                        latestState != _selectedStateCode) {
+                                      setState(
+                                        () => _selectedStateCode = latestState,
+                                      );
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 5,
                                     ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '${normalizeDisplayFuel(v.fuelType)} • ${v.transmission}'
-                                '${v.mileageDisplay != null ? ' • ${v.mileageDisplay}' : ''}'
-                                '${v.exShowroomPriceLakh > 0 ? (model.isDiscontinued ? '\nLast recorded ex-showroom' : '\nEst. On-Road: ${PriceFormatter.formatLakh(variantBreakdown.totalOnRoadLakh)}') : ''}',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: Color(0xFF6B7280),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            if (v.exShowroomPriceLakh > 0) ...[
-                              Text(
-                                PriceFormatter.formatLakh(
-                                  v.exShowroomPriceLakh,
-                                  shortLakh: true,
-                                ),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13.5,
-                                  color: Color(0xFF111827),
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                            ],
-                            InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () async {
-                                await Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => VariantDetailScreen(
-                                      model: model,
-                                      variant: v,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: const Color(0xFFBFDBFE),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Specs ›',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF0038A8),
+                                      ),
                                     ),
                                   ),
-                                );
-                                final latestState = await OnRoadPriceService
-                                    .instance
-                                    .getSavedStateCode();
-                                if (mounted &&
-                                    latestState != _selectedStateCode) {
-                                  setState(
-                                    () => _selectedStateCode = latestState,
-                                  );
-                                }
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: const Color(0xFFD1D5DB),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Specs ›',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF374151),
-                                  ),
-                                ),
-                              ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 );
-
-                if (isSelected) {
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FBFF),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xFF0038A8),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: rowContent,
-                  );
-                }
-                return rowContent;
               },
             ),
             if (hasMoreThanFive) ...[
