@@ -77,24 +77,23 @@ class TorqXBrandHeader extends StatelessWidget implements PreferredSizeWidget {
                   const SizedBox(width: 8),
                 ],
                 if (showBrandLogo) ...[
-                  if (!showDrawerButton) ...[
-                    Container(
-                      width: 36,
-                      height: 36,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.directions_car_filled_rounded,
-                        color: Color(0xFF0038A8),
-                        size: 22,
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.all(4),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Image.asset(
+                        'assets/icon/app_icon_foreground.png',
+                        fit: BoxFit.contain,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                  ],
+                  ),
+                  const SizedBox(width: 10),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
