@@ -9,8 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/compare_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/onboarding_screen.dart';
 import 'screens/sos_garages_screen.dart';
+import 'screens/splash_screen.dart';
 import 'screens/used_marketplace_screen.dart';
 import 'services/auth_service.dart';
 import 'services/on_road_price_service.dart';
@@ -161,7 +161,7 @@ class TorqXAutoApp extends StatelessWidget {
           }),
         ),
       ),
-      home: showOnboarding ? const OnboardingScreen() : const MainShell(),
+      home: SplashScreen(showOnboarding: showOnboarding),
     );
   }
 }
