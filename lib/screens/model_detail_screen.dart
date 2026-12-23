@@ -44,6 +44,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _variantsSectionKey = GlobalKey();
+  final GlobalKey _emiSectionKey = GlobalKey();
+  final GlobalKey _breakupSectionKey = GlobalKey();
   final PageController _heroPageController = PageController();
   int _heroPageIndex = 0;
   int _selectedVariantIndex = 0;
@@ -225,6 +227,22 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     return Colors.grey.shade400;
   }
 
+  void _scrollToSection(GlobalKey key) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 220), () {
+        final ctx = key.currentContext;
+        if (ctx != null && ctx.mounted) {
+          Scrollable.ensureVisible(
+            ctx,
+            alignment: 0.5, // centers the expanded panel cleanly on screen
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
+    });
+  }
+
   Widget _buildInlineBreakupPanel(
     CatalogModel model,
     CatalogVariant? selectedVariant,
@@ -234,10 +252,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(16),
@@ -314,6 +332,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+            _buildCompactAdSlot(placement: 'onroad_breakup'),
           ],
         ),
       ),
@@ -1027,10 +1047,10 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         math.max(0.0, totalPayableRupees - loanAmount) / 100000;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(16),
@@ -1174,8 +1194,101 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
               activeColor: const Color(0xFF0038A8),
               onChanged: (v) => setState(() => _tenureMonths = v.round()),
             ),
+            const SizedBox(height: 6),
+            _buildCompactAdSlot(placement: 'emi_calculator'),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Reusable compact sponsored/ad banner slot (56px height) ready to swap in
+  /// either a direct ad from `GET /api/ads/active?placement=<placement>` or a
+  /// Google AdMob `BannerAd` widget on Android/iOS.
+  Widget _buildCompactAdSlot({required String placement}) {
+    final isEmi = placement == 'emi_calculator';
+    final headline = isEmi
+        ? 'Compare Auto Loan & Bank EMI Offers'
+        : 'Compare Car Insurance & Showroom Deals';
+    final subline = isEmi
+        ? 'Direct partner rates • Instant eligibility'
+        : 'Zero-dep quotes & dealer add-ons';
+
+    return Container(
+      height: 56,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'Ad',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF64748B),
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 28, right: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          headline,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          subline,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: Color(0xFF64748B),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2161,22 +2274,37 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
           child: Column(
             children: [
               if (!model.isDiscontinued && hasValidPrice) ...[
-                _NextMoveRow(
-                  icon: Icons.calculate_outlined,
-                  title: 'EMI Calculator',
-                  subtitle: 'Customise down payment & tenure',
-                  buttonLabel: _isEmiExpanded ? 'Hide' : 'Calculate',
-                  isExpanded: _isEmiExpanded,
-                  onPressed: () =>
-                      setState(() => _isEmiExpanded = !_isEmiExpanded),
-                ),
-                AnimatedCrossFade(
-                  duration: const Duration(milliseconds: 220),
-                  crossFadeState: _isEmiExpanded
-                      ? CrossFadeState.showSecond
-                      : CrossFadeState.showFirst,
-                  firstChild: const SizedBox(width: double.infinity),
-                  secondChild: _buildInlineEmiPanel(model, selectedVariant),
+                Column(
+                  key: _emiSectionKey,
+                  children: [
+                    _NextMoveRow(
+                      icon: Icons.calculate_outlined,
+                      title: 'EMI Calculator',
+                      subtitle: 'Customise down payment & tenure',
+                      buttonLabel: _isEmiExpanded ? 'Hide' : 'Calculate',
+                      isExpanded: _isEmiExpanded,
+                      onPressed: () {
+                        final willExpand = !_isEmiExpanded;
+                        setState(() {
+                          _isEmiExpanded = willExpand;
+                          if (willExpand) {
+                            _isBreakupExpanded = false;
+                          }
+                        });
+                        if (willExpand) {
+                          _scrollToSection(_emiSectionKey);
+                        }
+                      },
+                    ),
+                    AnimatedCrossFade(
+                      duration: const Duration(milliseconds: 220),
+                      crossFadeState: _isEmiExpanded
+                          ? CrossFadeState.showSecond
+                          : CrossFadeState.showFirst,
+                      firstChild: const SizedBox(width: double.infinity),
+                      secondChild: _buildInlineEmiPanel(model, selectedVariant),
+                    ),
+                  ],
                 ),
                 const Divider(
                   height: 1,
@@ -2209,22 +2337,38 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                   endIndent: 16,
                   color: Color(0xFFF1F5F9),
                 ),
-                _NextMoveRow(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'On-Road Price Breakup',
-                  subtitle: 'Ex-showroom, RTO & insurance',
-                  buttonLabel: _isBreakupExpanded ? 'Hide' : 'View',
-                  isExpanded: _isBreakupExpanded,
-                  onPressed: () =>
-                      setState(() => _isBreakupExpanded = !_isBreakupExpanded),
-                ),
-                AnimatedCrossFade(
-                  duration: const Duration(milliseconds: 220),
-                  crossFadeState: _isBreakupExpanded
-                      ? CrossFadeState.showSecond
-                      : CrossFadeState.showFirst,
-                  firstChild: const SizedBox(width: double.infinity),
-                  secondChild: _buildInlineBreakupPanel(model, selectedVariant),
+                Column(
+                  key: _breakupSectionKey,
+                  children: [
+                    _NextMoveRow(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'On-Road Price Breakup',
+                      subtitle: 'Ex-showroom, RTO & insurance',
+                      buttonLabel: _isBreakupExpanded ? 'Hide' : 'View',
+                      isExpanded: _isBreakupExpanded,
+                      onPressed: () {
+                        final willExpand = !_isBreakupExpanded;
+                        setState(() {
+                          _isBreakupExpanded = willExpand;
+                          if (willExpand) {
+                            _isEmiExpanded = false;
+                          }
+                        });
+                        if (willExpand) {
+                          _scrollToSection(_breakupSectionKey);
+                        }
+                      },
+                    ),
+                    AnimatedCrossFade(
+                      duration: const Duration(milliseconds: 220),
+                      crossFadeState: _isBreakupExpanded
+                          ? CrossFadeState.showSecond
+                          : CrossFadeState.showFirst,
+                      firstChild: const SizedBox(width: double.infinity),
+                      secondChild:
+                          _buildInlineBreakupPanel(model, selectedVariant),
+                    ),
+                  ],
                 ),
               ],
             ],
