@@ -112,9 +112,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   String _fuelType = 'Petrol'; // Petrol, Diesel, CNG, Hybrid, Electric
   bool _isTwoWheeler = false;
   double _baseClaimedMileage = 18.0; // km/L or km/kg
-  _DrivingCondition _drivingCondition = _DrivingCondition.highway;
+  _DrivingCondition _drivingCondition = _DrivingCondition.city;
   _EvChargingType _evChargingType = _EvChargingType.home;
   bool _includeChargingLoss = true;
+  bool _userManuallyPickedCondition = false;
+  bool _conditionAutoDetected = false;
+  bool _userManuallyPickedState = false;
+  LatLng? _lastGpsPoint;
 
   @override
   void initState() {
@@ -173,10 +177,42 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     await _detectCurrentLocation();
   }
 
-  Future<void> _detectCurrentLocation() async {
+  Future<String?> _reverseGeocodePhoton(LatLng point) async {
+    try {
+      final uri = Uri.parse(
+        'https://photon.komoot.io/reverse?lat=${point.latitude}&lon=${point.longitude}&lang=en',
+      );
+      final res = await http
+          .get(uri, headers: const {'User-Agent': 'TorqXAuto-TripPlanner/1.0'})
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final features = (json['features'] as List?) ?? const [];
+        if (features.isNotEmpty && features.first is Map) {
+          final props = (features.first['properties'] as Map?) ?? const {};
+          final name = (props['name'] ??
+                  props['city'] ??
+                  props['district'] ??
+                  props['state'] ??
+                  '')
+              .toString()
+              .trim();
+          final city = (props['city'] ?? props['state'] ?? '').toString().trim();
+          final label = [
+            if (name.isNotEmpty) name,
+            if (city.isNotEmpty && city != name) city,
+          ].join(', ');
+          if (label.isNotEmpty) return label;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _detectCurrentLocation({bool forceStateUpdate = false}) async {
     if (mounted) setState(() => _loadingGps = true);
-    LatLng resolved = const LatLng(12.9716, 77.5946); // Bengaluru default
-    String label = 'Bengaluru (Default)';
+    LatLng resolved = const LatLng(12.9716, 77.5946);
+    bool gotGps = false;
 
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -187,18 +223,42 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         }
         if (permission == LocationPermission.whileInUse ||
             permission == LocationPermission.always) {
+          // 1. Try last known position for instant display
+          try {
+            final lastKnown = await Geolocator.getLastKnownPosition();
+            if (lastKnown != null && mounted) {
+              final quickPt = LatLng(lastKnown.latitude, lastKnown.longitude);
+              resolved = quickPt;
+              gotGps = true;
+              _lastGpsPoint = quickPt;
+              setState(() {
+                _startPoint = quickPt;
+                if (_fromController.text.trim().isEmpty) {
+                  _fromController.text =
+                      '${quickPt.latitude.toStringAsFixed(4)}, ${quickPt.longitude.toStringAsFixed(4)}';
+                }
+              });
+              try {
+                _mapController.move(quickPt, 12.0);
+              } catch (_) {}
+            }
+          } catch (_) {}
+
+          // 2. Refresh with high-accuracy current position
           final pos = await Geolocator.getCurrentPosition(
             locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.medium,
+              accuracy: LocationAccuracy.high,
               timeLimit: Duration(seconds: 8),
             ),
           );
           resolved = LatLng(pos.latitude, pos.longitude);
-          label = 'My Current Location';
+          gotGps = true;
+          _lastGpsPoint = resolved;
         }
       }
     } catch (_) {}
 
+    final areaLabel = gotGps ? await _reverseGeocodePhoton(resolved) : null;
     final detectedState =
         await FuelPriceService.instance.resolveStateFromCoordinates(
       resolved.latitude,
@@ -208,8 +268,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     if (!mounted) return;
     setState(() {
       _startPoint = resolved;
-      _fromController.text = label;
-      _selectedState = detectedState;
+      _fromController.text = areaLabel ??
+          (gotGps ? 'My Current Location' : 'Bengaluru (Default)');
+      if (forceStateUpdate || !_userManuallyPickedState) {
+        _selectedState = detectedState;
+      }
       _loadingGps = false;
     });
     _syncPriceControllers();
@@ -217,7 +280,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       await _fetchOsrmRoute();
     } else {
       try {
-        _mapController.move(resolved, 11.5);
+        _mapController.move(resolved, 12.0);
       } catch (_) {}
     }
   }
@@ -404,12 +467,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _fromSuggestions = const [];
         _fromSearchAttempted = false;
         _fromSearchError = false;
+        _userManuallyPickedCondition = false;
       });
       final state = await FuelPriceService.instance.resolveStateFromCoordinates(
         coords.latitude,
         coords.longitude,
       );
-      if (mounted) {
+      if (mounted && !_userManuallyPickedState) {
         setState(() => _selectedState = state);
         _syncPriceControllers();
       }
@@ -420,6 +484,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _toSuggestions = const [];
         _toSearchAttempted = false;
         _toSearchError = false;
+        _userManuallyPickedCondition = false;
       });
     }
 
@@ -449,7 +514,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       final coordStr =
           waypoints.map((c) => '${c.longitude},${c.latitude}').join(';');
       final url = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/$coordStr?overview=full&geometries=geojson',
+        'https://router.project-osrm.org/route/v1/driving/$coordStr?overview=full&geometries=geojson&steps=true',
       );
       final res = await http.get(url).timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {
@@ -472,12 +537,50 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               )
               .toList();
 
+          _DrivingCondition? detectedCondition;
+          if (!_userManuallyPickedCondition && distanceMeters > 0) {
+            final oneWayKm = distanceMeters / 1000.0;
+            final avgSpeedKmh = durationSeconds > 0
+                ? (distanceMeters / durationSeconds) * 3.6
+                : 0.0;
+
+            double highwayDistM = 0.0;
+            final legs = (route['legs'] as List?) ?? const [];
+            for (final leg in legs) {
+              if (leg is! Map) continue;
+              final steps = (leg['steps'] as List?) ?? const [];
+              for (final step in steps) {
+                if (step is! Map) continue;
+                final stepDist = (step['distance'] as num?)?.toDouble() ?? 0.0;
+                final name = (step['name'] ?? '').toString().toUpperCase();
+                final ref = (step['ref'] ?? '').toString().toUpperCase();
+                final combined = '$name $ref';
+                if (combined.contains('NH') ||
+                    combined.contains('NE') ||
+                    combined.contains('EXPRESSWAY') ||
+                    combined.contains('HIGHWAY') ||
+                    combined.contains('SH ')) {
+                  highwayDistM += stepDist;
+                }
+              }
+            }
+            final highwayShare = highwayDistM / distanceMeters;
+            detectedCondition = (highwayShare >= 0.45 ||
+                    (oneWayKm >= 30 && avgSpeedKmh >= 48))
+                ? _DrivingCondition.highway
+                : _DrivingCondition.city;
+          }
+
           if (!mounted) return;
           setState(() {
             _routePoints = pts.isNotEmpty ? pts : waypoints;
             _baseDistanceKm = distanceMeters / 1000.0;
             _baseDurationMinutes = durationSeconds / 60.0;
             _loadingRoute = false;
+            if (detectedCondition != null) {
+              _drivingCondition = detectedCondition;
+              _conditionAutoDetected = true;
+            }
           });
           _fitCameraToRoute();
           return;
@@ -535,19 +638,20 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   void _applyGarageVehicle(GarageVehicle gv) {
     final isTwoW = gv.vehicleCategory == 'bike';
+    final normalizedFuel = _detectFuelCategory(gv.fuelType);
     final eff = gv.customMileage ??
-        (gv.fuelType == 'Electric'
+        (normalizedFuel == 'Electric'
             ? (isTwoW ? 30.0 : 6.5)
-            : (isTwoW ? 45.0 : (gv.fuelType == 'CNG' ? 24.0 : 18.0)));
+            : (isTwoW ? 45.0 : (normalizedFuel == 'CNG' ? 24.0 : 18.0)));
     setState(() {
       _selectedGarageVehicle = gv;
       _selectedModel = null;
       _selectedVariant = null;
       _isTwoWheeler = isTwoW;
-      _fuelType = gv.fuelType;
+      _fuelType = normalizedFuel;
       _baseClaimedMileage = eff;
       _customMileageController.text = eff.toStringAsFixed(1);
-      if (gv.customMileage != null && gv.fuelType != 'Electric') {
+      if (gv.customMileage != null && normalizedFuel != 'Electric') {
         _drivingCondition = _DrivingCondition.custom;
       }
       _evEfficiencyController.text = eff.toStringAsFixed(1);
@@ -1075,41 +1179,109 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       onChanged: (v) => setSheetState(() => q = v),
                     ),
                     const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final gpsPt = _lastGpsPoint ?? _startPoint;
+                          if (gpsPt != null) {
+                            final st = await FuelPriceService.instance
+                                .resolveStateFromCoordinates(
+                              gpsPt.latitude,
+                              gpsPt.longitude,
+                            );
+                            if (mounted) {
+                              setState(() {
+                                _userManuallyPickedState = false;
+                                _selectedState = st;
+                              });
+                              _syncPriceControllers();
+                            }
+                          } else {
+                            await _detectCurrentLocation(forceStateUpdate: true);
+                          }
+                          if (sheetCtx.mounted) {
+                            Navigator.of(sheetCtx).pop();
+                          }
+                        },
+                        icon: const Icon(
+                          Icons.my_location_rounded,
+                          size: 16,
+                          color: Color(0xFF0038A8),
+                        ),
+                        label: const Text(
+                          'Use Current GPS State',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0038A8),
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Color(0xFF0038A8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Expanded(
                       child: ListView.separated(
                         itemCount: filtered.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (_, _) => const SizedBox(height: 4),
                         itemBuilder: (_, idx) {
                           final st = filtered[idx];
                           final selected =
                               st.stateCode == _selectedState.stateCode;
-                          return ListTile(
-                            title: Text(
-                              '${st.stateName} (${st.stateCode})',
-                              style: TextStyle(
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: selected
-                                    ? const Color(0xFF0038A8)
-                                    : const Color(0xFF1E293B),
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? const Color(0xFFF0F5FF)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: selected
+                                  ? Border.all(
+                                      color: const Color(0xFF0038A8),
+                                      width: 1,
+                                    )
+                                  : null,
+                            ),
+                            child: ListTile(
+                              title: Text(
+                                '${st.stateName} (${st.stateCode})',
+                                style: TextStyle(
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: selected
+                                      ? const Color(0xFF0038A8)
+                                      : const Color(0xFF1E293B),
+                                ),
                               ),
+                              subtitle: Text(
+                                'P: ₹${st.petrolPrice.toStringAsFixed(2)} • D: ₹${st.dieselPrice.toStringAsFixed(2)} • CNG: ₹${st.cngPrice.toStringAsFixed(2)} • EV: ₹${st.evHomeKwh.toStringAsFixed(2)}/kWh',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                              trailing: selected
+                                  ? const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: Color(0xFF0038A8),
+                                    )
+                                  : null,
+                              onTap: () {
+                                setState(() {
+                                  _userManuallyPickedState = true;
+                                  _selectedState = st;
+                                });
+                                _syncPriceControllers();
+                                Navigator.of(sheetCtx).pop();
+                              },
                             ),
-                            subtitle: Text(
-                              'P: ₹${st.petrolPrice.toStringAsFixed(2)} • D: ₹${st.dieselPrice.toStringAsFixed(2)} • CNG: ₹${st.cngPrice.toStringAsFixed(2)} • EV: ₹${st.evHomeKwh.toStringAsFixed(2)}/kWh',
-                              style: const TextStyle(fontSize: 11.5),
-                            ),
-                            trailing: selected
-                                ? const Icon(
-                                    Icons.check_circle_rounded,
-                                    color: Color(0xFF0038A8),
-                                  )
-                                : null,
-                            onTap: () {
-                              setState(() => _selectedState = st);
-                              _syncPriceControllers();
-                              Navigator.of(sheetCtx).pop();
-                            },
                           );
                         },
                       ),
@@ -2021,65 +2193,106 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       ),
                     ),
                   ),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ['Petrol', 'Diesel', 'CNG', 'Hybrid', 'Electric']
-                      .map((f) {
-                    final active = _fuelType == f;
-                    return ChoiceChip(
-                      label: Text(f, style: const TextStyle(fontSize: 12)),
-                      selected: active,
-                      selectedColor: const Color(0xFFEFF6FF),
-                      labelStyle: TextStyle(
-                        color: active
-                            ? const Color(0xFF0038A8)
-                            : const Color(0xFF475569),
-                        fontWeight:
-                            active ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                      onSelected: (_) {
-                        setState(() {
-                          _fuelType = f;
-                          _hasConfirmedCustomEfficiency = true;
-                        });
-                        _syncPriceControllers();
-                      },
-                    );
-                  }).toList(),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (int i = 0;
+                          i <
+                              ['Petrol', 'Diesel', 'CNG', 'Hybrid', 'Electric']
+                                  .length;
+                          i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Builder(
+                          builder: (_) {
+                            final f = [
+                              'Petrol',
+                              'Diesel',
+                              'CNG',
+                              'Hybrid',
+                              'Electric',
+                            ][i];
+                            final active = _fuelType == f;
+                            return ChoiceChip(
+                              label: Text(
+                                f,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              selected: active,
+                              selectedColor: const Color(0xFFEFF6FF),
+                              labelStyle: TextStyle(
+                                color: active
+                                    ? const Color(0xFF0038A8)
+                                    : const Color(0xFF475569),
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                              onSelected: (_) {
+                                setState(() {
+                                  _fuelType = f;
+                                  _hasConfirmedCustomEfficiency = true;
+                                });
+                                _syncPriceControllers();
+                              },
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (!isEv) ...[
-                  const Text(
-                    'Driving Condition',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF334155),
-                    ),
+                  Row(
+                    children: [
+                      const Text(
+                        'Driving Condition',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
+                      if (_conditionAutoDetected) ...[
+                        const SizedBox(width: 6),
+                        const Text(
+                          '• Auto-detected',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(
                         child: _buildModeChip(
-                          label: 'Highway (0.90x)',
+                          label: 'City (0.75x)',
                           selected:
-                              _drivingCondition == _DrivingCondition.highway,
-                          onTap: () => setState(
-                            () => _drivingCondition = _DrivingCondition.highway,
-                          ),
+                              _drivingCondition == _DrivingCondition.city,
+                          onTap: () => setState(() {
+                            _drivingCondition = _DrivingCondition.city;
+                            _userManuallyPickedCondition = true;
+                            _conditionAutoDetected = false;
+                          }),
                         ),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: _buildModeChip(
-                          label: 'City (0.75x)',
+                          label: 'Highway (0.90x)',
                           selected:
-                              _drivingCondition == _DrivingCondition.city,
-                          onTap: () => setState(
-                            () => _drivingCondition = _DrivingCondition.city,
-                          ),
+                              _drivingCondition == _DrivingCondition.highway,
+                          onTap: () => setState(() {
+                            _drivingCondition = _DrivingCondition.highway;
+                            _userManuallyPickedCondition = true;
+                            _conditionAutoDetected = false;
+                          }),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -2088,9 +2301,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                           label: 'Custom',
                           selected:
                               _drivingCondition == _DrivingCondition.custom,
-                          onTap: () => setState(
-                            () => _drivingCondition = _DrivingCondition.custom,
-                          ),
+                          onTap: () => setState(() {
+                            _drivingCondition = _DrivingCondition.custom;
+                            _userManuallyPickedCondition = true;
+                            _conditionAutoDetected = false;
+                          }),
                         ),
                       ),
                     ],
