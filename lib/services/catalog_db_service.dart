@@ -495,9 +495,12 @@ class CatalogDbService {
     String? fuel,
     double? maxPrice,
     int limit = 40,
+    bool includeZeroPrice = false,
   }) async {
     final db = await database;
-    final whereParts = <String>['starting_price_lakh > 0'];
+    final whereParts = <String>[
+      if (!includeZeroPrice) 'starting_price_lakh > 0',
+    ];
     final whereArgs = <Object?>[];
 
     final normalizedQ = normalizeSearchQuery(query);
@@ -1763,6 +1766,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         query: combinedQuery,
         category: category,
         limit: 6,
+        includeZeroPrice: true,
       );
     }
     if (candidates.isEmpty && cleanModel.isNotEmpty) {
@@ -1770,6 +1774,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         query: cleanModel,
         category: category,
         limit: 6,
+        includeZeroPrice: true,
       );
     }
 

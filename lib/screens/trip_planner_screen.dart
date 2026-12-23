@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -800,12 +801,51 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                                 _selectedGarageVehicle?.id ==
                                                     gv.id;
                                             return ListTile(
-                                              leading: Icon(
-                                                gv.vehicleCategory == 'bike'
-                                                    ? Icons.two_wheeler_rounded
-                                                    : Icons
-                                                        .directions_car_rounded,
-                                                color: const Color(0xFF0038A8),
+                                              leading: Container(
+                                                width: 56,
+                                                height: 44,
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFF8FAFC),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  border: Border.all(
+                                                    color:
+                                                        const Color(0xFFE2E8F0),
+                                                  ),
+                                                ),
+                                                clipBehavior: Clip.antiAlias,
+                                                child: (gv.cardImageUrl ?? '')
+                                                        .isNotEmpty
+                                                    ? CachedNetworkImage(
+                                                        imageUrl:
+                                                            gv.cardImageUrl!,
+                                                        width: 56,
+                                                        height: 44,
+                                                        fit: BoxFit.contain,
+                                                        errorWidget: (_, _, _) =>
+                                                            Icon(
+                                                          gv.vehicleCategory ==
+                                                                  'bike'
+                                                              ? Icons
+                                                                  .two_wheeler_rounded
+                                                              : Icons
+                                                                  .directions_car_rounded,
+                                                          color: const Color(
+                                                            0xFF0038A8,
+                                                          ),
+                                                        ),
+                                                      )
+                                                    : Icon(
+                                                        gv.vehicleCategory ==
+                                                                'bike'
+                                                            ? Icons
+                                                                .two_wheeler_rounded
+                                                            : Icons
+                                                                .directions_car_rounded,
+                                                        color: const Color(
+                                                          0xFF0038A8,
+                                                        ),
+                                                      ),
                                               ),
                                               title: Row(
                                                 children: [
@@ -891,7 +931,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                       await reloadGarage();
                                     },
                                     icon: const Icon(Icons.add_rounded),
-                                    label: const Text('+ Add Vehicle'),
+                                    label: const Text('Add Vehicle'),
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: const Color(0xFF0038A8),
                                       side: const BorderSide(
@@ -2175,7 +2215,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                               ['Petrol', 'Diesel', 'CNG', 'Hybrid', 'Electric']
                                   .length;
                           i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
+                        if (i > 0) const SizedBox(width: 6),
                         Builder(
                           builder: (_) {
                             final f = [
@@ -2187,6 +2227,14 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                             ][i];
                             final active = _fuelType == f;
                             return ChoiceChip(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              labelPadding: EdgeInsets.zero,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
                               label: Text(
                                 f,
                                 style: const TextStyle(fontSize: 12),

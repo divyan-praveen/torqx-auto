@@ -30,12 +30,41 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
   }
 
   Future<void> _loadVehicles() async {
-    final list = await MyGarageService.instance.getVehicles();
+    var list = await MyGarageService.instance.getVehicles();
     if (!mounted) return;
     setState(() {
       _vehicles = list;
       _loading = false;
     });
+
+    // Silently backfill missing cardImageUrl / catalogModelId for saved vehicles
+    bool changed = false;
+    for (final v in list) {
+      if ((v.cardImageUrl ?? '').isEmpty) {
+        try {
+          final resolved =
+              await CatalogDbService.instance.resolveEfficiencyForLookup(
+            make: v.brand,
+            model: v.modelName,
+            fuelType: v.fuelType,
+            isTwoWheeler: v.vehicleCategory == 'bike',
+          );
+          final matched = resolved.matchedModel;
+          if (matched != null && matched.cardImageUrl.isNotEmpty) {
+            list = await MyGarageService.instance.updateVehicle(
+              v.copyWith(
+                catalogModelId: v.catalogModelId ?? matched.id,
+                cardImageUrl: matched.cardImageUrl,
+              ),
+            );
+            changed = true;
+          }
+        } catch (_) {}
+      }
+    }
+    if (changed && mounted) {
+      setState(() => _vehicles = list);
+    }
   }
 
   String _detectFuelCategory(String raw) =>
@@ -413,34 +442,35 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                       ),
                       child: Row(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
+                          Container(
+                            width: 64,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
                             child: (v.cardImageUrl ?? '').isNotEmpty
                                 ? CachedNetworkImage(
                                     imageUrl: v.cardImageUrl!,
-                                    width: 72,
-                                    height: 54,
-                                    fit: BoxFit.cover,
-                                    errorWidget: (_, _, _) => Container(
-                                      width: 72,
-                                      height: 54,
-                                      color: const Color(0xFFF1F5F9),
-                                      child: const Icon(
-                                        Icons.directions_car_rounded,
-                                        color: Color(0xFF64748B),
-                                      ),
-                                    ),
-                                  )
-                                : Container(
-                                    width: 72,
-                                    height: 54,
-                                    color: const Color(0xFFF1F5F9),
-                                    child: Icon(
+                                    width: 64,
+                                    height: 48,
+                                    fit: BoxFit.contain,
+                                    errorWidget: (_, _, _) => Icon(
                                       v.vehicleCategory == 'bike'
                                           ? Icons.two_wheeler_rounded
                                           : Icons.directions_car_rounded,
                                       color: const Color(0xFF64748B),
                                     ),
+                                  )
+                                : Icon(
+                                    v.vehicleCategory == 'bike'
+                                        ? Icons.two_wheeler_rounded
+                                        : Icons.directions_car_rounded,
+                                    color: const Color(0xFF64748B),
                                   ),
                           ),
                           const SizedBox(width: 12),
@@ -797,18 +827,22 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.85,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          14,
-          16,
-          MediaQuery.of(context).viewInsets.bottom + 16,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.90,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -947,26 +981,67 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '$make $model'.trim(),
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0038A8),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          [
-                            fuel,
-                            if (year.isNotEmpty) year,
-                            if (color.isNotEmpty) color,
-                          ].join(' • '),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF334155),
-                            fontWeight: FontWeight.w600,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: (_matchedCatalogModel?.cardImageUrl ?? '')
+                                      .isNotEmpty
+                                  ? CachedNetworkImage(
+                                      imageUrl:
+                                          _matchedCatalogModel!.cardImageUrl,
+                                      width: 64,
+                                      height: 48,
+                                      fit: BoxFit.contain,
+                                      errorWidget: (_, _, _) => const Icon(
+                                        Icons.directions_car_rounded,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.directions_car_rounded,
+                                      color: Color(0xFF64748B),
+                                    ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '$make $model'.trim(),
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0038A8),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    [
+                                      fuel,
+                                      if (year.isNotEmpty) year,
+                                      if (color.isNotEmpty) color,
+                                    ].join(' • '),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF334155),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         Row(
@@ -1082,61 +1157,74 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
               onChanged: (_) => _reloadCatalog(),
             ),
             const SizedBox(height: 8),
-            Expanded(
-              child: _loadingCatalog
-                  ? const Center(child: CircularProgressIndicator())
-                  : _results.isEmpty
-                      ? const Center(
+            _loadingCatalog
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : _results.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
                           child: Text('No matching vehicles found.'),
-                        )
-                      : ListView.separated(
-                          itemCount: _results.length,
-                          separatorBuilder: (_, _) =>
-                              const Divider(height: 1),
-                          itemBuilder: (_, idx) {
-                            final m = _results[idx];
-                            return ListTile(
-                              leading: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: m.cardImageUrl.isNotEmpty
-                                    ? CachedNetworkImage(
-                                        imageUrl: m.cardImageUrl,
-                                        width: 52,
-                                        height: 38,
-                                        fit: BoxFit.cover,
-                                        errorWidget: (_, _, _) => const Icon(
-                                          Icons.directions_car_rounded,
-                                        ),
-                                      )
-                                    : const Icon(Icons.directions_car_rounded),
-                              ),
-                              title: Text(
-                                m.displayTitle,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              subtitle: Text(
-                                '${m.fuelTypes.join(', ')}${m.isDiscontinued ? ' • Discontinued' : ''}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              trailing: const Icon(
-                                Icons.add_circle_outline_rounded,
-                                color: Color(0xFF0038A8),
-                              ),
-                              onTap: () {
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                Navigator.of(context).pop(m);
-                              },
-                            );
-                          },
                         ),
-            ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _results.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, idx) {
+                          final m = _results[idx];
+                          return ListTile(
+                            leading: Container(
+                              width: 56,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: m.cardImageUrl.isNotEmpty
+                                  ? CachedNetworkImage(
+                                      imageUrl: m.cardImageUrl,
+                                      width: 56,
+                                      height: 42,
+                                      fit: BoxFit.contain,
+                                      errorWidget: (_, _, _) => const Icon(
+                                        Icons.directions_car_rounded,
+                                      ),
+                                    )
+                                  : const Icon(Icons.directions_car_rounded),
+                            ),
+                            title: Text(
+                              m.displayTitle,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${m.fuelTypes.join(', ')}${m.isDiscontinued ? ' • Discontinued' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: const Icon(
+                              Icons.add_circle_outline_rounded,
+                              color: Color(0xFF0038A8),
+                            ),
+                            onTap: () {
+                              FocusManager.instance.primaryFocus?.unfocus();
+                              Navigator.of(context).pop(m);
+                            },
+                          );
+                        },
+                      ),
           ],
         ),
+      ),
+      ),
       ),
     );
   }
