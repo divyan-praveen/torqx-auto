@@ -1,10 +1,15 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
+import '../config/api_config.dart';
 import '../models/catalog_models.dart';
+import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
@@ -1335,6 +1340,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                     _buildTopTitleHeader(model),
                     const SizedBox(height: 10),
                     _buildShowcaseCard(model, variants, selectedVariant),
+                    _buildEstEmiOfferCard(model, selectedVariant),
                     const SizedBox(height: 12),
                     _buildOverviewStatsSection(model, selectedVariant),
                     const SizedBox(height: 12),
@@ -1974,6 +1980,527 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         ],
       ),
     );
+  }
+
+  int _computeDefaultMonthlyEmi(OnRoadPriceBreakdown breakdown) {
+    final totalPrice = breakdown.totalOnRoadRupees.toDouble();
+    if (totalPrice <= 0) return 0;
+    final loanAmount = totalPrice * 0.80; // 20% down payment
+    const double r = 9.5 / 12 / 100; // 9.5% p.a.
+    const int n = 60; // 60 months
+    return ((loanAmount * r * math.pow(1 + r, n)) / (math.pow(1 + r, n) - 1))
+        .round();
+  }
+
+  Widget _buildEstEmiOfferCard(
+    CatalogModel model,
+    CatalogVariant? selectedVariant,
+  ) {
+    if (model.isDiscontinued) return const SizedBox.shrink();
+    final breakdown = _computeOnRoadBreakdown(model, selectedVariant);
+    final defaultMonthlyEmi = _computeDefaultMonthlyEmi(breakdown);
+    if (defaultMonthlyEmi <= 0) return const SizedBox.shrink();
+
+    final formattedDefaultEmi = _formatRupees(defaultMonthlyEmi);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'EMI $formattedDefaultEmi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          showDialog<void>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              title: const Text(
+                                'Estimated EMI Basis',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              content: const Text(
+                                'Calculated on the On-Road Price with:\n\n'
+                                '• 20% down payment\n'
+                                '• 60 months tenure\n'
+                                '• 9.5% interest p.a.',
+                                style: TextStyle(fontSize: 13.5, height: 1.4),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(),
+                                  child: const Text('Got it'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _isEmiExpanded = true;
+                        _isBreakupExpanded = false;
+                      });
+                      _scrollToSection(_emiSectionKey);
+                    },
+                    child: const Text(
+                      'EMI Calculator',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0038A8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            OutlinedButton(
+              onPressed: () => _handleGetEmiOffersTap(
+                model: model,
+                selectedVariant: selectedVariant,
+                breakdown: breakdown,
+                estimatedEmi: defaultMonthlyEmi,
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF0038A8),
+                side: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+              child: const Text(
+                'Get EMI Offers',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleGetEmiOffersTap({
+    required CatalogModel model,
+    required CatalogVariant? selectedVariant,
+    required OnRoadPriceBreakdown breakdown,
+    required int estimatedEmi,
+  }) async {
+    final signedIn = await AuthService.instance.isSignedIn();
+    if (!mounted) return;
+
+    if (!signedIn) {
+      final shouldSignIn = await showModalBottomSheet<bool>(
+        context: context,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (sheetCtx) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Sign in to Get EMI Offers',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Please sign in to your TorqX Auto account so our loan team can send you personalized bank & dealer EMI offers.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: Color(0xFF4B5563),
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(sheetCtx).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(sheetCtx).pop(true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0038A8),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text('Sign In'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      if (shouldSignIn != true || !mounted) return;
+      final ok = await AuthService.instance.ensureSignedIn(context);
+      if (!ok || !mounted) return;
+    }
+
+    final user = await AuthService.instance.getUser();
+    if (!mounted) return;
+
+    await _showEmiOfferConfirmationSheet(
+      model: model,
+      selectedVariant: selectedVariant,
+      breakdown: breakdown,
+      estimatedEmi: estimatedEmi,
+      user: user,
+    );
+  }
+
+  Future<void> _showEmiOfferConfirmationSheet({
+    required CatalogModel model,
+    required CatalogVariant? selectedVariant,
+    required OnRoadPriceBreakdown breakdown,
+    required int estimatedEmi,
+    required AuthUser? user,
+  }) async {
+    final nameController = TextEditingController(text: user?.fullName ?? '');
+    final rawDigits = (user?.phone ?? '').replaceAll(RegExp(r'\D'), '');
+    final initialPhone = rawDigits.length >= 10
+        ? rawDigits.substring(rawDigits.length - 10)
+        : rawDigits;
+    final phoneController = TextEditingController(text: initialPhone);
+    final formKey = GlobalKey<FormState>();
+    bool isSubmitting = false;
+    String? submitError;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                18,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Get EMI Offers',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: isSubmitting
+                                ? null
+                                : () => Navigator.of(sheetCtx).pop(),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              model.displayTitle,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1E293B),
+                              ),
+                            ),
+                            if (selectedVariant != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Variant: ${selectedVariant.variantName}',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 2),
+                            Text(
+                              'State: ${breakdown.stateName} • Est. EMI: ${_formatRupees(estimatedEmi)}/mo',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0038A8),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: nameController,
+                        enabled: !isSubmitting,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: 'Customer Name',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: phoneController,
+                        enabled: !isSubmitting,
+                        keyboardType: TextInputType.number,
+                        maxLength: 10,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        decoration: InputDecoration(
+                          labelText: 'Phone Number (10 digits) *',
+                          hintText: 'Enter 10-digit mobile number',
+                          prefixText: '+91 ',
+                          counterText: '',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                        ),
+                        validator: (val) {
+                          final digits =
+                              (val ?? '').replaceAll(RegExp(r'\D'), '');
+                          if (digits.isEmpty) {
+                            return 'Phone number is required.';
+                          }
+                          if (digits.length != 10) {
+                            return 'Please enter a valid 10-digit phone number.';
+                          }
+                          return null;
+                        },
+                      ),
+                      if (submitError != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          submitError!,
+                          style: const TextStyle(
+                            color: Color(0xFFDC2626),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: ElevatedButton(
+                          onPressed: isSubmitting
+                              ? null
+                              : () async {
+                                  if (!formKey.currentState!.validate()) {
+                                    return;
+                                  }
+                                  setSheetState(() {
+                                    isSubmitting = true;
+                                    submitError = null;
+                                  });
+                                  try {
+                                    final headers = await AuthService.instance
+                                        .authHeaders();
+                                    final res = await http
+                                        .post(
+                                          Uri.parse(
+                                            '${ApiConfig.baseUrl}/leads/emi-offer',
+                                          ),
+                                          headers: headers,
+                                          body: jsonEncode({
+                                            'customer_name':
+                                                nameController.text.trim(),
+                                            'customer_email':
+                                                user?.email ?? '',
+                                            'customer_phone': phoneController
+                                                .text
+                                                .replaceAll(RegExp(r'\D'), ''),
+                                            'vehicle_name': model.displayTitle,
+                                            'variant_name':
+                                                selectedVariant?.variantName ??
+                                                    '',
+                                            'state_name': breakdown.stateName,
+                                            'on_road_price':
+                                                breakdown.totalOnRoadRupees,
+                                            'estimated_emi': estimatedEmi,
+                                          }),
+                                        )
+                                        .timeout(const Duration(seconds: 25));
+
+                                    final body = jsonDecode(res.body)
+                                        as Map<String, dynamic>;
+                                    if (res.statusCode >= 200 &&
+                                        res.statusCode < 300 &&
+                                        body['success'] == true) {
+                                      if (sheetCtx.mounted) {
+                                        Navigator.of(sheetCtx).pop();
+                                      }
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            backgroundColor: Color(0xFF059669),
+                                            content: Text(
+                                              'Request sent! Our loan team will contact you shortly.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    } else {
+                                      setSheetState(() {
+                                        isSubmitting = false;
+                                        submitError = body['message']
+                                                ?.toString() ??
+                                            'Unable to submit request. Please try again.';
+                                      });
+                                    }
+                                  } catch (_) {
+                                    setSheetState(() {
+                                      isSubmitting = false;
+                                      submitError =
+                                          'Network error. Please try again.';
+                                    });
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0038A8),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: isSubmitting
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : const Text(
+                                  'Confirm & Get Offers',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    nameController.dispose();
+    phoneController.dispose();
   }
 
   Widget _buildOnRoadBreakdownBox(OnRoadPriceBreakdown breakdown) {
