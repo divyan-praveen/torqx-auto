@@ -37,6 +37,7 @@ class GarageVehicle {
   GarageVehicle copyWith({
     String? id,
     int? catalogModelId,
+    bool clearCatalogModelId = false,
     String? brand,
     String? modelName,
     String? variantName,
@@ -44,19 +45,22 @@ class GarageVehicle {
     String? fuelType,
     double? customMileage,
     String? cardImageUrl,
+    bool clearCardImageUrl = false,
     String? nickname,
     bool? isDefault,
   }) {
     return GarageVehicle(
       id: id ?? this.id,
-      catalogModelId: catalogModelId ?? this.catalogModelId,
+      catalogModelId:
+          clearCatalogModelId ? null : (catalogModelId ?? this.catalogModelId),
       brand: brand ?? this.brand,
       modelName: modelName ?? this.modelName,
       variantName: variantName ?? this.variantName,
       vehicleCategory: vehicleCategory ?? this.vehicleCategory,
       fuelType: fuelType ?? this.fuelType,
       customMileage: customMileage ?? this.customMileage,
-      cardImageUrl: cardImageUrl ?? this.cardImageUrl,
+      cardImageUrl:
+          clearCardImageUrl ? null : (cardImageUrl ?? this.cardImageUrl),
       nickname: nickname ?? this.nickname,
       isDefault: isDefault ?? this.isDefault,
     );

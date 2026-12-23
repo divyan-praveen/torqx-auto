@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/catalog_models.dart';
@@ -37,10 +38,13 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
       _loading = false;
     });
 
-    // Silently backfill missing cardImageUrl / catalogModelId for saved vehicles
+    final prefs = await SharedPreferences.getInstance();
+    final alreadyRepaired =
+        prefs.getBool('my_garage_strict_photo_repaired_v1') == true;
+
     bool changed = false;
     for (final v in list) {
-      if ((v.cardImageUrl ?? '').isEmpty) {
+      if (!alreadyRepaired || (v.cardImageUrl ?? '').isEmpty) {
         try {
           final resolved =
               await CatalogDbService.instance.resolveEfficiencyForLookup(
@@ -50,21 +54,265 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
             isTwoWheeler: v.vehicleCategory == 'bike',
           );
           final matched = resolved.matchedModel;
-          if (matched != null && matched.cardImageUrl.isNotEmpty) {
+          final resolvedUrl = resolved.resolvedImageUrl;
+          if (matched != null && resolvedUrl != null && resolvedUrl.isNotEmpty) {
+            if (v.cardImageUrl != resolvedUrl || v.catalogModelId != matched.id) {
+              list = await MyGarageService.instance.updateVehicle(
+                v.copyWith(
+                  catalogModelId: matched.id,
+                  cardImageUrl: resolvedUrl,
+                ),
+              );
+              changed = true;
+            }
+          } else if (!alreadyRepaired && (v.cardImageUrl ?? '').isNotEmpty) {
             list = await MyGarageService.instance.updateVehicle(
-              v.copyWith(
-                catalogModelId: v.catalogModelId ?? matched.id,
-                cardImageUrl: matched.cardImageUrl,
-              ),
+              v.copyWith(clearCardImageUrl: true, clearCatalogModelId: true),
             );
             changed = true;
           }
         } catch (_) {}
       }
     }
+    if (!alreadyRepaired) {
+      await prefs.setBool('my_garage_strict_photo_repaired_v1', true);
+    }
     if (changed && mounted) {
       setState(() => _vehicles = list);
     }
+  }
+
+  Future<void> _openChangePhotoSheet(GarageVehicle v) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Photo for ${v.displayTitle}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ListTile(
+                  leading: const Icon(
+                    Icons.sync_rounded,
+                    color: Color(0xFF0038A8),
+                  ),
+                  title: const Text(
+                    'Re-sync Photo from Catalog',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'Match model name strictly against local catalog',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  onTap: () async {
+                    Navigator.of(sheetCtx).pop();
+                    final resolved = await CatalogDbService.instance
+                        .resolveEfficiencyForLookup(
+                      make: v.brand,
+                      model: v.modelName,
+                      fuelType: v.fuelType,
+                      isTwoWheeler: v.vehicleCategory == 'bike',
+                    );
+                    final updated =
+                        await MyGarageService.instance.updateVehicle(
+                      resolved.resolvedImageUrl != null
+                          ? v.copyWith(
+                              catalogModelId: resolved.matchedModel?.id,
+                              cardImageUrl: resolved.resolvedImageUrl,
+                            )
+                          : v.copyWith(
+                              clearCardImageUrl: true,
+                              clearCatalogModelId: true,
+                            ),
+                    );
+                    if (!mounted) return;
+                    setState(() => _vehicles = updated);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          resolved.resolvedImageUrl != null
+                              ? 'Updated photo for ${v.displayTitle}'
+                              : 'No exact catalog photo found for ${v.displayTitle}',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.search_rounded,
+                    color: Color(0xFF059669),
+                  ),
+                  title: const Text(
+                    'Pick Model Manually from Catalog',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'Search and select the exact vehicle photo',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  onTap: () async {
+                    Navigator.of(sheetCtx).pop();
+                    await _pickCatalogModelForPhoto(v);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickCatalogModelForPhoto(GarageVehicle v) async {
+    String q = v.modelName;
+    List<CatalogModel> matches = await CatalogDbService.instance.searchModels(
+      query: q,
+      category: v.vehicleCategory,
+      limit: 20,
+      includeZeroPrice: true,
+    );
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.70,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Pick Exact Model Photo',
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    TextFormField(
+                      initialValue: q,
+                      decoration: InputDecoration(
+                        hintText: 'Search model...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onChanged: (val) async {
+                        q = val;
+                        final list =
+                            await CatalogDbService.instance.searchModels(
+                          query: q,
+                          category: v.vehicleCategory,
+                          limit: 20,
+                          includeZeroPrice: true,
+                        );
+                        if (ctx.mounted) setSheetState(() => matches = list);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: matches.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, idx) {
+                          final m = matches[idx];
+                          final img =
+                              CatalogEfficiencyResolver.resolveCardImageUrl(m);
+                          return ListTile(
+                            leading: Container(
+                              width: 56,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: (img ?? '').isNotEmpty
+                                  ? CachedNetworkImage(
+                                      imageUrl: img!,
+                                      width: 56,
+                                      height: 42,
+                                      fit: BoxFit.contain,
+                                      errorWidget: (_, _, _) => const Icon(
+                                        Icons.directions_car_rounded,
+                                      ),
+                                    )
+                                  : const Icon(Icons.directions_car_rounded),
+                            ),
+                            title: Text(
+                              m.displayTitle,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            subtitle: Text(
+                              m.isDiscontinued ? 'Discontinued' : 'Active',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                            onTap: () async {
+                              final updated = await MyGarageService.instance
+                                  .updateVehicle(
+                                img != null
+                                    ? v.copyWith(
+                                        catalogModelId: m.id,
+                                        cardImageUrl: img,
+                                      )
+                                    : v.copyWith(
+                                        catalogModelId: m.id,
+                                        clearCardImageUrl: true,
+                                      ),
+                              );
+                              if (mounted) {
+                                setState(() => _vehicles = updated);
+                              }
+                              if (sheetCtx.mounted) {
+                                Navigator.of(sheetCtx).pop();
+                              }
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   String _detectFuelCategory(String raw) =>
@@ -442,36 +690,39 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 64,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
+                          GestureDetector(
+                            onTap: () => _openChangePhotoSheet(v),
+                            child: Container(
+                              width: 64,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
                               ),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: (v.cardImageUrl ?? '').isNotEmpty
-                                ? CachedNetworkImage(
-                                    imageUrl: v.cardImageUrl!,
-                                    width: 64,
-                                    height: 48,
-                                    fit: BoxFit.contain,
-                                    errorWidget: (_, _, _) => Icon(
+                              clipBehavior: Clip.antiAlias,
+                              child: (v.cardImageUrl ?? '').isNotEmpty
+                                  ? CachedNetworkImage(
+                                      imageUrl: v.cardImageUrl!,
+                                      width: 64,
+                                      height: 48,
+                                      fit: BoxFit.contain,
+                                      errorWidget: (_, _, _) => Icon(
+                                        v.vehicleCategory == 'bike'
+                                            ? Icons.two_wheeler_rounded
+                                            : Icons.directions_car_rounded,
+                                        color: const Color(0xFF64748B),
+                                      ),
+                                    )
+                                  : Icon(
                                       v.vehicleCategory == 'bike'
                                           ? Icons.two_wheeler_rounded
                                           : Icons.directions_car_rounded,
                                       color: const Color(0xFF64748B),
                                     ),
-                                  )
-                                : Icon(
-                                    v.vehicleCategory == 'bike'
-                                        ? Icons.two_wheeler_rounded
-                                        : Icons.directions_car_rounded,
-                                    color: const Color(0xFF64748B),
-                                  ),
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -578,6 +829,8 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                                 }
                               } else if (action == 'edit') {
                                 await _openEditVehicleDialog(v);
+                              } else if (action == 'photo') {
+                                await _openChangePhotoSheet(v);
                               } else if (action == 'delete') {
                                 final updated = await MyGarageService.instance
                                     .removeVehicle(v.id);
@@ -592,6 +845,10 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                                   value: 'default',
                                   child: Text('Set as Default'),
                                 ),
+                              const PopupMenuItem(
+                                value: 'photo',
+                                child: Text('Change / Refresh Photo'),
+                              ),
                               const PopupMenuItem(
                                 value: 'edit',
                                 child: Text('Edit Mileage / Nickname'),
@@ -815,7 +1072,8 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
       vehicleCategory: isTwoW ? 'bike' : 'car',
       fuelType: fuel,
       customMileage: parsed,
-      cardImageUrl: _matchedCatalogModel?.cardImageUrl,
+      cardImageUrl:
+          CatalogEfficiencyResolver.resolveCardImageUrl(_matchedCatalogModel),
       nickname: reg,
       isDefault: widget.isGarageEmpty,
     );
@@ -994,11 +1252,15 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
                                 ),
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: (_matchedCatalogModel?.cardImageUrl ?? '')
+                              child: (CatalogEfficiencyResolver
+                                              .resolveCardImageUrl(
+                                                  _matchedCatalogModel) ??
+                                          '')
                                       .isNotEmpty
                                   ? CachedNetworkImage(
-                                      imageUrl:
-                                          _matchedCatalogModel!.cardImageUrl,
+                                      imageUrl: CatalogEfficiencyResolver
+                                          .resolveCardImageUrl(
+                                              _matchedCatalogModel)!,
                                       width: 64,
                                       height: 48,
                                       fit: BoxFit.contain,

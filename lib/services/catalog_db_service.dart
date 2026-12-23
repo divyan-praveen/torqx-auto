@@ -1542,21 +1542,25 @@ class ResolvedVehicleEfficiency {
   final bool fromCatalog;
   final CatalogModel? matchedModel;
   final CatalogVariant? matchedVariant;
+  final String? resolvedImageUrl;
 
   const ResolvedVehicleEfficiency({
     required this.efficiency,
     required this.fromCatalog,
     this.matchedModel,
     this.matchedVariant,
+    this.resolvedImageUrl,
   });
 }
 
 extension CatalogEfficiencyResolver on CatalogDbService {
   static const Set<String> _trimStripTokens = {
     'ax7t',
+    'ax7l',
     'ax7',
     'ax5',
     'ax3',
+    'ax',
     'mx',
     'zxi',
     'vxi',
@@ -1582,6 +1586,13 @@ extension CatalogEfficiencyResolver on CatalogDbService {
     'dct',
     'ivt',
     'dsg',
+    'diesel',
+    'petrol',
+    'cng',
+    'hybrid',
+    'electric',
+    '6str',
+    '7str',
     'bs6',
     'bs4',
   };
@@ -1731,16 +1742,103 @@ extension CatalogEfficiencyResolver on CatalogDbService {
     return null;
   }
 
-  static String _cleanBaseModelForSearch(String rawModel) {
+  static String? resolveCardImageUrl(CatalogModel? model) {
+    if (model == null) return null;
+    if (model.cardImageUrl.trim().isNotEmpty) {
+      return model.cardImageUrl.trim();
+    }
+    for (final c in model.colorOptions) {
+      final url = (c['image_url'] ?? '').toString().trim();
+      if (url.isNotEmpty) return url;
+    }
+    return null;
+  }
+
+  static String _normalizeBrandAlias(String rawMake) {
+    final trimmed = rawMake.trim();
+    final lower = trimmed.toLowerCase();
+    if (lower == 'maruti' || lower == 'maruti udyog') {
+      return 'Maruti Suzuki';
+    }
+    return trimmed;
+  }
+
+  static String _stripNonAlnum(String s) =>
+      s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  static String _cleanBaseModelForSearch(
+    String rawModel, {
+    bool map7xoTo700 = false,
+  }) {
     final tokens = rawModel
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
         .split(RegExp(r'\s+'))
         .where((t) => t.isNotEmpty)
-        .map((t) => t == '7xo' ? '700' : t)
+        .map((t) => (map7xoTo700 && t == '7xo') ? '700' : t)
         .where((t) => !_trimStripTokens.contains(t))
         .toList();
     return tokens.join(' ').trim();
+  }
+
+  Future<CatalogModel?> _findStrictModelMatch({
+    required String cleanMake,
+    required String cleanModel,
+    required String category,
+  }) async {
+    final coreJoined = _stripNonAlnum(cleanModel);
+    if (coreJoined.isEmpty) return null;
+
+    final makeJoined = _stripNonAlnum(cleanMake);
+    final candidates = <CatalogModel>[];
+
+    final combinedQuery = '$cleanMake $cleanModel'.trim();
+    if (combinedQuery.isNotEmpty) {
+      candidates.addAll(
+        await searchModels(
+          query: combinedQuery,
+          category: category,
+          limit: 12,
+          includeZeroPrice: true,
+        ),
+      );
+    }
+    if (cleanModel.isNotEmpty) {
+      final byModel = await searchModels(
+        query: cleanModel,
+        category: category,
+        limit: 12,
+        includeZeroPrice: true,
+      );
+      for (final m in byModel) {
+        if (!candidates.any((e) => e.id == m.id)) {
+          candidates.add(m);
+        }
+      }
+    }
+
+    CatalogModel? exactHit;
+    CatalogModel? containsHit;
+    for (final m in candidates) {
+      if (makeJoined.isNotEmpty) {
+        final rowBrandJoined = _stripNonAlnum(m.brand);
+        if (!rowBrandJoined.contains(makeJoined) &&
+            !makeJoined.contains(rowBrandJoined)) {
+          continue;
+        }
+      }
+      final rowModelJoined = _stripNonAlnum(m.modelName);
+      final rowSlugJoined = _stripNonAlnum(m.slug);
+      if (rowModelJoined == coreJoined) {
+        exactHit ??= m;
+        break;
+      }
+      if (rowModelJoined.contains(coreJoined) ||
+          rowSlugJoined.contains(coreJoined)) {
+        containsHit ??= m;
+      }
+    }
+    return exactHit ?? containsHit;
   }
 
   Future<ResolvedVehicleEfficiency> resolveEfficiencyForLookup({
@@ -1751,7 +1849,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
   }) async {
     final detectedFuel = normalizeFuelCategory(fuelType);
     final category = isTwoWheeler ? 'bike' : 'car';
-    final cleanMake = make.trim();
+    final cleanMake = _normalizeBrandAlias(make);
     final cleanModel = _cleanBaseModelForSearch(model);
     final rawModelTokens = model
         .toLowerCase()
@@ -1759,27 +1857,24 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         .where((t) => t.isNotEmpty)
         .toList();
 
-    List<CatalogModel> candidates = const [];
-    final combinedQuery = '$cleanMake $cleanModel'.trim();
-    if (combinedQuery.isNotEmpty) {
-      candidates = await searchModels(
-        query: combinedQuery,
+    CatalogModel? matched = await _findStrictModelMatch(
+      cleanMake: cleanMake,
+      cleanModel: cleanModel,
+      category: category,
+    );
+
+    // Fallback for XUV 7XO -> XUV700 ONLY if no XUV 7XO model exists in DB
+    if (matched == null && cleanModel.toLowerCase().contains('7xo')) {
+      final fallbackModel =
+          _cleanBaseModelForSearch(model, map7xoTo700: true);
+      matched = await _findStrictModelMatch(
+        cleanMake: cleanMake,
+        cleanModel: fallbackModel,
         category: category,
-        limit: 6,
-        includeZeroPrice: true,
-      );
-    }
-    if (candidates.isEmpty && cleanModel.isNotEmpty) {
-      candidates = await searchModels(
-        query: cleanModel,
-        category: category,
-        limit: 6,
-        includeZeroPrice: true,
       );
     }
 
-    if (candidates.isNotEmpty) {
-      final matched = candidates.first;
+    if (matched != null) {
       final detail = await getModelDetail(matched.slug);
       final variants = detail?.variants ?? const <CatalogVariant>[];
       CatalogVariant? bestVariant;
@@ -1797,6 +1892,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         );
       }
 
+      final imageUrl = resolveCardImageUrl(matched);
       final extracted = extractCatalogEfficiency(
         matched,
         bestVariant,
@@ -1808,6 +1904,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
           fromCatalog: true,
           matchedModel: matched,
           matchedVariant: bestVariant,
+          resolvedImageUrl: imageUrl,
         );
       }
       return ResolvedVehicleEfficiency(
@@ -1819,6 +1916,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         fromCatalog: false,
         matchedModel: matched,
         matchedVariant: bestVariant,
+        resolvedImageUrl: imageUrl,
       );
     }
 
@@ -1826,9 +1924,10 @@ extension CatalogEfficiencyResolver on CatalogDbService {
       efficiency: smartBaselineEfficiency(
         vehicleCategory: category,
         fuelType: detectedFuel,
-        modelName: '$make $model',
+        modelName: '$cleanMake $model',
       ),
       fromCatalog: false,
+      resolvedImageUrl: null,
     );
   }
 }
