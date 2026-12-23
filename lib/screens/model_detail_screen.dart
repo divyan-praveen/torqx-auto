@@ -66,6 +66,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   double _downPaymentPct = 20;
   double _interestRate = 9.2;
   int _tenureMonths = 60;
+  int _selectedSnapshotYears = 5;
   bool _showColourStrip = false;
   int? _selectedColorIndex;
 
@@ -1982,14 +1983,33 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     );
   }
 
-  int _computeDefaultMonthlyEmi(OnRoadPriceBreakdown breakdown) {
-    final totalPrice = breakdown.totalOnRoadRupees.toDouble();
-    if (totalPrice <= 0) return 0;
-    final loanAmount = totalPrice * 0.80; // 20% down payment
+  int _computeEmiForPrincipal(int principalRupees, int years) {
+    if (principalRupees <= 0 || years <= 0) return 0;
     const double r = 9.5 / 12 / 100; // 9.5% p.a.
-    const int n = 60; // 60 months
-    return ((loanAmount * r * math.pow(1 + r, n)) / (math.pow(1 + r, n) - 1))
+    final int n = years * 12;
+    return ((principalRupees * r * math.pow(1 + r, n)) /
+            (math.pow(1 + r, n) - 1))
         .round();
+  }
+
+  String _formatShortLakh(int rupees) {
+    if (rupees >= 10000000) {
+      return '₹${(rupees / 10000000).toStringAsFixed(2)} Cr';
+    }
+    if (rupees >= 100000) {
+      return '₹${(rupees / 100000).toStringAsFixed(2)}L';
+    }
+    if (rupees >= 1000) {
+      return '₹${(rupees / 1000).toStringAsFixed(1)}k';
+    }
+    return '₹$rupees';
+  }
+
+  String _formatPillEmi(int emiRupees) {
+    if (emiRupees >= 1000) {
+      return '₹${(emiRupees / 1000).toStringAsFixed(1)}k';
+    }
+    return '₹$emiRupees';
   }
 
   Widget _buildEstEmiOfferCard(
@@ -1998,130 +2018,270 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
   ) {
     if (model.isDiscontinued) return const SizedBox.shrink();
     final breakdown = _computeOnRoadBreakdown(model, selectedVariant);
-    final defaultMonthlyEmi = _computeDefaultMonthlyEmi(breakdown);
-    if (defaultMonthlyEmi <= 0) return const SizedBox.shrink();
+    final int onRoadRupees = breakdown.totalOnRoadRupees > 0
+        ? breakdown.totalOnRoadRupees
+        : breakdown.exShowroomRupees;
+    if (onRoadRupees <= 0) return const SizedBox.shrink();
 
-    final formattedDefaultEmi = _formatRupees(defaultMonthlyEmi);
+    final int downPayment = (onRoadRupees * 0.20).round();
+    final int principal = onRoadRupees - downPayment;
+    if (principal <= 0) return const SizedBox.shrink();
+
+    final int months = _selectedSnapshotYears * 12;
+    final int monthlyEmi = _computeEmiForPrincipal(principal, _selectedSnapshotYears);
+    if (monthlyEmi <= 0) return const SizedBox.shrink();
+
+    final int totalInterest = math.max(0, (monthlyEmi * months) - principal);
+    final int totalPayable = principal + totalInterest;
+    final double principalRatio =
+        totalPayable > 0 ? principal / totalPayable : 1.0;
+    final int principalPct = (principalRatio * 100).round().clamp(1, 99);
+    final int interestPct = (100 - principalPct).clamp(1, 99);
+
+    const tenures = [3, 5, 7];
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_formatRupees(monthlyEmi)}/mo',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Loan ${_formatShortLakh(principal)} · 20% down · ~9.5% p.a.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF6B7280),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: () => _handleGetEmiOffersTap(
+                    model: model,
+                    selectedVariant: selectedVariant,
+                    breakdown: breakdown,
+                    onRoadPrice: onRoadRupees,
+                    tenureYears: _selectedSnapshotYears,
+                    estimatedEmi: monthlyEmi,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0038A8),
+                    side:
+                        const BorderSide(color: Color(0xFF0038A8), width: 1.3),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                  ),
+                  child: const Text(
+                    'Get EMI Offers',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (int i = 0; i < tenures.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Builder(
+                      builder: (_) {
+                        final yrs = tenures[i];
+                        final isSelected = yrs == _selectedSnapshotYears;
+                        final pillEmi = _computeEmiForPrincipal(principal, yrs);
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () =>
+                              setState(() => _selectedSnapshotYears = yrs),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFFEFF6FF)
+                                  : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFF0038A8)
+                                    : const Color(0xFFE2E8F0),
+                                width: isSelected ? 1.2 : 1.0,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '$yrs yrs · ${_formatPillEmi(pillEmi)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? const Color(0xFF0038A8)
+                                    : const Color(0xFF475569),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                height: 6,
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: principalPct,
+                      child: Container(color: const Color(0xFF0038A8)),
+                    ),
+                    Expanded(
+                      flex: interestPct,
+                      child: Container(color: const Color(0xFFF59E0B)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(
-                        child: Text(
-                          'EMI $formattedDefaultEmi',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1E293B),
-                          ),
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF0038A8),
+                          shape: BoxShape.circle,
                         ),
                       ),
                       const SizedBox(width: 5),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () {
-                          showDialog<void>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              title: const Text(
-                                'Estimated EMI Basis',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              content: const Text(
-                                'Calculated on the On-Road Price with:\n\n'
-                                '• 20% down payment\n'
-                                '• 60 months tenure\n'
-                                '• 9.5% interest p.a.',
-                                style: TextStyle(fontSize: 13.5, height: 1.4),
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.of(ctx).pop(),
-                                  child: const Text('Got it'),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.all(2),
-                          child: Icon(
-                            Icons.info_outline,
-                            size: 16,
-                            color: Color(0xFF64748B),
+                      Flexible(
+                        child: Text(
+                          'Principal ${_formatShortLakh(principal)} ($principalPct%)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF475569),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 3),
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _isEmiExpanded = true;
-                        _isBreakupExpanded = false;
-                      });
-                      _scrollToSection(_emiSectionKey);
-                    },
-                    child: const Text(
-                      'EMI Calculator',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF0038A8),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF59E0B),
+                          shape: BoxShape.circle,
+                        ),
                       ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          'Interest ${_formatShortLakh(totalInterest)} ($interestPct%)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF475569),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Exact quotes depend on credit score',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _isEmiExpanded = true;
+                      _isBreakupExpanded = false;
+                    });
+                    _scrollToSection(_emiSectionKey);
+                  },
+                  child: const Text(
+                    'Customise ›',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0038A8),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            OutlinedButton(
-              onPressed: () => _handleGetEmiOffersTap(
-                model: model,
-                selectedVariant: selectedVariant,
-                breakdown: breakdown,
-                estimatedEmi: defaultMonthlyEmi,
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0038A8),
-                side: const BorderSide(color: Color(0xFF0038A8), width: 1.2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
                 ),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              ),
-              child: const Text(
-                'Get EMI Offers',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              ],
             ),
           ],
         ),
@@ -2133,6 +2293,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     required CatalogModel model,
     required CatalogVariant? selectedVariant,
     required OnRoadPriceBreakdown breakdown,
+    required int onRoadPrice,
+    required int tenureYears,
     required int estimatedEmi,
   }) async {
     final signedIn = await AuthService.instance.isSignedIn();
@@ -2151,7 +2313,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Sign in to Get EMI Offers',
+                'Sign in to receive personalised EMI offers',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -2215,6 +2377,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       model: model,
       selectedVariant: selectedVariant,
       breakdown: breakdown,
+      onRoadPrice: onRoadPrice,
+      tenureYears: tenureYears,
       estimatedEmi: estimatedEmi,
       user: user,
     );
@@ -2224,6 +2388,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     required CatalogModel model,
     required CatalogVariant? selectedVariant,
     required OnRoadPriceBreakdown breakdown,
+    required int onRoadPrice,
+    required int tenureYears,
     required int estimatedEmi,
     required AuthUser? user,
   }) async {
@@ -2311,7 +2477,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             ],
                             const SizedBox(height: 2),
                             Text(
-                              'State: ${breakdown.stateName} • Est. EMI: ${_formatRupees(estimatedEmi)}/mo',
+                              'State: ${breakdown.stateName} · Tenure: $tenureYears yrs · Est. EMI: ${_formatRupees(estimatedEmi)}/mo',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -2327,7 +2493,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         enabled: !isSubmitting,
                         textCapitalization: TextCapitalization.words,
                         decoration: InputDecoration(
-                          labelText: 'Customer Name',
+                          labelText: 'Full Name',
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -2348,7 +2514,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                           LengthLimitingTextInputFormatter(10),
                         ],
                         decoration: InputDecoration(
-                          labelText: 'Phone Number (10 digits) *',
+                          labelText: 'Mobile Number (10 digits) *',
                           hintText: 'Enter 10-digit mobile number',
                           prefixText: '+91 ',
                           counterText: '',
@@ -2364,7 +2530,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                           final digits =
                               (val ?? '').replaceAll(RegExp(r'\D'), '');
                           if (digits.isEmpty) {
-                            return 'Phone number is required.';
+                            return 'Mobile number is required.';
                           }
                           if (digits.length != 10) {
                             return 'Please enter a valid 10-digit phone number.';
@@ -2420,8 +2586,8 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                                                 selectedVariant?.variantName ??
                                                     '',
                                             'state_name': breakdown.stateName,
-                                            'on_road_price':
-                                                breakdown.totalOnRoadRupees,
+                                            'on_road_price': onRoadPrice,
+                                            'tenure_years': tenureYears,
                                             'estimated_emi': estimatedEmi,
                                           }),
                                         )
