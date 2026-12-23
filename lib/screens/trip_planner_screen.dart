@@ -34,7 +34,7 @@ class _PlaceSuggestion {
       subtitle.isNotEmpty ? '$name, ${subtitle.split(',').first.trim()}' : name;
 }
 
-enum _DrivingCondition { highway, city, custom }
+enum _DrivingCondition { auto, city, highway, custom }
 
 enum _EvChargingType { home, publicAc, publicDc }
 
@@ -112,11 +112,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   String _fuelType = 'Petrol'; // Petrol, Diesel, CNG, Hybrid, Electric
   bool _isTwoWheeler = false;
   double _baseClaimedMileage = 18.0; // km/L or km/kg
-  _DrivingCondition _drivingCondition = _DrivingCondition.city;
+  _DrivingCondition _drivingCondition = _DrivingCondition.auto;
   _EvChargingType _evChargingType = _EvChargingType.home;
   bool _includeChargingLoss = true;
-  bool _userManuallyPickedCondition = false;
-  bool _conditionAutoDetected = false;
+  String _autoConditionLabel = 'City';
+  double _autoMultiplier = 0.75;
   bool _userManuallyPickedState = false;
   LatLng? _lastGpsPoint;
 
@@ -467,7 +467,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _fromSuggestions = const [];
         _fromSearchAttempted = false;
         _fromSearchError = false;
-        _userManuallyPickedCondition = false;
       });
       final state = await FuelPriceService.instance.resolveStateFromCoordinates(
         coords.latitude,
@@ -484,7 +483,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _toSuggestions = const [];
         _toSearchAttempted = false;
         _toSearchError = false;
-        _userManuallyPickedCondition = false;
       });
     }
 
@@ -537,8 +535,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               )
               .toList();
 
-          _DrivingCondition? detectedCondition;
-          if (!_userManuallyPickedCondition && distanceMeters > 0) {
+          String autoLabel = 'City';
+          double autoMult = 0.75;
+          if (distanceMeters > 0) {
             final oneWayKm = distanceMeters / 1000.0;
             final avgSpeedKmh = durationSeconds > 0
                 ? (distanceMeters / durationSeconds) * 3.6
@@ -565,10 +564,17 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               }
             }
             final highwayShare = highwayDistM / distanceMeters;
-            detectedCondition = (highwayShare >= 0.45 ||
-                    (oneWayKm >= 30 && avgSpeedKmh >= 48))
-                ? _DrivingCondition.highway
-                : _DrivingCondition.city;
+            if (oneWayKm < 18 || avgSpeedKmh < 38) {
+              autoLabel = 'City';
+              autoMult = 0.75;
+            } else if ((oneWayKm >= 25 && avgSpeedKmh >= 52) ||
+                (oneWayKm >= 20 && highwayShare >= 0.50)) {
+              autoLabel = 'Highway';
+              autoMult = 0.90;
+            } else {
+              autoLabel = 'Mixed';
+              autoMult = 0.82;
+            }
           }
 
           if (!mounted) return;
@@ -577,10 +583,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             _baseDistanceKm = distanceMeters / 1000.0;
             _baseDurationMinutes = durationSeconds / 60.0;
             _loadingRoute = false;
-            if (detectedCondition != null) {
-              _drivingCondition = detectedCondition;
-              _conditionAutoDetected = true;
-            }
+            _autoConditionLabel = autoLabel;
+            _autoMultiplier = autoMult;
           });
           _fitCameraToRoute();
           return;
@@ -1303,13 +1307,17 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       _isRoundTrip ? _baseDurationMinutes * 2 : _baseDurationMinutes;
 
   double get _effectiveMileage {
-    if (_drivingCondition == _DrivingCondition.custom) {
-      return (double.tryParse(_customMileageController.text.trim()) ?? 16.0)
-          .clamp(1.0, 150.0);
+    switch (_drivingCondition) {
+      case _DrivingCondition.auto:
+        return (_baseClaimedMileage * _autoMultiplier).clamp(1.0, 150.0);
+      case _DrivingCondition.city:
+        return (_baseClaimedMileage * 0.75).clamp(1.0, 150.0);
+      case _DrivingCondition.highway:
+        return (_baseClaimedMileage * 0.90).clamp(1.0, 150.0);
+      case _DrivingCondition.custom:
+        return (double.tryParse(_customMileageController.text.trim()) ?? 16.0)
+            .clamp(1.0, 150.0);
     }
-    final factor =
-        _drivingCondition == _DrivingCondition.highway ? 0.90 : 0.75;
-    return (_baseClaimedMileage * factor).clamp(1.0, 150.0);
   }
 
   double get _effectiveFuelPrice {
@@ -2244,55 +2252,45 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (!isEv) ...[
-                  Row(
-                    children: [
-                      const Text(
-                        'Driving Condition',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF334155),
-                        ),
-                      ),
-                      if (_conditionAutoDetected) ...[
-                        const SizedBox(width: 6),
-                        const Text(
-                          '• Auto-detected',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ],
+                  const Text(
+                    'Driving Condition',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(
                         child: _buildModeChip(
-                          label: 'City (0.75x)',
-                          selected:
-                              _drivingCondition == _DrivingCondition.city,
-                          onTap: () => setState(() {
-                            _drivingCondition = _DrivingCondition.city;
-                            _userManuallyPickedCondition = true;
-                            _conditionAutoDetected = false;
-                          }),
+                          label: 'Auto',
+                          selected: _drivingCondition == _DrivingCondition.auto,
+                          onTap: () => setState(
+                            () => _drivingCondition = _DrivingCondition.auto,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: _buildModeChip(
-                          label: 'Highway (0.90x)',
+                          label: 'City',
+                          selected: _drivingCondition == _DrivingCondition.city,
+                          onTap: () => setState(
+                            () => _drivingCondition = _DrivingCondition.city,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _buildModeChip(
+                          label: 'Highway',
                           selected:
                               _drivingCondition == _DrivingCondition.highway,
-                          onTap: () => setState(() {
-                            _drivingCondition = _DrivingCondition.highway;
-                            _userManuallyPickedCondition = true;
-                            _conditionAutoDetected = false;
-                          }),
+                          onTap: () => setState(
+                            () => _drivingCondition = _DrivingCondition.highway,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -2301,11 +2299,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                           label: 'Custom',
                           selected:
                               _drivingCondition == _DrivingCondition.custom,
-                          onTap: () => setState(() {
-                            _drivingCondition = _DrivingCondition.custom;
-                            _userManuallyPickedCondition = true;
-                            _conditionAutoDetected = false;
-                          }),
+                          onTap: () => setState(
+                            () => _drivingCondition = _DrivingCondition.custom,
+                          ),
                         ),
                       ),
                     ],
@@ -2339,7 +2335,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
-                        'Effective Mileage: ${_effectiveMileage.toStringAsFixed(1)} km/$unitLabel (claimed ${_baseClaimedMileage.toStringAsFixed(1)})',
+                        _drivingCondition == _DrivingCondition.auto
+                            ? 'Auto-detected: $_autoConditionLabel • ${_effectiveMileage.toStringAsFixed(1)} km/$unitLabel (claimed ${_baseClaimedMileage.toStringAsFixed(1)})'
+                            : 'Effective Mileage: ${_effectiveMileage.toStringAsFixed(1)} km/$unitLabel (claimed ${_baseClaimedMileage.toStringAsFixed(1)})',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF475569),
