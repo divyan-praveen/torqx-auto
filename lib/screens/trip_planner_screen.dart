@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/catalog_models.dart';
+import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/fuel_price_service.dart';
 import '../services/my_garage_service.dart';
@@ -119,6 +120,19 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 
   Future<void> _initData() async {
+    if (!await AuthService.instance.isSignedIn()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in to use Trip Planner'),
+        ),
+      );
+      final ok = await AuthService.instance.ensureSignedIn(context);
+      if (!ok) {
+        if (mounted) Navigator.of(context).maybePop();
+        return;
+      }
+    }
     final defaultGarage = await MyGarageService.instance.getDefaultVehicle();
     if (mounted && defaultGarage != null) {
       _applyGarageVehicle(defaultGarage);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../models/catalog_models.dart';
+import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
 import '../widgets/ev_socket_icon.dart';
@@ -442,7 +443,18 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           color: Colors.white,
           size: 18,
         ),
-        onTap: () {
+        onTap: () async {
+          if (!await AuthService.instance.isSignedIn()) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Please sign in to use Trip Planner'),
+              ),
+            );
+            final ok = await AuthService.instance.ensureSignedIn(context);
+            if (!ok || !mounted) return;
+          }
+          if (!mounted) return;
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => const TripPlannerScreen(),

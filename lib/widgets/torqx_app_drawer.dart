@@ -296,7 +296,30 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                       icon: Icons.route_rounded,
                       label: 'Trip Planner & Fuel Cost',
                       color: const Color(0xFF0038A8),
-                      onTap: () => _pushPage(context, const TripPlannerScreen()),
+                      onTap: () async {
+                        final nav = Navigator.of(context);
+                        final navCtx = nav.context;
+                        final messenger = ScaffoldMessenger.of(navCtx);
+                        nav.pop();
+                        if (!await AuthService.instance.isSignedIn()) {
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Please sign in to use Trip Planner',
+                              ),
+                            ),
+                          );
+                          if (!navCtx.mounted) return;
+                          final ok = await AuthService.instance
+                              .ensureSignedIn(navCtx);
+                          if (!ok || !navCtx.mounted) return;
+                        }
+                        await nav.push(
+                          MaterialPageRoute(
+                            builder: (_) => const TripPlannerScreen(),
+                          ),
+                        );
+                      },
                     ),
                     _DrawerItem(
                       icon: Icons.garage_outlined,
