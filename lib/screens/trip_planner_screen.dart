@@ -15,6 +15,7 @@ import '../services/fuel_price_service.dart';
 import '../services/my_garage_service.dart';
 import '../widgets/torqx_brand_header.dart';
 import 'my_garage_screen.dart';
+import 'trip_map_picker_screen.dart';
 
 class _PlaceSuggestion {
   final String name;
@@ -36,8 +37,6 @@ class _PlaceSuggestion {
 enum _DrivingCondition { highway, city, custom }
 
 enum _EvChargingType { home, publicAc, publicDc }
-
-enum _MapPickTarget { none, from, to }
 
 class TripPlannerScreen extends StatefulWidget {
   const TripPlannerScreen({super.key});
@@ -75,6 +74,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   LatLng? _endPoint;
   bool _loadingGps = true;
 
+  // Multi-stop waypoints (up to 8)
+  final List<TripLocationPoint?> _stops = [];
+  final List<TextEditingController> _stopControllers = [];
+  final List<List<_PlaceSuggestion>> _stopSuggestions = [];
+  final List<bool> _searchingStops = [];
+  final List<bool> _stopSearchAttempted = [];
+  final List<bool> _stopSearchError = [];
+  final List<Timer?> _stopDebounces = [];
+
   List<LatLng> _routePoints = const [];
   double _baseDistanceKm = 0;
   double _baseDurationMinutes = 0;
@@ -96,7 +104,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   CatalogModel? _selectedModel;
   CatalogVariant? _selectedVariant;
   bool _hasConfirmedCustomEfficiency = false;
-  _MapPickTarget _mapPickTarget = _MapPickTarget.none;
 
   bool get _hasVehicleSelected =>
       _selectedGarageVehicle != null ||
@@ -119,6 +126,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   void dispose() {
     _fromDebounce?.cancel();
     _toDebounce?.cancel();
+    for (final t in _stopDebounces) {
+      t?.cancel();
+    }
+    for (final c in _stopControllers) {
+      c.dispose();
+    }
     _fromController.dispose();
     _toController.dispose();
     _customMileageController.dispose();
@@ -420,14 +433,23 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     final end = _endPoint;
     if (start == null || end == null) return;
 
+    final validStops = _stops.whereType<TripLocationPoint>().toList();
+    final waypoints = <LatLng>[
+      start,
+      ...validStops.map((s) => s.coords),
+      end,
+    ];
+
     setState(() {
       _loadingRoute = true;
       _routeError = null;
     });
 
     try {
+      final coordStr =
+          waypoints.map((c) => '${c.longitude},${c.latitude}').join(';');
       final url = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/${start.longitude},${start.latitude};${end.longitude},${end.latitude}?overview=full&geometries=geojson',
+        'https://router.project-osrm.org/route/v1/driving/$coordStr?overview=full&geometries=geojson',
       );
       final res = await http.get(url).timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {
@@ -452,7 +474,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
           if (!mounted) return;
           setState(() {
-            _routePoints = pts.isNotEmpty ? pts : [start, end];
+            _routePoints = pts.isNotEmpty ? pts : waypoints;
             _baseDistanceKm = distanceMeters / 1000.0;
             _baseDurationMinutes = durationSeconds / 60.0;
             _loadingRoute = false;
@@ -464,11 +486,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       throw Exception('No route found');
     } catch (_) {
       // Fallback to straight-line estimate if OSRM is unreachable
-      final km = const Distance().as(LengthUnit.Kilometer, start, end);
+      double totalKm = 0;
+      for (int i = 0; i < waypoints.length - 1; i++) {
+        totalKm +=
+            const Distance().as(LengthUnit.Kilometer, waypoints[i], waypoints[i + 1]);
+      }
       if (!mounted) return;
       setState(() {
-        _routePoints = [start, end];
-        _baseDistanceKm = km * 1.18;
+        _routePoints = waypoints;
+        _baseDistanceKm = totalKm * 1.18;
         _baseDurationMinutes = (_baseDistanceKm / 55.0) * 60.0;
         _loadingRoute = false;
         _routeError = 'Showing estimated route (OSRM unavailable)';
@@ -1132,90 +1158,217 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         .clamp(0.5, 100.0);
   }
 
-  Future<void> _handleMapTap(LatLng latLng) async {
-    final target = _mapPickTarget;
-    if (target == _MapPickTarget.none) return;
-
-    final fallbackLabel =
-        '${latLng.latitude.toStringAsFixed(4)}, ${latLng.longitude.toStringAsFixed(4)}';
-
+  void _addStop() {
+    if (_stops.length >= 8) return;
     setState(() {
-      _mapPickTarget = _MapPickTarget.none;
-      if (target == _MapPickTarget.from) {
-        _startPoint = latLng;
-        _fromController.text = fallbackLabel;
-        _fromSuggestions = const [];
-        _fromSearchAttempted = false;
-        _fromSearchError = false;
-      } else {
-        _endPoint = latLng;
-        _toController.text = fallbackLabel;
-        _toSuggestions = const [];
-        _toSearchAttempted = false;
-        _toSearchError = false;
-      }
+      _stops.add(null);
+      _stopControllers.add(TextEditingController());
+      _stopSuggestions.add(const []);
+      _searchingStops.add(false);
+      _stopSearchAttempted.add(false);
+      _stopSearchError.add(false);
+      _stopDebounces.add(null);
     });
+  }
 
-    // Reverse-geocode once via Photon /reverse
+  void _removeStop(int index) {
+    _stopDebounces[index]?.cancel();
+    _stopControllers[index].dispose();
+    setState(() {
+      _stops.removeAt(index);
+      _stopControllers.removeAt(index);
+      _stopSuggestions.removeAt(index);
+      _searchingStops.removeAt(index);
+      _stopSearchAttempted.removeAt(index);
+      _stopSearchError.removeAt(index);
+      _stopDebounces.removeAt(index);
+    });
+    if (_startPoint != null && _endPoint != null) {
+      _fetchOsrmRoute();
+    }
+  }
+
+  void _moveStop(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _stops.length) return;
+    setState(() {
+      final s = _stops.removeAt(index);
+      _stops.insert(target, s);
+      final c = _stopControllers.removeAt(index);
+      _stopControllers.insert(target, c);
+      final sg = _stopSuggestions.removeAt(index);
+      _stopSuggestions.insert(target, sg);
+      final sr = _searchingStops.removeAt(index);
+      _searchingStops.insert(target, sr);
+      final sa = _stopSearchAttempted.removeAt(index);
+      _stopSearchAttempted.insert(target, sa);
+      final se = _stopSearchError.removeAt(index);
+      _stopSearchError.insert(target, se);
+      final db = _stopDebounces.removeAt(index);
+      _stopDebounces.insert(target, db);
+    });
+    if (_startPoint != null && _endPoint != null) {
+      _fetchOsrmRoute();
+    }
+  }
+
+  void _onStopQueryChanged(int index, String query) {
+    _stopDebounces[index]?.cancel();
+    final trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setState(() {
+        _stopSuggestions[index] = const [];
+        _searchingStops[index] = false;
+        _stopSearchAttempted[index] = false;
+        _stopSearchError[index] = false;
+      });
+      return;
+    }
+    _stopDebounces[index] = Timer(const Duration(milliseconds: 320), () {
+      _searchPhotonForStop(index, trimmed);
+    });
+  }
+
+  Future<void> _searchPhotonForStop(int index, String query) async {
+    if (!mounted || index >= _stops.length) return;
+    setState(() {
+      _searchingStops[index] = true;
+      _stopSearchError[index] = false;
+    });
     try {
+      final biasLat = (_startPoint?.latitude ?? 12.9716).toStringAsFixed(4);
+      final biasLng = (_startPoint?.longitude ?? 77.5946).toStringAsFixed(4);
       final uri = Uri.parse(
-        'https://photon.komoot.io/reverse?lat=${latLng.latitude}&lon=${latLng.longitude}&lang=en',
+        'https://photon.komoot.io/api/?q=${Uri.encodeQueryComponent(query)}&limit=6&lang=en&lat=$biasLat&lon=$biasLng',
       );
       final res = await http
           .get(uri, headers: const {'User-Agent': 'TorqXAuto-TripPlanner/1.0'})
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         final features = (json['features'] as List?) ?? const [];
-        if (features.isNotEmpty && features.first is Map) {
-          final props = (features.first['properties'] as Map?) ?? const {};
-          final name = (props['name'] ??
-                  props['city'] ??
-                  props['district'] ??
-                  props['state'] ??
-                  '')
-              .toString()
-              .trim();
-          final city = (props['city'] ?? props['state'] ?? '').toString().trim();
-          final label = [
-            if (name.isNotEmpty) name,
-            if (city.isNotEmpty && city != name) city,
-          ].join(', ');
-          if (label.isNotEmpty && mounted) {
-            setState(() {
-              if (target == _MapPickTarget.from) {
-                _fromController.text = label;
-              } else {
-                _toController.text = label;
+        final results = features
+            .whereType<Map>()
+            .map((f) {
+              final props = (f['properties'] as Map?) ?? const {};
+              final countryCode =
+                  props['countrycode']?.toString().toUpperCase();
+              if (countryCode != null &&
+                  countryCode.isNotEmpty &&
+                  countryCode != 'IN') {
+                return null;
               }
-            });
-          }
-        }
+              final geom = (f['geometry'] as Map?) ?? const {};
+              final coords = (geom['coordinates'] as List?) ?? const [];
+              if (coords.length < 2) return null;
+              final lng = (coords[0] as num?)?.toDouble();
+              final lat = (coords[1] as num?)?.toDouble();
+              if (lat == null || lng == null) return null;
+              final name = (props['name'] ??
+                      props['city'] ??
+                      props['district'] ??
+                      props['state'] ??
+                      query)
+                  .toString()
+                  .trim();
+              final subParts = <String>[
+                if (props['city'] != null && props['city'].toString() != name)
+                  props['city'].toString(),
+                if (props['state'] != null) props['state'].toString(),
+              ];
+              return _PlaceSuggestion(
+                name: name,
+                subtitle: subParts.join(', '),
+                lat: lat,
+                lng: lng,
+              );
+            })
+            .whereType<_PlaceSuggestion>()
+            .toList();
+        if (!mounted || index >= _stops.length) return;
+        setState(() {
+          _stopSuggestions[index] = results;
+          _searchingStops[index] = false;
+          _stopSearchAttempted[index] = true;
+          _stopSearchError[index] = false;
+        });
+        return;
       }
-    } catch (_) {}
-
-    if (target == _MapPickTarget.from) {
-      final state = await FuelPriceService.instance.resolveStateFromCoordinates(
-        latLng.latitude,
-        latLng.longitude,
-      );
-      if (mounted) {
-        setState(() => _selectedState = state);
-        _syncPriceControllers();
-      }
+      throw Exception('Photon HTTP ${res.statusCode}');
+    } catch (_) {
+      if (!mounted || index >= _stops.length) return;
+      setState(() {
+        _stopSuggestions[index] = const [];
+        _searchingStops[index] = false;
+        _stopSearchAttempted[index] = true;
+        _stopSearchError[index] = true;
+      });
     }
+  }
 
-    if (_startPoint != null && _endPoint != null) {
-      await _fetchOsrmRoute();
+  Future<void> _openMapPicker({
+    required String title,
+    LatLng? initialCenter,
+    required Future<void> Function(TripLocationPoint picked) onPicked,
+  }) async {
+    FocusScope.of(context).unfocus();
+    final picked = await Navigator.of(context).push<TripLocationPoint>(
+      MaterialPageRoute(
+        builder: (_) => TripMapPickerScreen(
+          isRouteView: false,
+          title: title,
+          initialCenter: initialCenter ?? _startPoint,
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      await onPicked(picked);
     }
+  }
+
+  Future<void> _openFullRouteView() async {
+    if (_startPoint == null && _endPoint == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TripMapPickerScreen(
+          isRouteView: true,
+          title: 'Route Overview',
+          startPoint: _startPoint != null
+              ? TripLocationPoint(
+                  coords: _startPoint!,
+                  label: _fromController.text.trim().isNotEmpty
+                      ? _fromController.text.trim()
+                      : 'Start',
+                )
+              : null,
+          stops: _stops.whereType<TripLocationPoint>().toList(),
+          endPoint: _endPoint != null
+              ? TripLocationPoint(
+                  coords: _endPoint!,
+                  label: _toController.text.trim().isNotEmpty
+                      ? _toController.text.trim()
+                      : 'Destination',
+                )
+              : null,
+          routePoints: _routePoints,
+          onOpenGoogleMaps:
+              (_startPoint != null && _endPoint != null) ? _launchGoogleMaps : null,
+        ),
+      ),
+    );
   }
 
   Future<void> _launchGoogleMaps() async {
     final s = _startPoint;
     final e = _endPoint;
     if (s == null || e == null) return;
+    final validStops = _stops.whereType<TripLocationPoint>().toList();
+    final waypointsParam = validStops.isNotEmpty
+        ? '&waypoints=${validStops.map((w) => '${w.coords.latitude},${w.coords.longitude}').join('%7C')}'
+        : '';
+    final travelMode = _isTwoWheeler ? 'two-wheeler' : 'driving';
     final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&origin=${s.latitude},${s.longitude}&destination=${e.latitude},${e.longitude}&travelmode=driving',
+      'https://www.google.com/maps/dir/?api=1&origin=${s.latitude},${s.longitude}&destination=${e.latitude},${e.longitude}$waypointsParam&travelmode=$travelMode',
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
@@ -1282,7 +1435,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       initialCenter:
                           _startPoint ?? const LatLng(12.9716, 77.5946),
                       initialZoom: 11,
-                      onTap: (_, latLng) => _handleMapTap(latLng),
+                      onTap: (_, _) => _openFullRouteView(),
                     ),
                     children: [
                       TileLayer(
@@ -1324,6 +1477,43 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                 ),
                               ),
                             ),
+                          ...() {
+                            final validStops =
+                                _stops.whereType<TripLocationPoint>().toList();
+                            return [
+                              for (int i = 0; i < validStops.length; i++)
+                                Marker(
+                                  point: validStops[i].coords,
+                                  width: 24,
+                                  height: 24,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF59E0B),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 2,
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Colors.black26,
+                                          blurRadius: 4,
+                                        ),
+                                      ],
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ];
+                          }(),
                           if (_endPoint != null)
                             Marker(
                               point: _endPoint!,
@@ -1339,67 +1529,44 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       ),
                     ],
                   ),
-                  if (_mapPickTarget != _MapPickTarget.none)
+                  if (_startPoint != null || _endPoint != null)
                     Positioned(
-                      top: 10,
-                      left: 10,
+                      bottom: 10,
                       right: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0038A8),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: const [
-                            BoxShadow(color: Colors.black26, blurRadius: 6),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.touch_app_rounded,
-                              color: Colors.white,
-                              size: 17,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _mapPickTarget == _MapPickTarget.from
-                                    ? 'Tap anywhere on the map to set From'
-                                    : 'Tap anywhere on the map to set Destination',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
+                      child: InkWell(
+                        onTap: _openFullRouteView,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: const [
+                              BoxShadow(color: Colors.black12, blurRadius: 4),
+                            ],
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.open_in_full_rounded,
+                                size: 13,
+                                color: Color(0xFF0038A8),
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Expand Map',
+                                style: TextStyle(
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0038A8),
                                 ),
                               ),
-                            ),
-                            InkWell(
-                              onTap: () => setState(
-                                () => _mapPickTarget = _MapPickTarget.none,
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Text(
-                                  'Cancel',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1482,22 +1649,36 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       children: [
                         IconButton(
                           tooltip: 'Pick on Map',
-                          icon: Icon(
+                          icon: const Icon(
                             Icons.add_location_alt_outlined,
-                            color: _mapPickTarget == _MapPickTarget.from
-                                ? const Color(0xFF059669)
-                                : const Color(0xFF0038A8),
+                            color: Color(0xFF0038A8),
                             size: 20,
                           ),
-                          onPressed: () {
-                            FocusScope.of(context).unfocus();
-                            setState(() {
-                              _mapPickTarget =
-                                  _mapPickTarget == _MapPickTarget.from
-                                      ? _MapPickTarget.none
-                                      : _MapPickTarget.from;
-                            });
-                          },
+                          onPressed: () => _openMapPicker(
+                            title: 'Pick Origin',
+                            initialCenter: _startPoint,
+                            onPicked: (picked) async {
+                              setState(() {
+                                _startPoint = picked.coords;
+                                _fromController.text = picked.label;
+                                _fromSuggestions = const [];
+                                _fromSearchAttempted = false;
+                                _fromSearchError = false;
+                              });
+                              final state = await FuelPriceService.instance
+                                  .resolveStateFromCoordinates(
+                                picked.coords.latitude,
+                                picked.coords.longitude,
+                              );
+                              if (mounted) {
+                                setState(() => _selectedState = state);
+                                _syncPriceControllers();
+                              }
+                              if (_endPoint != null) {
+                                await _fetchOsrmRoute();
+                              }
+                            },
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Use My Current Location',
@@ -1533,7 +1714,133 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     hasError: _fromSearchError,
                     query: _fromController.text.trim(),
                   ),
-                const SizedBox(height: 10),
+                for (int i = 0; i < _stops.length; i++) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(left: 19),
+                    child: Container(
+                      width: 2,
+                      height: 10,
+                      color: const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _stopControllers[i],
+                          onChanged: (v) => _onStopQueryChanged(i, v),
+                          decoration: InputDecoration(
+                            labelText: 'Stop ${i + 1}',
+                            hintText: 'Add intermediate stop',
+                            prefixIcon: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Container(
+                                width: 18,
+                                height: 18,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFF59E0B),
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '${i + 1}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Pick Stop on Map',
+                                  icon: const Icon(
+                                    Icons.add_location_alt_outlined,
+                                    color: Color(0xFF0038A8),
+                                    size: 19,
+                                  ),
+                                  onPressed: () => _openMapPicker(
+                                    title: 'Pick Stop ${i + 1}',
+                                    initialCenter:
+                                        _stops[i]?.coords ?? _startPoint,
+                                    onPicked: (picked) async {
+                                      setState(() {
+                                        _stops[i] = picked;
+                                        _stopControllers[i].text = picked.label;
+                                        _stopSuggestions[i] = const [];
+                                        _stopSearchAttempted[i] = false;
+                                        _stopSearchError[i] = false;
+                                      });
+                                      if (_startPoint != null &&
+                                          _endPoint != null) {
+                                        await _fetchOsrmRoute();
+                                      }
+                                    },
+                                  ),
+                                ),
+                                if (i > 0)
+                                  IconButton(
+                                    tooltip: 'Move Up',
+                                    icon: const Icon(
+                                      Icons.arrow_upward_rounded,
+                                      size: 17,
+                                    ),
+                                    onPressed: () => _moveStop(i, -1),
+                                  ),
+                                if (i < _stops.length - 1)
+                                  IconButton(
+                                    tooltip: 'Move Down',
+                                    icon: const Icon(
+                                      Icons.arrow_downward_rounded,
+                                      size: 17,
+                                    ),
+                                    onPressed: () => _moveStop(i, 1),
+                                  ),
+                                IconButton(
+                                  tooltip: 'Remove Stop',
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                  onPressed: () => _removeStop(i),
+                                ),
+                              ],
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_searchingStops[i])
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
+                  if (_stopSuggestions[i].isNotEmpty ||
+                      _stopSearchAttempted[i] ||
+                      _stopSearchError[i])
+                    _buildStopSuggestionsList(i),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(left: 19),
+                  child: Container(
+                    width: 2,
+                    height: 10,
+                    color: const Color(0xFFCBD5E1),
+                  ),
+                ),
                 TextField(
                   controller: _toController,
                   onChanged: (v) => _onSearchQueryChanged(v, isFrom: false),
@@ -1550,22 +1857,27 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       children: [
                         IconButton(
                           tooltip: 'Pick on Map',
-                          icon: Icon(
+                          icon: const Icon(
                             Icons.add_location_alt_outlined,
-                            color: _mapPickTarget == _MapPickTarget.to
-                                ? const Color(0xFF059669)
-                                : const Color(0xFF0038A8),
+                            color: Color(0xFF0038A8),
                             size: 20,
                           ),
-                          onPressed: () {
-                            FocusScope.of(context).unfocus();
-                            setState(() {
-                              _mapPickTarget =
-                                  _mapPickTarget == _MapPickTarget.to
-                                      ? _MapPickTarget.none
-                                      : _MapPickTarget.to;
-                            });
-                          },
+                          onPressed: () => _openMapPicker(
+                            title: 'Pick Destination',
+                            initialCenter: _endPoint ?? _startPoint,
+                            onPicked: (picked) async {
+                              setState(() {
+                                _endPoint = picked.coords;
+                                _toController.text = picked.label;
+                                _toSuggestions = const [];
+                                _toSearchAttempted = false;
+                                _toSearchError = false;
+                              });
+                              if (_startPoint != null) {
+                                await _fetchOsrmRoute();
+                              }
+                            },
+                          ),
                         ),
                         if (_toController.text.isNotEmpty)
                           IconButton(
@@ -1608,7 +1920,29 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     hasError: _toSearchError,
                     query: _toController.text.trim(),
                   ),
-                const SizedBox(height: 12),
+                if (_stops.length < 8) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _addStop,
+                      icon: const Icon(
+                        Icons.add_location_alt_outlined,
+                        size: 17,
+                        color: Color(0xFF0038A8),
+                      ),
+                      label: const Text(
+                        '+ Add Stop',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0038A8),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
@@ -2212,6 +2546,100 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildStopSuggestionsList(int index) {
+    final items = _stopSuggestions[index];
+    final hasError = _stopSearchError[index];
+    final query = _stopControllers[index].text.trim();
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: hasError
+          ? ListTile(
+              dense: true,
+              leading: const Icon(
+                Icons.wifi_off_rounded,
+                size: 18,
+                color: Color(0xFFDC2626),
+              ),
+              title: const Text(
+                'Unable to search places. Tap to retry.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFFDC2626)),
+              ),
+              onTap: () => _searchPhotonForStop(index, query),
+            )
+          : items.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Text(
+                    'No matching places found',
+                    style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                  ),
+                )
+              : Column(
+                  children: items
+                      .map(
+                        (p) => ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.location_on_outlined,
+                            size: 18,
+                            color: Color(0xFF0038A8),
+                          ),
+                          title: Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                          subtitle: p.subtitle.isNotEmpty
+                              ? Text(
+                                  p.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                )
+                              : null,
+                          onTap: () async {
+                            FocusScope.of(context).unfocus();
+                            setState(() {
+                              _stops[index] = TripLocationPoint(
+                                coords: LatLng(p.lat, p.lng),
+                                label: p.shortLabel,
+                              );
+                              _stopControllers[index].text = p.shortLabel;
+                              _stopSuggestions[index] = const [];
+                              _stopSearchAttempted[index] = false;
+                              _stopSearchError[index] = false;
+                            });
+                            if (_startPoint != null && _endPoint != null) {
+                              await _fetchOsrmRoute();
+                            }
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
     );
   }
 
