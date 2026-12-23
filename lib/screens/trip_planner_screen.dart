@@ -1,0 +1,1665 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../models/catalog_models.dart';
+import '../services/catalog_db_service.dart';
+import '../services/fuel_price_service.dart';
+import '../widgets/torqx_brand_header.dart';
+
+class _PlaceSuggestion {
+  final String displayName;
+  final double lat;
+  final double lng;
+
+  const _PlaceSuggestion({
+    required this.displayName,
+    required this.lat,
+    required this.lng,
+  });
+}
+
+enum _DrivingCondition { highway, city, custom }
+
+enum _EvChargingType { home, publicAc, publicDc }
+
+class TripPlannerScreen extends StatefulWidget {
+  const TripPlannerScreen({super.key});
+
+  @override
+  State<TripPlannerScreen> createState() => _TripPlannerScreenState();
+}
+
+class _TripPlannerScreenState extends State<TripPlannerScreen> {
+  final MapController _mapController = MapController();
+
+  final TextEditingController _fromController = TextEditingController();
+  final TextEditingController _toController = TextEditingController();
+  final TextEditingController _customMileageController =
+      TextEditingController(text: '16.0');
+  final TextEditingController _fuelPriceOverrideController =
+      TextEditingController();
+  final TextEditingController _evEfficiencyController =
+      TextEditingController(text: '6.5');
+  final TextEditingController _evTariffOverrideController =
+      TextEditingController();
+
+  Timer? _fromDebounce;
+  Timer? _toDebounce;
+  List<_PlaceSuggestion> _fromSuggestions = const [];
+  List<_PlaceSuggestion> _toSuggestions = const [];
+  bool _searchingFrom = false;
+  bool _searchingTo = false;
+
+  LatLng? _startPoint;
+  LatLng? _endPoint;
+  bool _loadingGps = true;
+
+  List<LatLng> _routePoints = const [];
+  double _baseDistanceKm = 0;
+  double _baseDurationMinutes = 0;
+  bool _loadingRoute = false;
+  String? _routeError;
+
+  bool _isRoundTrip = false;
+  int _passengers = 1;
+
+  // State Fuel & EV Tariffs
+  List<StateFuelPrice> _states = FuelPriceService.fallbackStates;
+  StateFuelPrice _selectedState = FuelPriceService.fallbackStates.firstWhere(
+    (s) => s.stateCode == 'KA',
+    orElse: () => FuelPriceService.fallbackStates.first,
+  );
+
+  // Vehicle & Efficiency State
+  CatalogModel? _selectedModel;
+  CatalogVariant? _selectedVariant;
+  String _fuelType = 'Petrol'; // Petrol, Diesel, CNG, Hybrid, Electric
+  bool _isTwoWheeler = false;
+  double _baseClaimedMileage = 18.0; // km/L or km/kg
+  _DrivingCondition _drivingCondition = _DrivingCondition.highway;
+  _EvChargingType _evChargingType = _EvChargingType.home;
+  bool _includeChargingLoss = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _initData();
+  }
+
+  @override
+  void dispose() {
+    _fromDebounce?.cancel();
+    _toDebounce?.cancel();
+    _fromController.dispose();
+    _toController.dispose();
+    _customMileageController.dispose();
+    _fuelPriceOverrideController.dispose();
+    _evEfficiencyController.dispose();
+    _evTariffOverrideController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initData() async {
+    final loadedStates = await FuelPriceService.instance.getFuelPrices();
+    if (mounted && loadedStates.isNotEmpty) {
+      setState(() {
+        _states = loadedStates;
+        _selectedState = loadedStates.firstWhere(
+          (s) => s.stateCode == _selectedState.stateCode,
+          orElse: () => loadedStates.first,
+        );
+      });
+    }
+    _syncPriceControllers();
+    await _detectCurrentLocation();
+  }
+
+  Future<void> _detectCurrentLocation() async {
+    if (mounted) setState(() => _loadingGps = true);
+    LatLng resolved = const LatLng(12.9716, 77.5946); // Bengaluru default
+    String label = 'Bengaluru (Default)';
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (serviceEnabled) {
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.whileInUse ||
+            permission == LocationPermission.always) {
+          final pos = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 8),
+            ),
+          );
+          resolved = LatLng(pos.latitude, pos.longitude);
+          label = 'My Current Location';
+        }
+      }
+    } catch (_) {}
+
+    final detectedState =
+        await FuelPriceService.instance.resolveStateFromCoordinates(
+      resolved.latitude,
+      resolved.longitude,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _startPoint = resolved;
+      _fromController.text = label;
+      _selectedState = detectedState;
+      _loadingGps = false;
+    });
+    _syncPriceControllers();
+    if (_endPoint != null) {
+      await _fetchOsrmRoute();
+    } else {
+      try {
+        _mapController.move(resolved, 11.5);
+      } catch (_) {}
+    }
+  }
+
+  void _syncPriceControllers() {
+    final unitPrice = _currentFuelUnitPriceFromState();
+    _fuelPriceOverrideController.text = unitPrice.toStringAsFixed(2);
+    final evTariff = _currentEvTariffFromState();
+    _evTariffOverrideController.text = evTariff.toStringAsFixed(2);
+  }
+
+  double _currentFuelUnitPriceFromState() {
+    switch (_fuelType) {
+      case 'Diesel':
+        return _selectedState.dieselPrice;
+      case 'CNG':
+        return _selectedState.cngPrice;
+      case 'Petrol':
+      case 'Hybrid':
+      default:
+        return _selectedState.petrolPrice;
+    }
+  }
+
+  double _currentEvTariffFromState() {
+    switch (_evChargingType) {
+      case _EvChargingType.home:
+        return _selectedState.evHomeKwh;
+      case _EvChargingType.publicAc:
+        return _selectedState.evPublicAcKwh;
+      case _EvChargingType.publicDc:
+        return _selectedState.evPublicDcKwh;
+    }
+  }
+
+  void _onSearchQueryChanged(String query, {required bool isFrom}) {
+    final debounce = isFrom ? _fromDebounce : _toDebounce;
+    debounce?.cancel();
+
+    final trimmed = query.trim();
+    if (trimmed.length < 3 || trimmed == 'My Current Location') {
+      setState(() {
+        if (isFrom) {
+          _fromSuggestions = const [];
+          _searchingFrom = false;
+        } else {
+          _toSuggestions = const [];
+          _searchingTo = false;
+        }
+      });
+      return;
+    }
+
+    final timer = Timer(const Duration(milliseconds: 450), () {
+      _searchNominatim(trimmed, isFrom: isFrom);
+    });
+    if (isFrom) {
+      _fromDebounce = timer;
+    } else {
+      _toDebounce = timer;
+    }
+  }
+
+  Future<void> _searchNominatim(String query, {required bool isFrom}) async {
+    if (!mounted) return;
+    setState(() {
+      if (isFrom) {
+        _searchingFrom = true;
+      } else {
+        _searchingTo = true;
+      }
+    });
+
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': query,
+        'countrycodes': 'in',
+        'format': 'json',
+        'limit': '5',
+      });
+      final res = await http
+          .get(uri, headers: const {'User-Agent': 'TorqXAuto-TripPlanner/1.0'})
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        final raw = jsonDecode(res.body) as List;
+        final results = raw
+            .whereType<Map>()
+            .map((e) {
+              final lat = double.tryParse('${e['lat']}');
+              final lng = double.tryParse('${e['lon']}');
+              if (lat == null || lng == null) return null;
+              return _PlaceSuggestion(
+                displayName: (e['display_name'] ?? '').toString(),
+                lat: lat,
+                lng: lng,
+              );
+            })
+            .whereType<_PlaceSuggestion>()
+            .toList();
+        if (!mounted) return;
+        setState(() {
+          if (isFrom) {
+            _fromSuggestions = results;
+            _searchingFrom = false;
+          } else {
+            _toSuggestions = results;
+            _searchingTo = false;
+          }
+        });
+        return;
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      if (isFrom) {
+        _searchingFrom = false;
+      } else {
+        _searchingTo = false;
+      }
+    });
+  }
+
+  Future<void> _selectPlace(
+    _PlaceSuggestion place, {
+    required bool isFrom,
+  }) async {
+    FocusScope.of(context).unfocus();
+    final coords = LatLng(place.lat, place.lng);
+    final shortName = place.displayName.split(',').take(2).join(', ').trim();
+
+    if (isFrom) {
+      setState(() {
+        _startPoint = coords;
+        _fromController.text = shortName;
+        _fromSuggestions = const [];
+      });
+      final state = await FuelPriceService.instance.resolveStateFromCoordinates(
+        coords.latitude,
+        coords.longitude,
+      );
+      if (mounted) {
+        setState(() => _selectedState = state);
+        _syncPriceControllers();
+      }
+    } else {
+      setState(() {
+        _endPoint = coords;
+        _toController.text = shortName;
+        _toSuggestions = const [];
+      });
+    }
+
+    if (_startPoint != null && _endPoint != null) {
+      await _fetchOsrmRoute();
+    }
+  }
+
+  Future<void> _fetchOsrmRoute() async {
+    final start = _startPoint;
+    final end = _endPoint;
+    if (start == null || end == null) return;
+
+    setState(() {
+      _loadingRoute = true;
+      _routeError = null;
+    });
+
+    try {
+      final url = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/${start.longitude},${start.latitude};${end.longitude},${end.latitude}?overview=full&geometries=geojson',
+      );
+      final res = await http.get(url).timeout(const Duration(seconds: 12));
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final routes = json['routes'] as List?;
+        if (routes != null && routes.isNotEmpty) {
+          final route = routes.first as Map<String, dynamic>;
+          final distanceMeters = (route['distance'] as num?)?.toDouble() ?? 0;
+          final durationSeconds = (route['duration'] as num?)?.toDouble() ?? 0;
+          final geom = route['geometry'] as Map<String, dynamic>?;
+          final coordsRaw = (geom?['coordinates'] as List?) ?? const [];
+          final pts = coordsRaw
+              .whereType<List>()
+              .where((c) => c.length >= 2)
+              .map(
+                (c) => LatLng(
+                  (c[1] as num).toDouble(),
+                  (c[0] as num).toDouble(),
+                ),
+              )
+              .toList();
+
+          if (!mounted) return;
+          setState(() {
+            _routePoints = pts.isNotEmpty ? pts : [start, end];
+            _baseDistanceKm = distanceMeters / 1000.0;
+            _baseDurationMinutes = durationSeconds / 60.0;
+            _loadingRoute = false;
+          });
+          _fitCameraToRoute();
+          return;
+        }
+      }
+      throw Exception('No route found');
+    } catch (_) {
+      // Fallback to straight-line estimate if OSRM is unreachable
+      final km = const Distance().as(LengthUnit.Kilometer, start, end);
+      if (!mounted) return;
+      setState(() {
+        _routePoints = [start, end];
+        _baseDistanceKm = km * 1.18;
+        _baseDurationMinutes = (_baseDistanceKm / 55.0) * 60.0;
+        _loadingRoute = false;
+        _routeError = 'Showing estimated route (OSRM unavailable)';
+      });
+      _fitCameraToRoute();
+    }
+  }
+
+  void _fitCameraToRoute() {
+    final pts = _routePoints.isNotEmpty
+        ? _routePoints
+        : [
+            ?_startPoint,
+            ?_endPoint,
+          ];
+    if (pts.length < 2) return;
+    try {
+      final bounds = LatLngBounds.fromPoints(pts);
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.all(42),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  String _detectFuelCategory(String raw) {
+    final lower = raw.toLowerCase();
+    if (lower.contains('electric') || lower.contains('kwh') || lower == 'ev') {
+      return 'Electric';
+    }
+    if (lower.contains('hybrid')) return 'Hybrid';
+    if (lower.contains('cng')) return 'CNG';
+    if (lower.contains('diesel')) return 'Diesel';
+    return 'Petrol';
+  }
+
+  void _applyVehicleSelection(CatalogModel model, CatalogVariant? variant) {
+    final isTwoW = model.vehicleCategory == 'bike';
+    final rawFuel = variant?.fuelType ??
+        (model.fuelTypes.isNotEmpty ? model.fuelTypes.first : 'Petrol');
+    final detectedFuel = _detectFuelCategory(rawFuel);
+
+    double mileage = model.numericMileage;
+    if (variant?.mileageDisplay != null) {
+      final m = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(variant!.mileageDisplay!);
+      if (m != null) {
+        mileage = double.tryParse(m.group(1)!) ?? mileage;
+      }
+    }
+
+    double evEfficiency = isTwoW ? 30.0 : 6.5;
+    if (detectedFuel == 'Electric' && variant != null) {
+      final allSpecs = {
+        ...variant.specifications,
+        ...variant.fullSpecifications,
+      };
+      double? rangeKm;
+      double? batteryKwh;
+      for (final entry in allSpecs.entries) {
+        final k = entry.key.toLowerCase();
+        final vStr = entry.value.toString();
+        final numMatch = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(vStr);
+        final numVal =
+            numMatch != null ? double.tryParse(numMatch.group(1)!) : null;
+        if (numVal == null || numVal <= 0) continue;
+        if (k.contains('range') && rangeKm == null) {
+          rangeKm = numVal;
+        } else if (k.contains('battery') && batteryKwh == null) {
+          batteryKwh = numVal;
+        }
+      }
+      if (rangeKm != null && batteryKwh != null && batteryKwh > 0) {
+        evEfficiency = (rangeKm / batteryKwh).clamp(3.0, 60.0);
+      }
+    }
+
+    if (mileage <= 0) {
+      mileage = isTwoW ? 45.0 : (detectedFuel == 'CNG' ? 24.0 : 18.0);
+    }
+
+    setState(() {
+      _selectedModel = model;
+      _selectedVariant = variant;
+      _isTwoWheeler = isTwoW;
+      _fuelType = detectedFuel;
+      _baseClaimedMileage = mileage;
+      _customMileageController.text =
+          (_baseClaimedMileage * 0.90).toStringAsFixed(1);
+      _evEfficiencyController.text = evEfficiency.toStringAsFixed(1);
+    });
+    _syncPriceControllers();
+  }
+
+  Future<void> _openVehiclePickerSheet() async {
+    String category = _isTwoWheeler ? 'bike' : 'car';
+    String query = '';
+    List<CatalogModel> results = await CatalogDbService.instance.searchModels(
+      query: '',
+      category: category,
+      limit: 25,
+    );
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            Future<void> reload() async {
+              final list = await CatalogDbService.instance.searchModels(
+                query: query,
+                category: category,
+                limit: 25,
+              );
+              if (ctx.mounted) {
+                setSheetState(() => results = list);
+              }
+            }
+
+            return SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.72,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Select Vehicle from Catalog',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Cars'),
+                          selected: category == 'car',
+                          onSelected: (_) {
+                            category = 'car';
+                            reload();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        ChoiceChip(
+                          label: const Text('Bikes & Scooters'),
+                          selected: category == 'bike',
+                          onSelected: (_) {
+                            category = 'bike';
+                            reload();
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      decoration: InputDecoration(
+                        hintText: 'Search brand or model (e.g. Nexon, Creta)',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                      onChanged: (val) {
+                        query = val;
+                        reload();
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: results.isEmpty
+                          ? const Center(
+                              child: Text('No matching vehicles found.'),
+                            )
+                          : ListView.separated(
+                              itemCount: results.length,
+                              separatorBuilder: (_, _) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (_, idx) {
+                                final m = results[idx];
+                                return ListTile(
+                                  title: Text(
+                                    m.displayTitle,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    '${m.fuelTypes.join(', ')}${m.bestMileageDisplay != null ? ' • ${m.bestMileageDisplay}' : ''}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  trailing: const Icon(
+                                    Icons.chevron_right_rounded,
+                                  ),
+                                  onTap: () async {
+                                    final detail = await CatalogDbService
+                                        .instance
+                                        .getModelDetail(m.slug);
+                                    final variant =
+                                        (detail != null &&
+                                                detail.variants.isNotEmpty)
+                                            ? detail.variants.first
+                                            : null;
+                                    _applyVehicleSelection(m, variant);
+                                    if (sheetCtx.mounted) {
+                                      Navigator.of(sheetCtx).pop();
+                                    }
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _openStatePickerSheet() async {
+    String q = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final filtered = _states.where((s) {
+              if (q.trim().isEmpty) return true;
+              final lower = q.toLowerCase();
+              return s.stateName.toLowerCase().contains(lower) ||
+                  s.stateCode.toLowerCase().contains(lower);
+            }).toList();
+
+            return SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.65,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Select State / UT Tariff',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    TextField(
+                      decoration: InputDecoration(
+                        hintText: 'Search state or UT...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                      onChanged: (v) => setSheetState(() => q = v),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, idx) {
+                          final st = filtered[idx];
+                          final selected =
+                              st.stateCode == _selectedState.stateCode;
+                          return ListTile(
+                            title: Text(
+                              '${st.stateName} (${st.stateCode})',
+                              style: TextStyle(
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: selected
+                                    ? const Color(0xFF0038A8)
+                                    : const Color(0xFF1E293B),
+                              ),
+                            ),
+                            subtitle: Text(
+                              'P: ₹${st.petrolPrice.toStringAsFixed(2)} • D: ₹${st.dieselPrice.toStringAsFixed(2)} • CNG: ₹${st.cngPrice.toStringAsFixed(2)} • EV: ₹${st.evHomeKwh.toStringAsFixed(2)}/kWh',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                            trailing: selected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Color(0xFF0038A8),
+                                  )
+                                : null,
+                            onTap: () {
+                              setState(() => _selectedState = st);
+                              _syncPriceControllers();
+                              Navigator.of(sheetCtx).pop();
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  double get _totalDistanceKm =>
+      _isRoundTrip ? _baseDistanceKm * 2 : _baseDistanceKm;
+
+  double get _totalDurationMinutes =>
+      _isRoundTrip ? _baseDurationMinutes * 2 : _baseDurationMinutes;
+
+  double get _effectiveMileage {
+    if (_drivingCondition == _DrivingCondition.custom) {
+      return (double.tryParse(_customMileageController.text.trim()) ?? 16.0)
+          .clamp(1.0, 150.0);
+    }
+    final factor =
+        _drivingCondition == _DrivingCondition.highway ? 0.90 : 0.75;
+    return (_baseClaimedMileage * factor).clamp(1.0, 150.0);
+  }
+
+  double get _effectiveFuelPrice {
+    return (double.tryParse(_fuelPriceOverrideController.text.trim()) ??
+            _currentFuelUnitPriceFromState())
+        .clamp(1.0, 500.0);
+  }
+
+  double get _effectiveEvEfficiency {
+    return (double.tryParse(_evEfficiencyController.text.trim()) ??
+            (_isTwoWheeler ? 30.0 : 6.5))
+        .clamp(1.0, 80.0);
+  }
+
+  double get _effectiveEvTariff {
+    return (double.tryParse(_evTariffOverrideController.text.trim()) ??
+            _currentEvTariffFromState())
+        .clamp(0.5, 100.0);
+  }
+
+  Future<void> _launchGoogleMaps() async {
+    final s = _startPoint;
+    final e = _endPoint;
+    if (s == null || e == null) return;
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&origin=${s.latitude},${s.longitude}&destination=${e.latitude},${e.longitude}&travelmode=driving',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  String _formatDuration(double minutes) {
+    final totalMin = minutes.round();
+    final h = totalMin ~/ 60;
+    final m = totalMin % 60;
+    if (h <= 0) return '${m}m';
+    return '${h}h ${m}m';
+  }
+
+  String _formatIndianCurrency(int amount) {
+    final s = amount.toString();
+    if (s.length <= 3) return '₹$s';
+    final last3 = s.substring(s.length - 3);
+    final rest = s.substring(0, s.length - 3);
+    final buf = StringBuffer();
+    for (int i = 0; i < rest.length; i++) {
+      if (i > 0 && (rest.length - i) % 2 == 0) {
+        buf.write(',');
+      }
+      buf.write(rest[i]);
+    }
+    return '₹$buf,$last3';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEv = _fuelType == 'Electric';
+    final distKm = _totalDistanceKm;
+    final energyOrFuelNeeded = isEv
+        ? (distKm / _effectiveEvEfficiency) *
+            (_includeChargingLoss ? 1.10 : 1.0)
+        : (distKm / _effectiveMileage);
+    final tripCost = isEv
+        ? energyOrFuelNeeded * _effectiveEvTariff
+        : energyOrFuelNeeded * _effectiveFuelPrice;
+    final costPerKm = distKm > 0 ? tripCost / distKm : 0.0;
+    final costPerPerson = tripCost / _passengers;
+
+    final unitLabel =
+        isEv ? 'kWh' : (_fuelType == 'CNG' ? 'kg' : 'L');
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF2F3F5),
+      appBar: const TorqXBrandHeader(
+        title: 'Trip Planner',
+        showBackButton: true,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          // Interactive Route Map
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: SizedBox(
+              height: 230,
+              child: Stack(
+                children: [
+                  FlutterMap(
+                    mapController: _mapController,
+                    options: MapOptions(
+                      initialCenter:
+                          _startPoint ?? const LatLng(12.9716, 77.5946),
+                      initialZoom: 11,
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.torqx.auto',
+                      ),
+                      if (_routePoints.length >= 2)
+                        PolylineLayer(
+                          polylines: [
+                            Polyline(
+                              points: _routePoints,
+                              strokeWidth: 4.5,
+                              color: const Color(0xFF0038A8),
+                            ),
+                          ],
+                        ),
+                      MarkerLayer(
+                        markers: [
+                          if (_startPoint != null)
+                            Marker(
+                              point: _startPoint!,
+                              width: 22,
+                              height: 22,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF059669),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 3,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Colors.black26,
+                                      blurRadius: 4,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if (_endPoint != null)
+                            Marker(
+                              point: _endPoint!,
+                              width: 34,
+                              height: 34,
+                              child: const Icon(
+                                Icons.location_pin,
+                                color: Color(0xFF0038A8),
+                                size: 34,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  if (_loadingGps || _loadingRoute)
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _loadingRoute
+                                  ? 'Fetching route...'
+                                  : 'Locating...',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (_routeError != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              _routeError!,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFFB45309),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+
+          // From / To Inputs & Trip Mode
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _fromController,
+                  onChanged: (v) => _onSearchQueryChanged(v, isFrom: true),
+                  decoration: InputDecoration(
+                    labelText: 'From',
+                    hintText: 'Starting city or address',
+                    prefixIcon: const Icon(
+                      Icons.circle,
+                      size: 12,
+                      color: Color(0xFF059669),
+                    ),
+                    suffixIcon: IconButton(
+                      tooltip: 'Use My Current Location',
+                      icon: const Icon(
+                        Icons.my_location_rounded,
+                        color: Color(0xFF0038A8),
+                        size: 20,
+                      ),
+                      onPressed: _detectCurrentLocation,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+                if (_searchingFrom)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
+                if (_fromSuggestions.isNotEmpty)
+                  _buildSuggestionsList(_fromSuggestions, isFrom: true),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _toController,
+                  onChanged: (v) => _onSearchQueryChanged(v, isFrom: false),
+                  decoration: InputDecoration(
+                    labelText: 'To (Destination)',
+                    hintText: 'Search destination in India (e.g. Mysuru)',
+                    prefixIcon: const Icon(
+                      Icons.location_on_rounded,
+                      size: 18,
+                      color: Color(0xFF0038A8),
+                    ),
+                    suffixIcon: _toController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            onPressed: () {
+                              setState(() {
+                                _toController.clear();
+                                _endPoint = null;
+                                _toSuggestions = const [];
+                                _routePoints = const [];
+                                _baseDistanceKm = 0;
+                                _baseDurationMinutes = 0;
+                              });
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+                if (_searchingTo)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
+                if (_toSuggestions.isNotEmpty)
+                  _buildSuggestionsList(_toSuggestions, isFrom: false),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildModeChip(
+                        label: 'One-Way',
+                        selected: !_isRoundTrip,
+                        onTap: () => setState(() => _isRoundTrip = false),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildModeChip(
+                        label: 'Round Trip (2x)',
+                        selected: _isRoundTrip,
+                        onTap: () => setState(() => _isRoundTrip = true),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Vehicle Picker & Efficiency Section
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Vehicle & Efficiency',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _openVehiclePickerSheet,
+                      icon: const Icon(Icons.directions_car_rounded, size: 17),
+                      label: Text(
+                        _selectedModel == null ? 'Pick Vehicle' : 'Change',
+                      ),
+                    ),
+                  ],
+                ),
+                if (_selectedModel != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${_selectedModel!.displayTitle}${_selectedVariant != null ? ' • ${_selectedVariant!.variantName}' : ''}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0038A8),
+                      ),
+                    ),
+                  ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: ['Petrol', 'Diesel', 'CNG', 'Hybrid', 'Electric']
+                      .map((f) {
+                    final active = _fuelType == f;
+                    return ChoiceChip(
+                      label: Text(f, style: const TextStyle(fontSize: 12)),
+                      selected: active,
+                      selectedColor: const Color(0xFFEFF6FF),
+                      labelStyle: TextStyle(
+                        color: active
+                            ? const Color(0xFF0038A8)
+                            : const Color(0xFF475569),
+                        fontWeight:
+                            active ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                      onSelected: (_) {
+                        setState(() => _fuelType = f);
+                        _syncPriceControllers();
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                if (!isEv) ...[
+                  const Text(
+                    'Driving Condition',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildModeChip(
+                          label: 'Highway (0.90x)',
+                          selected:
+                              _drivingCondition == _DrivingCondition.highway,
+                          onTap: () => setState(
+                            () => _drivingCondition = _DrivingCondition.highway,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _buildModeChip(
+                          label: 'City (0.75x)',
+                          selected:
+                              _drivingCondition == _DrivingCondition.city,
+                          onTap: () => setState(
+                            () => _drivingCondition = _DrivingCondition.city,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _buildModeChip(
+                          label: 'Custom',
+                          selected:
+                              _drivingCondition == _DrivingCondition.custom,
+                          onTap: () => setState(
+                            () => _drivingCondition = _DrivingCondition.custom,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (_drivingCondition == _DrivingCondition.custom)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: TextField(
+                        controller: _customMileageController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText:
+                              'Custom Mileage (km/${_fuelType == 'CNG' ? 'kg' : 'L'})',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Effective Mileage: ${_effectiveMileage.toStringAsFixed(1)} km/$unitLabel (claimed ${_baseClaimedMileage.toStringAsFixed(1)})',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF475569),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: InkWell(
+                          onTap: _openStatePickerSheet,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${_selectedState.stateName} • ₹${_currentFuelUnitPriceFromState().toStringAsFixed(2)}/$unitLabel',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0038A8),
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.arrow_drop_down_rounded,
+                                  color: Color(0xFF0038A8),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: _fuelPriceOverrideController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: '₹/$unitLabel',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  const Text(
+                    'EV Charging Type',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildModeChip(
+                          label: 'Home',
+                          selected: _evChargingType == _EvChargingType.home,
+                          onTap: () {
+                            setState(
+                              () => _evChargingType = _EvChargingType.home,
+                            );
+                            _syncPriceControllers();
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _buildModeChip(
+                          label: 'Public AC',
+                          selected: _evChargingType == _EvChargingType.publicAc,
+                          onTap: () {
+                            setState(
+                              () => _evChargingType = _EvChargingType.publicAc,
+                            );
+                            _syncPriceControllers();
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _buildModeChip(
+                          label: 'Public DC Fast',
+                          selected: _evChargingType == _EvChargingType.publicDc,
+                          onTap: () {
+                            setState(
+                              () => _evChargingType = _EvChargingType.publicDc,
+                            );
+                            _syncPriceControllers();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _evEfficiencyController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'Efficiency (km/kWh)',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _evTariffOverrideController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'Tariff (₹/kWh)',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      InkWell(
+                        onTap: _openStatePickerSheet,
+                        child: Text(
+                          'State: ${_selectedState.stateName} ▾',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0038A8),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          const Text(
+                            '+10% charging loss',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          Switch(
+                            value: _includeChargingLoss,
+                            activeThumbColor: const Color(0xFF059669),
+                            onChanged: (v) =>
+                                setState(() => _includeChargingLoss = v),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Trip Summary Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Estimated Trip Cost',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _formatIndianCurrency(tripCost.round()),
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0038A8),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '₹${costPerKm.toStringAsFixed(2)}/km',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF059669),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _buildSummaryMetric(
+                      'Road Distance',
+                      '${distKm.toStringAsFixed(0)} km',
+                    ),
+                    _buildSummaryMetric(
+                      'Est. Drive Time',
+                      _formatDuration(_totalDurationMinutes),
+                    ),
+                    _buildSummaryMetric(
+                      isEv ? 'Energy Needed' : 'Fuel Needed',
+                      '${energyOrFuelNeeded.toStringAsFixed(1)} $unitLabel',
+                    ),
+                  ],
+                ),
+                const Divider(height: 22, color: Color(0xFFF1F5F9)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Split by Passengers',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.remove_circle_outline),
+                          onPressed: _passengers > 1
+                              ? () => setState(() => _passengers--)
+                              : null,
+                        ),
+                        Text(
+                          '$_passengers',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.add_circle_outline),
+                          onPressed: _passengers < 8
+                              ? () => setState(() => _passengers++)
+                              : null,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${_formatIndianCurrency(costPerPerson.round())} / person',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF059669),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: (_startPoint != null && _endPoint != null)
+                        ? _launchGoogleMaps
+                        : null,
+                    icon: const Icon(Icons.navigation_rounded),
+                    label: Text(
+                      _endPoint == null
+                          ? 'Select Destination to Navigate'
+                          : 'Navigate in Google Maps',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0038A8),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSuggestionsList(
+    List<_PlaceSuggestion> items, {
+    required bool isFrom,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: items
+            .map(
+              (p) => ListTile(
+                dense: true,
+                leading: const Icon(
+                  Icons.place_outlined,
+                  size: 18,
+                  color: Color(0xFF0038A8),
+                ),
+                title: Text(
+                  p.displayName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                onTap: () => _selectPlace(p, isFrom: isFrom),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  Widget _buildModeChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color:
+                selected ? const Color(0xFF0038A8) : const Color(0xFFE2E8F0),
+            width: selected ? 1.2 : 1.0,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color:
+                selected ? const Color(0xFF0038A8) : const Color(0xFF475569),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummaryMetric(String label, String value) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              color: Color(0xFF64748B),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF111827),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

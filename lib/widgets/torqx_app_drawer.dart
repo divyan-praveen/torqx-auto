@@ -7,6 +7,7 @@ import '../screens/ev_charging_screen.dart';
 import '../screens/my_used_listings_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/sos_garages_screen.dart';
+import '../screens/trip_planner_screen.dart';
 import '../screens/used_chats_inbox_screen.dart';
 import '../screens/used_valuation_screen.dart';
 import '../services/auth_service.dart';
@@ -289,6 +290,12 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                       icon: Icons.bolt_rounded,
                       label: 'EV Charging Stations',
                       onTap: () => _pushPage(context, const EvChargingScreen()),
+                    ),
+                    _DrawerItem(
+                      icon: Icons.route_rounded,
+                      label: 'Trip Planner & Fuel Cost',
+                      color: const Color(0xFF0038A8),
+                      onTap: () => _pushPage(context, const TripPlannerScreen()),
                     ),
                     _DrawerItem(
                       icon: Icons.car_repair_outlined,

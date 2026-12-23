@@ -12,6 +12,7 @@ import '../widgets/torqx_muscle_car_loader.dart';
 import 'brand_explorer_screen.dart';
 import 'compare_screen.dart';
 import 'ev_charging_screen.dart';
+import 'trip_planner_screen.dart';
 import 'filtered_vehicles_screen.dart';
 import 'model_detail_screen.dart';
 import 'vehicle_filter_screen.dart';
@@ -387,8 +388,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildSosBanner() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: Row(
+      child: Column(
         children: [
+          Row(
+            children: [
           Expanded(
             child: _buildQuickActionTile(
               title: 'SOS Garages',
@@ -427,8 +430,30 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-    );
-  }
+      const SizedBox(height: 10),
+      _buildQuickActionTile(
+        title: 'Trip Planner & Fuel / EV Cost',
+        subtitle: 'Route Map, State Fuel & EV Calculator ›',
+        cardColor: const Color(0xFF0038A8),
+        shadowColor: const Color(0x330038A8),
+        iconBg: Colors.white.withValues(alpha: 0.22),
+        icon: const Icon(
+          Icons.route_rounded,
+          color: Colors.white,
+          size: 18,
+        ),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const TripPlannerScreen(),
+            ),
+          );
+        },
+      ),
+    ],
+  ),
+);
+}
 
   Widget _buildQuickActionTile({
     required String title,
