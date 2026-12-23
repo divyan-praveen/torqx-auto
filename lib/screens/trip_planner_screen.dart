@@ -11,18 +11,25 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/catalog_models.dart';
 import '../services/catalog_db_service.dart';
 import '../services/fuel_price_service.dart';
+import '../services/my_garage_service.dart';
 import '../widgets/torqx_brand_header.dart';
+import 'my_garage_screen.dart';
 
 class _PlaceSuggestion {
-  final String displayName;
+  final String name;
+  final String subtitle;
   final double lat;
   final double lng;
 
   const _PlaceSuggestion({
-    required this.displayName,
+    required this.name,
+    required this.subtitle,
     required this.lat,
     required this.lng,
   });
+
+  String get shortLabel =>
+      subtitle.isNotEmpty ? '$name, ${subtitle.split(',').first.trim()}' : name;
 }
 
 enum _DrivingCondition { highway, city, custom }
@@ -56,6 +63,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   List<_PlaceSuggestion> _toSuggestions = const [];
   bool _searchingFrom = false;
   bool _searchingTo = false;
+  bool _fromSearchAttempted = false;
+  bool _toSearchAttempted = false;
+  bool _fromSearchError = false;
+  bool _toSearchError = false;
 
   LatLng? _startPoint;
   LatLng? _endPoint;
@@ -78,6 +89,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   );
 
   // Vehicle & Efficiency State
+  GarageVehicle? _selectedGarageVehicle;
   CatalogModel? _selectedModel;
   CatalogVariant? _selectedVariant;
   String _fuelType = 'Petrol'; // Petrol, Diesel, CNG, Hybrid, Electric
@@ -107,6 +119,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 
   Future<void> _initData() async {
+    final defaultGarage = await MyGarageService.instance.getDefaultVehicle();
+    if (mounted && defaultGarage != null) {
+      _applyGarageVehicle(defaultGarage);
+    }
     final loadedStates = await FuelPriceService.instance.getFuelPrices();
     if (mounted && loadedStates.isNotEmpty) {
       setState(() {
@@ -206,21 +222,25 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     debounce?.cancel();
 
     final trimmed = query.trim();
-    if (trimmed.length < 3 || trimmed == 'My Current Location') {
+    if (trimmed.length < 2 || trimmed == 'My Current Location') {
       setState(() {
         if (isFrom) {
           _fromSuggestions = const [];
           _searchingFrom = false;
+          _fromSearchAttempted = false;
+          _fromSearchError = false;
         } else {
           _toSuggestions = const [];
           _searchingTo = false;
+          _toSearchAttempted = false;
+          _toSearchError = false;
         }
       });
       return;
     }
 
-    final timer = Timer(const Duration(milliseconds: 450), () {
-      _searchNominatim(trimmed, isFrom: isFrom);
+    final timer = Timer(const Duration(milliseconds: 320), () {
+      _searchPhoton(trimmed, isFrom: isFrom);
     });
     if (isFrom) {
       _fromDebounce = timer;
@@ -229,36 +249,69 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     }
   }
 
-  Future<void> _searchNominatim(String query, {required bool isFrom}) async {
+  Future<void> _searchPhoton(String query, {required bool isFrom}) async {
     if (!mounted) return;
     setState(() {
       if (isFrom) {
         _searchingFrom = true;
+        _fromSearchError = false;
       } else {
         _searchingTo = true;
+        _toSearchError = false;
       }
     });
 
     try {
-      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
-        'q': query,
-        'countrycodes': 'in',
-        'format': 'json',
-        'limit': '5',
-      });
+      final biasLat = (_startPoint?.latitude ?? 12.9716).toStringAsFixed(4);
+      final biasLng = (_startPoint?.longitude ?? 77.5946).toStringAsFixed(4);
+      final uri = Uri.parse(
+        'https://photon.komoot.io/api/?q=${Uri.encodeQueryComponent(query)}&limit=6&lang=en&lat=$biasLat&lon=$biasLng',
+      );
       final res = await http
           .get(uri, headers: const {'User-Agent': 'TorqXAuto-TripPlanner/1.0'})
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
-        final raw = jsonDecode(res.body) as List;
-        final results = raw
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final features = (json['features'] as List?) ?? const [];
+        final results = features
             .whereType<Map>()
-            .map((e) {
-              final lat = double.tryParse('${e['lat']}');
-              final lng = double.tryParse('${e['lon']}');
+            .map((f) {
+              final props = (f['properties'] as Map?) ?? const {};
+              final countryCode =
+                  props['countrycode']?.toString().toUpperCase();
+              if (countryCode != null &&
+                  countryCode.isNotEmpty &&
+                  countryCode != 'IN') {
+                return null;
+              }
+              final geom = (f['geometry'] as Map?) ?? const {};
+              final coords = (geom['coordinates'] as List?) ?? const [];
+              if (coords.length < 2) return null;
+              final lng = (coords[0] as num?)?.toDouble();
+              final lat = (coords[1] as num?)?.toDouble();
               if (lat == null || lng == null) return null;
+
+              final name = (props['name'] ??
+                      props['city'] ??
+                      props['district'] ??
+                      props['state'] ??
+                      query)
+                  .toString()
+                  .trim();
+              final subParts = <String>[
+                if (props['city'] != null &&
+                    props['city'].toString() != name)
+                  props['city'].toString(),
+                if (props['district'] != null &&
+                    props['district'].toString() != name &&
+                    props['district'].toString() != props['city']?.toString())
+                  props['district'].toString(),
+                if (props['state'] != null) props['state'].toString(),
+                if (props['postcode'] != null) props['postcode'].toString(),
+              ];
               return _PlaceSuggestion(
-                displayName: (e['display_name'] ?? '').toString(),
+                name: name,
+                subtitle: subParts.join(', '),
                 lat: lat,
                 lng: lng,
               );
@@ -270,23 +323,34 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           if (isFrom) {
             _fromSuggestions = results;
             _searchingFrom = false;
+            _fromSearchAttempted = true;
+            _fromSearchError = false;
           } else {
             _toSuggestions = results;
             _searchingTo = false;
+            _toSearchAttempted = true;
+            _toSearchError = false;
           }
         });
         return;
       }
-    } catch (_) {}
-
-    if (!mounted) return;
-    setState(() {
-      if (isFrom) {
-        _searchingFrom = false;
-      } else {
-        _searchingTo = false;
-      }
-    });
+      throw Exception('Photon HTTP ${res.statusCode}');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (isFrom) {
+          _fromSuggestions = const [];
+          _searchingFrom = false;
+          _fromSearchAttempted = true;
+          _fromSearchError = true;
+        } else {
+          _toSuggestions = const [];
+          _searchingTo = false;
+          _toSearchAttempted = true;
+          _toSearchError = true;
+        }
+      });
+    }
   }
 
   Future<void> _selectPlace(
@@ -295,13 +359,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }) async {
     FocusScope.of(context).unfocus();
     final coords = LatLng(place.lat, place.lng);
-    final shortName = place.displayName.split(',').take(2).join(', ').trim();
+    final shortName = place.shortLabel;
 
     if (isFrom) {
       setState(() {
         _startPoint = coords;
         _fromController.text = shortName;
         _fromSuggestions = const [];
+        _fromSearchAttempted = false;
+        _fromSearchError = false;
       });
       final state = await FuelPriceService.instance.resolveStateFromCoordinates(
         coords.latitude,
@@ -316,6 +382,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _endPoint = coords;
         _toController.text = shortName;
         _toSuggestions = const [];
+        _toSearchAttempted = false;
+        _toSearchError = false;
       });
     }
 
@@ -416,11 +484,61 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     return 'Petrol';
   }
 
-  void _applyVehicleSelection(CatalogModel model, CatalogVariant? variant) {
+  void _applyGarageVehicle(GarageVehicle gv) {
+    final isTwoW = gv.vehicleCategory == 'bike';
+    final eff = gv.customMileage ??
+        (gv.fuelType == 'Electric'
+            ? (isTwoW ? 30.0 : 6.5)
+            : (isTwoW ? 45.0 : (gv.fuelType == 'CNG' ? 24.0 : 18.0)));
+    setState(() {
+      _selectedGarageVehicle = gv;
+      _selectedModel = null;
+      _selectedVariant = null;
+      _isTwoWheeler = isTwoW;
+      _fuelType = gv.fuelType;
+      _baseClaimedMileage = eff;
+      _customMileageController.text = eff.toStringAsFixed(1);
+      if (gv.customMileage != null && gv.fuelType != 'Electric') {
+        _drivingCondition = _DrivingCondition.custom;
+      }
+      _evEfficiencyController.text = eff.toStringAsFixed(1);
+    });
+    _syncPriceControllers();
+  }
+
+  double _deriveCatalogEfficiency(
+    CatalogModel model,
+    CatalogVariant? variant,
+    String detectedFuel,
+  ) {
     final isTwoW = model.vehicleCategory == 'bike';
-    final rawFuel = variant?.fuelType ??
-        (model.fuelTypes.isNotEmpty ? model.fuelTypes.first : 'Petrol');
-    final detectedFuel = _detectFuelCategory(rawFuel);
+    if (detectedFuel == 'Electric') {
+      if (variant != null) {
+        final allSpecs = {
+          ...variant.specifications,
+          ...variant.fullSpecifications,
+        };
+        double? rangeKm;
+        double? batteryKwh;
+        for (final entry in allSpecs.entries) {
+          final k = entry.key.toLowerCase();
+          final numMatch =
+              RegExp(r'(\d+(?:\.\d+)?)').firstMatch(entry.value.toString());
+          final numVal =
+              numMatch != null ? double.tryParse(numMatch.group(1)!) : null;
+          if (numVal == null || numVal <= 0) continue;
+          if (k.contains('range') && rangeKm == null) {
+            rangeKm = numVal;
+          } else if (k.contains('battery') && batteryKwh == null) {
+            batteryKwh = numVal;
+          }
+        }
+        if (rangeKm != null && batteryKwh != null && batteryKwh > 0) {
+          return (rangeKm / batteryKwh).clamp(3.0, 60.0);
+        }
+      }
+      return isTwoW ? 30.0 : 6.5;
+    }
 
     double mileage = model.numericMileage;
     if (variant?.mileageDisplay != null) {
@@ -429,46 +547,29 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         mileage = double.tryParse(m.group(1)!) ?? mileage;
       }
     }
-
-    double evEfficiency = isTwoW ? 30.0 : 6.5;
-    if (detectedFuel == 'Electric' && variant != null) {
-      final allSpecs = {
-        ...variant.specifications,
-        ...variant.fullSpecifications,
-      };
-      double? rangeKm;
-      double? batteryKwh;
-      for (final entry in allSpecs.entries) {
-        final k = entry.key.toLowerCase();
-        final vStr = entry.value.toString();
-        final numMatch = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(vStr);
-        final numVal =
-            numMatch != null ? double.tryParse(numMatch.group(1)!) : null;
-        if (numVal == null || numVal <= 0) continue;
-        if (k.contains('range') && rangeKm == null) {
-          rangeKm = numVal;
-        } else if (k.contains('battery') && batteryKwh == null) {
-          batteryKwh = numVal;
-        }
-      }
-      if (rangeKm != null && batteryKwh != null && batteryKwh > 0) {
-        evEfficiency = (rangeKm / batteryKwh).clamp(3.0, 60.0);
-      }
-    }
-
     if (mileage <= 0) {
-      mileage = isTwoW ? 45.0 : (detectedFuel == 'CNG' ? 24.0 : 18.0);
+      return isTwoW ? 45.0 : (detectedFuel == 'CNG' ? 24.0 : 18.0);
     }
+    return mileage;
+  }
+
+  void _applyVehicleSelection(CatalogModel model, CatalogVariant? variant) {
+    final isTwoW = model.vehicleCategory == 'bike';
+    final rawFuel = variant?.fuelType ??
+        (model.fuelTypes.isNotEmpty ? model.fuelTypes.first : 'Petrol');
+    final detectedFuel = _detectFuelCategory(rawFuel);
+    final eff = _deriveCatalogEfficiency(model, variant, detectedFuel);
 
     setState(() {
+      _selectedGarageVehicle = null;
       _selectedModel = model;
       _selectedVariant = variant;
       _isTwoWheeler = isTwoW;
       _fuelType = detectedFuel;
-      _baseClaimedMileage = mileage;
+      _baseClaimedMileage = eff;
       _customMileageController.text =
           (_baseClaimedMileage * 0.90).toStringAsFixed(1);
-      _evEfficiencyController.text = evEfficiency.toStringAsFixed(1);
+      _evEfficiencyController.text = eff.toStringAsFixed(1);
     });
     _syncPriceControllers();
   }
@@ -476,6 +577,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   Future<void> _openVehiclePickerSheet() async {
     String category = _isTwoWheeler ? 'bike' : 'car';
     String query = '';
+    List<GarageVehicle> garageVehicles =
+        await MyGarageService.instance.getVehicles();
     List<CatalogModel> results = await CatalogDbService.instance.searchModels(
       query: '',
       category: category,
@@ -492,7 +595,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
-            Future<void> reload() async {
+            Future<void> reloadCatalog() async {
               final list = await CatalogDbService.instance.searchModels(
                 query: query,
                 category: category,
@@ -503,117 +606,362 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               }
             }
 
-            return SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.72,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Select Vehicle from Catalog',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF111827),
+            Future<void> reloadGarage() async {
+              final g = await MyGarageService.instance.getVehicles();
+              if (ctx.mounted) {
+                setSheetState(() => garageVehicles = g);
+              }
+            }
+
+            return DefaultTabController(
+              length: 2,
+              child: SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.78,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Pick a Vehicle',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF111827),
+                            ),
                           ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(sheetCtx).pop(),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        ChoiceChip(
-                          label: const Text('Cars'),
-                          selected: category == 'car',
-                          onSelected: (_) {
-                            category = 'car';
-                            reload();
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: const Text('Bikes & Scooters'),
-                          selected: category == 'bike',
-                          onSelected: (_) {
-                            category = 'bike';
-                            reload();
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search brand or model (e.g. Nexon, Creta)',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
+                          IconButton(
+                            onPressed: () => Navigator.of(sheetCtx).pop(),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
                       ),
-                      onChanged: (val) {
-                        query = val;
-                        reload();
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: results.isEmpty
-                          ? const Center(
-                              child: Text('No matching vehicles found.'),
-                            )
-                          : ListView.separated(
-                              itemCount: results.length,
-                              separatorBuilder: (_, _) =>
-                                  const Divider(height: 1),
-                              itemBuilder: (_, idx) {
-                                final m = results[idx];
-                                return ListTile(
-                                  title: Text(
-                                    m.displayTitle,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
+                      const TabBar(
+                        labelColor: Color(0xFF0038A8),
+                        unselectedLabelColor: Color(0xFF64748B),
+                        indicatorColor: Color(0xFF0038A8),
+                        labelStyle: TextStyle(fontWeight: FontWeight.w700),
+                        tabs: [
+                          Tab(text: 'My Garage'),
+                          Tab(text: 'Search Vehicles'),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            // Tab 1: My Garage
+                            Column(
+                              children: [
+                                Expanded(
+                                  child: garageVehicles.isEmpty
+                                      ? const Center(
+                                          child: Text(
+                                            'No saved vehicles yet.\nAdd a vehicle to My Garage for 1-tap trips.',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: Color(0xFF64748B),
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        )
+                                      : ListView.separated(
+                                          itemCount: garageVehicles.length,
+                                          separatorBuilder: (_, _) =>
+                                              const Divider(height: 1),
+                                          itemBuilder: (_, idx) {
+                                            final gv = garageVehicles[idx];
+                                            final isSelected =
+                                                _selectedGarageVehicle?.id ==
+                                                    gv.id;
+                                            return ListTile(
+                                              leading: Icon(
+                                                gv.vehicleCategory == 'bike'
+                                                    ? Icons.two_wheeler_rounded
+                                                    : Icons
+                                                        .directions_car_rounded,
+                                                color: const Color(0xFF0038A8),
+                                              ),
+                                              title: Row(
+                                                children: [
+                                                  Flexible(
+                                                    child: Text(
+                                                      gv.displayTitle,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 14,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (gv.isDefault) ...[
+                                                    const SizedBox(width: 6),
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 1,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                          0xFFEFF6FF,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(4),
+                                                      ),
+                                                      child: const Text(
+                                                        'Default',
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color:
+                                                              Color(0xFF0038A8),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                              subtitle: Text(
+                                                '${gv.fuelType}${gv.customMileage != null ? ' • ${gv.customMileage!.toStringAsFixed(1)} ${gv.efficiencyUnit}' : ''}${gv.variantName != null ? ' • ${gv.variantName}' : ''}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                              trailing: isSelected
+                                                  ? const Icon(
+                                                      Icons
+                                                          .check_circle_rounded,
+                                                      color: Color(0xFF0038A8),
+                                                    )
+                                                  : const Icon(
+                                                      Icons
+                                                          .chevron_right_rounded,
+                                                    ),
+                                              onTap: () {
+                                                _applyGarageVehicle(gv);
+                                                Navigator.of(sheetCtx).pop();
+                                              },
+                                            );
+                                          },
+                                        ),
+                                ),
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () async {
+                                      await Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const MyGarageScreen(),
+                                        ),
+                                      );
+                                      await reloadGarage();
+                                    },
+                                    icon: const Icon(Icons.add_rounded),
+                                    label: const Text('+ Add Vehicle'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: const Color(0xFF0038A8),
+                                      side: const BorderSide(
+                                        color: Color(0xFF0038A8),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
                                     ),
                                   ),
-                                  subtitle: Text(
-                                    '${m.fuelTypes.join(', ')}${m.bestMileageDisplay != null ? ' • ${m.bestMileageDisplay}' : ''}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  trailing: const Icon(
-                                    Icons.chevron_right_rounded,
-                                  ),
-                                  onTap: () async {
-                                    final detail = await CatalogDbService
-                                        .instance
-                                        .getModelDetail(m.slug);
-                                    final variant =
-                                        (detail != null &&
-                                                detail.variants.isNotEmpty)
-                                            ? detail.variants.first
-                                            : null;
-                                    _applyVehicleSelection(m, variant);
-                                    if (sheetCtx.mounted) {
-                                      Navigator.of(sheetCtx).pop();
-                                    }
-                                  },
-                                );
-                              },
+                                ),
+                              ],
                             ),
-                    ),
-                  ],
+
+                            // Tab 2: Search Vehicles
+                            Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    ChoiceChip(
+                                      label: const Text('Cars'),
+                                      selected: category == 'car',
+                                      onSelected: (_) {
+                                        category = 'car';
+                                        reloadCatalog();
+                                      },
+                                    ),
+                                    const SizedBox(width: 8),
+                                    ChoiceChip(
+                                      label: const Text('Bikes'),
+                                      selected: category == 'bike',
+                                      onSelected: (_) {
+                                        category = 'bike';
+                                        reloadCatalog();
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        'Search brand or model (e.g. Nexon, Creta)',
+                                    prefixIcon:
+                                        const Icon(Icons.search_rounded),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                  onChanged: (val) {
+                                    query = val;
+                                    reloadCatalog();
+                                  },
+                                ),
+                                const SizedBox(height: 8),
+                                Expanded(
+                                  child: results.isEmpty
+                                      ? const Center(
+                                          child: Text(
+                                            'No matching vehicles found.',
+                                          ),
+                                        )
+                                      : ListView.separated(
+                                          itemCount: results.length,
+                                          separatorBuilder: (_, _) =>
+                                              const Divider(height: 1),
+                                          itemBuilder: (_, idx) {
+                                            final m = results[idx];
+                                            final isSaved = garageVehicles.any(
+                                              (g) => g.catalogModelId == m.id,
+                                            );
+                                            return ListTile(
+                                              title: Text(
+                                                m.displayTitle,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              subtitle: Text(
+                                                '${m.fuelTypes.join(', ')}${m.bestMileageDisplay != null ? ' • ${m.bestMileageDisplay}' : ''}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                              trailing: IconButton(
+                                                tooltip: 'Save to My Garage',
+                                                icon: Icon(
+                                                  isSaved
+                                                      ? Icons.bookmark_rounded
+                                                      : Icons
+                                                          .bookmark_border_rounded,
+                                                  color: const Color(
+                                                    0xFF0038A8,
+                                                  ),
+                                                ),
+                                                onPressed: () async {
+                                                  final detail =
+                                                      await CatalogDbService
+                                                          .instance
+                                                          .getModelDetail(
+                                                              m.slug);
+                                                  final v = (detail != null &&
+                                                          detail.variants
+                                                              .isNotEmpty)
+                                                      ? detail.variants.first
+                                                      : null;
+                                                  final f =
+                                                      _detectFuelCategory(
+                                                    v?.fuelType ??
+                                                        (m.fuelTypes.isNotEmpty
+                                                            ? m.fuelTypes.first
+                                                            : 'Petrol'),
+                                                  );
+                                                  final eff =
+                                                      _deriveCatalogEfficiency(
+                                                    m,
+                                                    v,
+                                                    f,
+                                                  );
+                                                  final saved =
+                                                      await MyGarageService
+                                                          .instance
+                                                          .addVehicle(
+                                                    GarageVehicle(
+                                                      id: '${m.id}_${DateTime.now().millisecondsSinceEpoch}',
+                                                      catalogModelId: m.id,
+                                                      brand: m.brand,
+                                                      modelName: m.modelName,
+                                                      variantName:
+                                                          v?.variantName,
+                                                      vehicleCategory:
+                                                          m.vehicleCategory,
+                                                      fuelType: f,
+                                                      customMileage: eff,
+                                                      cardImageUrl:
+                                                          m.cardImageUrl,
+                                                    ),
+                                                  );
+                                                  if (ctx.mounted) {
+                                                    setSheetState(() =>
+                                                        garageVehicles = saved);
+                                                  }
+                                                  if (mounted) {
+                                                    ScaffoldMessenger.of(
+                                                            context)
+                                                        .showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          'Saved ${m.displayTitle} to My Garage',
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }
+                                                },
+                                              ),
+                                              onTap: () async {
+                                                final detail =
+                                                    await CatalogDbService
+                                                        .instance
+                                                        .getModelDetail(m.slug);
+                                                final variant =
+                                                    (detail != null &&
+                                                            detail.variants
+                                                                .isNotEmpty)
+                                                        ? detail.variants.first
+                                                        : null;
+                                                _applyVehicleSelection(
+                                                  m,
+                                                  variant,
+                                                );
+                                                if (sheetCtx.mounted) {
+                                                  Navigator.of(sheetCtx).pop();
+                                                }
+                                              },
+                                            );
+                                          },
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -838,7 +1186,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       TileLayer(
                         urlTemplate:
                             'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.torqx.auto',
+                        userAgentPackageName: 'com.torqx.consumer',
                       ),
                       if (_routePoints.length >= 2)
                         PolylineLayer(
@@ -986,15 +1334,22 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     padding: EdgeInsets.only(top: 6),
                     child: LinearProgressIndicator(minHeight: 2),
                   ),
-                if (_fromSuggestions.isNotEmpty)
-                  _buildSuggestionsList(_fromSuggestions, isFrom: true),
+                if (_fromSuggestions.isNotEmpty ||
+                    _fromSearchAttempted ||
+                    _fromSearchError)
+                  _buildSuggestionsList(
+                    _fromSuggestions,
+                    isFrom: true,
+                    hasError: _fromSearchError,
+                    query: _fromController.text.trim(),
+                  ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _toController,
                   onChanged: (v) => _onSearchQueryChanged(v, isFrom: false),
                   decoration: InputDecoration(
                     labelText: 'To (Destination)',
-                    hintText: 'Search destination in India (e.g. Mysuru)',
+                    hintText: 'Search destination in India (e.g. Hoskote)',
                     prefixIcon: const Icon(
                       Icons.location_on_rounded,
                       size: 18,
@@ -1008,6 +1363,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                 _toController.clear();
                                 _endPoint = null;
                                 _toSuggestions = const [];
+                                _toSearchAttempted = false;
+                                _toSearchError = false;
                                 _routePoints = const [];
                                 _baseDistanceKm = 0;
                                 _baseDurationMinutes = 0;
@@ -1029,8 +1386,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     padding: EdgeInsets.only(top: 6),
                     child: LinearProgressIndicator(minHeight: 2),
                   ),
-                if (_toSuggestions.isNotEmpty)
-                  _buildSuggestionsList(_toSuggestions, isFrom: false),
+                if (_toSuggestions.isNotEmpty ||
+                    _toSearchAttempted ||
+                    _toSearchError)
+                  _buildSuggestionsList(
+                    _toSuggestions,
+                    isFrom: false,
+                    hasError: _toSearchError,
+                    query: _toController.text.trim(),
+                  ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -1087,7 +1451,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     ),
                   ],
                 ),
-                if (_selectedModel != null)
+                if (_selectedGarageVehicle != null || _selectedModel != null)
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 10),
@@ -1100,7 +1464,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      '${_selectedModel!.displayTitle}${_selectedVariant != null ? ' • ${_selectedVariant!.variantName}' : ''}',
+                      _selectedGarageVehicle != null
+                          ? '${_selectedGarageVehicle!.displayTitle}${_selectedGarageVehicle!.variantName != null ? ' • ${_selectedGarageVehicle!.variantName}' : ''} (My Garage)'
+                          : '${_selectedModel!.displayTitle}${_selectedVariant != null ? ' • ${_selectedVariant!.variantName}' : ''}',
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -1569,35 +1935,81 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   Widget _buildSuggestionsList(
     List<_PlaceSuggestion> items, {
     required bool isFrom,
+    required bool hasError,
+    required String query,
   }) {
     return Container(
-      margin: const EdgeInsets.only(top: 4),
+      margin: const EdgeInsets.only(top: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: Column(
-        children: items
-            .map(
-              (p) => ListTile(
-                dense: true,
-                leading: const Icon(
-                  Icons.place_outlined,
-                  size: 18,
-                  color: Color(0xFF0038A8),
-                ),
-                title: Text(
-                  p.displayName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-                onTap: () => _selectPlace(p, isFrom: isFrom),
+      child: hasError
+          ? ListTile(
+              dense: true,
+              leading: const Icon(
+                Icons.wifi_off_rounded,
+                size: 18,
+                color: Color(0xFFDC2626),
               ),
+              title: const Text(
+                'Unable to search places. Tap to retry.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFFDC2626)),
+              ),
+              onTap: () => _searchPhoton(query, isFrom: isFrom),
             )
-            .toList(),
-      ),
+          : items.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Text(
+                    'No matching places found',
+                    style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                  ),
+                )
+              : Column(
+                  children: items
+                      .map(
+                        (p) => ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.location_on_outlined,
+                            size: 18,
+                            color: Color(0xFF0038A8),
+                          ),
+                          title: Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                          subtitle: p.subtitle.isNotEmpty
+                              ? Text(
+                                  p.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                )
+                              : null,
+                          onTap: () => _selectPlace(p, isFrom: isFrom),
+                        ),
+                      )
+                      .toList(),
+                ),
     );
   }
 

@@ -4,6 +4,7 @@ import '../models/used_marketplace_models.dart';
 import '../screens/dealer_portal_screen.dart';
 import '../screens/emi_calculator_screen.dart';
 import '../screens/ev_charging_screen.dart';
+import '../screens/my_garage_screen.dart';
 import '../screens/my_used_listings_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/sos_garages_screen.dart';
@@ -296,6 +297,12 @@ class _TorqXAppDrawerState extends State<TorqXAppDrawer> {
                       label: 'Trip Planner & Fuel Cost',
                       color: const Color(0xFF0038A8),
                       onTap: () => _pushPage(context, const TripPlannerScreen()),
+                    ),
+                    _DrawerItem(
+                      icon: Icons.garage_outlined,
+                      label: 'My Garage',
+                      color: const Color(0xFF0038A8),
+                      onTap: () => _pushPage(context, const MyGarageScreen()),
                     ),
                     _DrawerItem(
                       icon: Icons.car_repair_outlined,
