@@ -99,566 +99,31 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
   }
 
   Future<void> _openAddVehicleSheet() async {
-    String category = 'car';
-    String query = '';
-    List<CatalogModel> results = await CatalogDbService.instance.searchModels(
-      query: '',
-      category: category,
-      limit: 30,
-    );
-    if (!mounted) return;
-
-    final plateCtrl = TextEditingController();
-    final plateMileageCtrl = TextEditingController();
-    bool lookingUpPlate = false;
-    String? plateNotice;
-    bool plateIsError = false;
-    Map<String, dynamic>? plateVehicle;
-    CatalogModel? matchedCatalogModel;
-
-    await showModalBottomSheet<void>(
+    final result = await showModalBottomSheet<dynamic>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            Future<void> reload() async {
-              final list = await CatalogDbService.instance.searchModels(
-                query: query,
-                category: category,
-                limit: 30,
-              );
-              if (ctx.mounted) {
-                setSheetState(() => results = list);
-              }
-            }
-
-            Future<void> lookupPlate() async {
-              final cleanPlate = plateCtrl.text
-                  .toUpperCase()
-                  .replaceAll(RegExp(r'[^A-Z0-9]'), '');
-              if (cleanPlate.length < 4) {
-                setSheetState(() {
-                  plateNotice = 'Please enter a valid registration number.';
-                  plateIsError = true;
-                  plateVehicle = null;
-                });
-                return;
-              }
-
-              final messenger = ScaffoldMessenger.of(ctx);
-              final focusScope = FocusScope.of(ctx);
-              if (!await AuthService.instance.isSignedIn()) {
-                if (!ctx.mounted) return;
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Please sign in to lookup vehicles by plate number',
-                    ),
-                  ),
-                );
-                final ok = await AuthService.instance.ensureSignedIn(ctx);
-                if (!ok || !ctx.mounted) return;
-              }
-
-              focusScope.unfocus();
-              setSheetState(() {
-                lookingUpPlate = true;
-                plateNotice = null;
-                plateIsError = false;
-                plateVehicle = null;
-                matchedCatalogModel = null;
-              });
-
-              try {
-                final headers = await AuthService.instance.authHeaders();
-                final res = await http
-                    .get(
-                      Uri.parse('${ApiConfig.baseUrl}/vehicle/$cleanPlate'),
-                      headers: headers,
-                    )
-                    .timeout(const Duration(seconds: 20));
-
-                if (!ctx.mounted) return;
-
-                if (res.statusCode == 200) {
-                  final body = jsonDecode(res.body) as Map<String, dynamic>;
-                  final veh = (body['vehicle'] is Map)
-                      ? Map<String, dynamic>.from(body['vehicle'] as Map)
-                      : body;
-
-                  final make = (veh['make'] ?? '').toString().trim();
-                  final model = (veh['model'] ?? '').toString().trim();
-                  final rawFuel = (veh['fuel_type'] ?? 'Petrol').toString();
-                  final detectedFuel = _detectFuelCategory(rawFuel);
-                  final rawType =
-                      (veh['vehicle_type'] ?? '').toString().toLowerCase();
-                  final isTwoW = rawType.contains('2') ||
-                      rawType.contains('bike') ||
-                      rawType.contains('scooter') ||
-                      rawType.contains('motorcycle');
-
-                  CatalogModel? matched;
-                  double defaultEff = detectedFuel == 'Electric'
-                      ? (isTwoW ? 30.0 : 6.5)
-                      : (isTwoW ? 45.0 : (detectedFuel == 'CNG' ? 24.0 : 18.0));
-
-                  if (make.isNotEmpty || model.isNotEmpty) {
-                    final candidates =
-                        await CatalogDbService.instance.searchModels(
-                      query: '$make $model'.trim(),
-                      limit: 5,
-                    );
-                    if (candidates.isNotEmpty) {
-                      matched = candidates.first;
-                      final detail = await CatalogDbService.instance
-                          .getModelDetail(matched.slug);
-                      final v = (detail != null && detail.variants.isNotEmpty)
-                          ? detail.variants.first
-                          : null;
-                      defaultEff = _deriveDefaultEfficiency(
-                        matched,
-                        v,
-                        detectedFuel,
-                      );
-                    }
-                  }
-
-                  if (!ctx.mounted) return;
-                  plateMileageCtrl.text = defaultEff.toStringAsFixed(1);
-                  setSheetState(() {
-                    lookingUpPlate = false;
-                    plateVehicle = veh;
-                    matchedCatalogModel = matched;
-                  });
-                } else if (res.statusCode == 404) {
-                  setSheetState(() {
-                    lookingUpPlate = false;
-                    plateVehicle = null;
-                    plateIsError = false;
-                    plateNotice =
-                        "Plate not found — we've sent it to our team to verify. Pick your vehicle below to add it now.";
-                  });
-                } else {
-                  setSheetState(() {
-                    lookingUpPlate = false;
-                    plateIsError = true;
-                    plateNotice =
-                        'Lookup failed (HTTP ${res.statusCode}). Please retry or pick below.';
-                  });
-                }
-              } catch (_) {
-                if (!ctx.mounted) return;
-                setSheetState(() {
-                  lookingUpPlate = false;
-                  plateIsError = true;
-                  plateNotice =
-                      'Network timeout while looking up plate. Tap Search to retry.';
-                });
-              }
-            }
-
-            return SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.85,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  14,
-                  16,
-                  MediaQuery.of(ctx).viewInsets.bottom + 16,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Add Vehicle to My Garage',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF111827),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(sheetCtx).pop(),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                    // Lookup by Plate Number
-                    const Text(
-                      'Lookup by Plate Number',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF334155),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: plateCtrl,
-                            textCapitalization: TextCapitalization.characters,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[A-Za-z0-9]'),
-                              ),
-                            ],
-                            decoration: InputDecoration(
-                              hintText: 'e.g. KA03AH3572',
-                              prefixIcon: const Icon(
-                                Icons.confirmation_number_outlined,
-                                size: 18,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                            ),
-                            onSubmitted: (_) => lookupPlate(),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          height: 46,
-                          child: ElevatedButton(
-                            onPressed: lookingUpPlate ? null : lookupPlate,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0038A8),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: lookingUpPlate
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : const Text(
-                                    'Search',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (plateNotice != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: plateIsError
-                              ? const Color(0xFFFEF2F2)
-                              : const Color(0xFFFFFBEB),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: plateIsError
-                                ? const Color(0xFFFECACA)
-                                : const Color(0xFFFDE68A),
-                          ),
-                        ),
-                        child: Text(
-                          plateNotice!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: plateIsError
-                                ? const Color(0xFFDC2626)
-                                : const Color(0xFF92400E),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (plateVehicle != null) ...[
-                      const SizedBox(height: 8),
-                      Builder(
-                        builder: (_) {
-                          final veh = plateVehicle!;
-                          final make = (veh['make'] ?? '').toString().trim();
-                          final model = (veh['model'] ?? '').toString().trim();
-                          final fuel = _detectFuelCategory(
-                            (veh['fuel_type'] ?? 'Petrol').toString(),
-                          );
-                          final year = veh['year']?.toString() ?? '';
-                          final color = veh['color']?.toString() ?? '';
-                          final rawType = (veh['vehicle_type'] ?? '')
-                              .toString()
-                              .toLowerCase();
-                          final isTwoW = matchedCatalogModel?.vehicleCategory ==
-                                  'bike' ||
-                              rawType.contains('2') ||
-                              rawType.contains('bike') ||
-                              rawType.contains('scooter');
-                          final unit = fuel == 'Electric'
-                              ? 'km/kWh'
-                              : (fuel == 'CNG' ? 'km/kg' : 'km/L');
-
-                          return Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFFBFDBFE),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '$make $model'.trim(),
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0038A8),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  [
-                                    fuel,
-                                    if (year.isNotEmpty) year,
-                                    if (color.isNotEmpty) color,
-                                  ].join(' • '),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFF334155),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextField(
-                                        controller: plateMileageCtrl,
-                                        keyboardType: const TextInputType
-                                            .numberWithOptions(decimal: true),
-                                        decoration: InputDecoration(
-                                          filled: true,
-                                          fillColor: Colors.white,
-                                          labelText: 'Mileage ($unit)',
-                                          border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 8,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFF059669),
-                                        foregroundColor: Colors.white,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 12,
-                                        ),
-                                      ),
-                                      onPressed: () async {
-                                        final parsed = double.tryParse(
-                                          plateMileageCtrl.text.trim(),
-                                        );
-                                        final reg =
-                                            (veh['registration_number'] ??
-                                                    plateCtrl.text)
-                                                .toString()
-                                                .toUpperCase();
-                                        final newVeh = GarageVehicle(
-                                          id: '${reg}_${DateTime.now().millisecondsSinceEpoch}',
-                                          catalogModelId:
-                                              matchedCatalogModel?.id,
-                                          brand: make.isNotEmpty
-                                              ? make
-                                              : (matchedCatalogModel?.brand ??
-                                                  'Vehicle'),
-                                          modelName: model.isNotEmpty
-                                              ? model
-                                              : (matchedCatalogModel
-                                                      ?.modelName ??
-                                                  reg),
-                                          vehicleCategory:
-                                              isTwoW ? 'bike' : 'car',
-                                          fuelType: fuel,
-                                          customMileage: parsed,
-                                          cardImageUrl: matchedCatalogModel
-                                              ?.cardImageUrl,
-                                          nickname: reg,
-                                          isDefault: _vehicles.isEmpty,
-                                        );
-                                        final updated = await MyGarageService
-                                            .instance
-                                            .addVehicle(newVeh);
-                                        if (mounted) {
-                                          setState(() => _vehicles = updated);
-                                        }
-                                        if (sheetCtx.mounted) {
-                                          Navigator.of(sheetCtx).pop();
-                                        }
-                                      },
-                                      child: const Text(
-                                        'Save to My Garage',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(height: 1),
-                    ),
-                    const Text(
-                      'Or Search Catalog',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF334155),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        ChoiceChip(
-                          label: const Text('Cars'),
-                          selected: category == 'car',
-                          onSelected: (_) {
-                            category = 'car';
-                            reload();
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: const Text('Bikes'),
-                          selected: category == 'bike',
-                          onSelected: (_) {
-                            category = 'bike';
-                            reload();
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search brand or model (active & discontinued)',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                      onChanged: (val) {
-                        query = val;
-                        reload();
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: results.isEmpty
-                          ? const Center(
-                              child: Text('No matching vehicles found.'),
-                            )
-                          : ListView.separated(
-                              itemCount: results.length,
-                              separatorBuilder: (_, _) =>
-                                  const Divider(height: 1),
-                              itemBuilder: (_, idx) {
-                                final m = results[idx];
-                                return ListTile(
-                                  leading: ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: m.cardImageUrl.isNotEmpty
-                                        ? CachedNetworkImage(
-                                            imageUrl: m.cardImageUrl,
-                                            width: 52,
-                                            height: 38,
-                                            fit: BoxFit.cover,
-                                            errorWidget: (_, _, _) =>
-                                                const Icon(
-                                              Icons.directions_car_rounded,
-                                            ),
-                                          )
-                                        : const Icon(
-                                            Icons.directions_car_rounded,
-                                          ),
-                                  ),
-                                  title: Text(
-                                    m.displayTitle,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '${m.fuelTypes.join(', ')}${m.isDiscontinued ? ' • Discontinued' : ''}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  trailing: const Icon(
-                                    Icons.add_circle_outline_rounded,
-                                    color: Color(0xFF0038A8),
-                                  ),
-                                  onTap: () async {
-                                    Navigator.of(sheetCtx).pop();
-                                    await _openConfigureAndSaveDialog(m);
-                                  },
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _AddVehicleSheet(
+        isGarageEmpty: _vehicles.isEmpty,
+        detectFuelCategory: _detectFuelCategory,
+        deriveDefaultEfficiency: _deriveDefaultEfficiency,
+      ),
     );
-    plateCtrl.dispose();
-    plateMileageCtrl.dispose();
+    if (!mounted) return;
+    if (result is GarageVehicle) {
+      await _loadVehicles();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF059669),
+          content: Text('Saved ${result.displayTitle} to My Garage'),
+        ),
+      );
+    } else if (result is CatalogModel) {
+      await _openConfigureAndSaveDialog(result);
+    }
   }
 
   Future<void> _openConfigureAndSaveDialog(CatalogModel model) async {
@@ -1154,6 +619,566 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                     );
                   },
                 ),
+    );
+  }
+}
+
+class _AddVehicleSheet extends StatefulWidget {
+  final bool isGarageEmpty;
+  final String Function(String raw) detectFuelCategory;
+  final double Function(
+    CatalogModel model,
+    CatalogVariant? variant,
+    String fuelType,
+  ) deriveDefaultEfficiency;
+
+  const _AddVehicleSheet({
+    required this.isGarageEmpty,
+    required this.detectFuelCategory,
+    required this.deriveDefaultEfficiency,
+  });
+
+  @override
+  State<_AddVehicleSheet> createState() => _AddVehicleSheetState();
+}
+
+class _AddVehicleSheetState extends State<_AddVehicleSheet> {
+  final TextEditingController _plateCtrl = TextEditingController();
+  final TextEditingController _plateMileageCtrl = TextEditingController();
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  String _category = 'car';
+  List<CatalogModel> _results = const [];
+  bool _loadingCatalog = true;
+  bool _lookingUpPlate = false;
+  bool _savingPlate = false;
+  String? _plateNotice;
+  bool _plateIsError = false;
+  Map<String, dynamic>? _plateVehicle;
+  CatalogModel? _matchedCatalogModel;
+
+  @override
+  void initState() {
+    super.initState();
+    _reloadCatalog();
+  }
+
+  @override
+  void dispose() {
+    _plateCtrl.dispose();
+    _plateMileageCtrl.dispose();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reloadCatalog() async {
+    final list = await CatalogDbService.instance.searchModels(
+      query: _searchCtrl.text,
+      category: _category,
+      limit: 30,
+    );
+    if (!mounted) return;
+    setState(() {
+      _results = list;
+      _loadingCatalog = false;
+    });
+  }
+
+  Future<void> _lookupPlate() async {
+    final cleanPlate = _plateCtrl.text
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    if (cleanPlate.length < 4) {
+      setState(() {
+        _plateNotice = 'Please enter a valid registration number.';
+        _plateIsError = true;
+        _plateVehicle = null;
+      });
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await AuthService.instance.isSignedIn()) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in to lookup vehicles by plate number'),
+        ),
+      );
+      final ok = await AuthService.instance.ensureSignedIn(context);
+      if (!ok || !mounted) return;
+    }
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _lookingUpPlate = true;
+      _plateNotice = null;
+      _plateIsError = false;
+      _plateVehicle = null;
+      _matchedCatalogModel = null;
+    });
+
+    try {
+      final headers = await AuthService.instance.authHeaders();
+      final res = await http
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/vehicle/$cleanPlate'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (!mounted) return;
+
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final veh = (body['vehicle'] is Map)
+            ? Map<String, dynamic>.from(body['vehicle'] as Map)
+            : body;
+
+        final make = (veh['make'] ?? '').toString().trim();
+        final model = (veh['model'] ?? '').toString().trim();
+        final rawFuel = (veh['fuel_type'] ?? 'Petrol').toString();
+        final detectedFuel = widget.detectFuelCategory(rawFuel);
+        final rawType = (veh['vehicle_type'] ?? '').toString().toLowerCase();
+        final isTwoW = rawType.contains('2') ||
+            rawType.contains('bike') ||
+            rawType.contains('scooter') ||
+            rawType.contains('motorcycle');
+
+        CatalogModel? matched;
+        double defaultEff = detectedFuel == 'Electric'
+            ? (isTwoW ? 30.0 : 6.5)
+            : (isTwoW ? 45.0 : (detectedFuel == 'CNG' ? 24.0 : 18.0));
+
+        if (make.isNotEmpty || model.isNotEmpty) {
+          final candidates = await CatalogDbService.instance.searchModels(
+            query: '$make $model'.trim(),
+            limit: 5,
+          );
+          if (candidates.isNotEmpty) {
+            matched = candidates.first;
+            final detail =
+                await CatalogDbService.instance.getModelDetail(matched.slug);
+            final v = (detail != null && detail.variants.isNotEmpty)
+                ? detail.variants.first
+                : null;
+            defaultEff = widget.deriveDefaultEfficiency(
+              matched,
+              v,
+              detectedFuel,
+            );
+          }
+        }
+
+        if (!mounted) return;
+        _plateMileageCtrl.text = defaultEff.toStringAsFixed(1);
+        setState(() {
+          _lookingUpPlate = false;
+          _plateVehicle = veh;
+          _matchedCatalogModel = matched;
+        });
+      } else if (res.statusCode == 404) {
+        setState(() {
+          _lookingUpPlate = false;
+          _plateVehicle = null;
+          _plateIsError = false;
+          _plateNotice =
+              "Plate not found — we've sent it to our team to verify. Pick your vehicle below to add it now.";
+        });
+      } else {
+        setState(() {
+          _lookingUpPlate = false;
+          _plateIsError = true;
+          _plateNotice =
+              'Lookup failed (HTTP ${res.statusCode}). Please retry or pick below.';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _lookingUpPlate = false;
+        _plateIsError = true;
+        _plateNotice =
+            'Network timeout while looking up plate. Tap Search to retry.';
+      });
+    }
+  }
+
+  Future<void> _savePlateVehicle() async {
+    final veh = _plateVehicle;
+    if (veh == null || _savingPlate) return;
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _savingPlate = true);
+
+    final make = (veh['make'] ?? '').toString().trim();
+    final model = (veh['model'] ?? '').toString().trim();
+    final fuel =
+        widget.detectFuelCategory((veh['fuel_type'] ?? 'Petrol').toString());
+    final rawType = (veh['vehicle_type'] ?? '').toString().toLowerCase();
+    final isTwoW = _matchedCatalogModel?.vehicleCategory == 'bike' ||
+        rawType.contains('2') ||
+        rawType.contains('bike') ||
+        rawType.contains('scooter');
+    final parsed = double.tryParse(_plateMileageCtrl.text.trim());
+    final reg = (veh['registration_number'] ?? _plateCtrl.text)
+        .toString()
+        .toUpperCase();
+
+    final newVeh = GarageVehicle(
+      id: '${reg}_${DateTime.now().millisecondsSinceEpoch}',
+      catalogModelId: _matchedCatalogModel?.id,
+      brand: make.isNotEmpty
+          ? make
+          : (_matchedCatalogModel?.brand ?? 'Vehicle'),
+      modelName: model.isNotEmpty
+          ? model
+          : (_matchedCatalogModel?.modelName ?? reg),
+      vehicleCategory: isTwoW ? 'bike' : 'car',
+      fuelType: fuel,
+      customMileage: parsed,
+      cardImageUrl: _matchedCatalogModel?.cardImageUrl,
+      nickname: reg,
+      isDefault: widget.isGarageEmpty,
+    );
+
+    await MyGarageService.instance.addVehicle(newVeh);
+    if (!mounted) return;
+    Navigator.of(context).pop(newVeh);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.85,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          14,
+          16,
+          MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Add Vehicle to My Garage',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            const Text(
+              'Lookup by Plate Number',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF334155),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _plateCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
+                    ],
+                    decoration: InputDecoration(
+                      hintText: 'e.g. KA03AH3572',
+                      prefixIcon: const Icon(
+                        Icons.confirmation_number_outlined,
+                        size: 18,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                    onSubmitted: (_) => _lookupPlate(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: _lookingUpPlate ? null : _lookupPlate,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0038A8),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: _lookingUpPlate
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : const Text(
+                            'Search',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+            if (_plateNotice != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _plateIsError
+                      ? const Color(0xFFFEF2F2)
+                      : const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _plateIsError
+                        ? const Color(0xFFFECACA)
+                        : const Color(0xFFFDE68A),
+                  ),
+                ),
+                child: Text(
+                  _plateNotice!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _plateIsError
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
+            if (_plateVehicle != null) ...[
+              const SizedBox(height: 8),
+              Builder(
+                builder: (_) {
+                  final veh = _plateVehicle!;
+                  final make = (veh['make'] ?? '').toString().trim();
+                  final model = (veh['model'] ?? '').toString().trim();
+                  final fuel = widget.detectFuelCategory(
+                    (veh['fuel_type'] ?? 'Petrol').toString(),
+                  );
+                  final year = veh['year']?.toString() ?? '';
+                  final color = veh['color']?.toString() ?? '';
+                  final unit = fuel == 'Electric'
+                      ? 'km/kWh'
+                      : (fuel == 'CNG' ? 'km/kg' : 'km/L');
+
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$make $model'.trim(),
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0038A8),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          [
+                            fuel,
+                            if (year.isNotEmpty) year,
+                            if (color.isNotEmpty) color,
+                          ].join(' • '),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF334155),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _plateMileageCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  labelText: 'Mileage ($unit)',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF059669),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                              ),
+                              onPressed:
+                                  _savingPlate ? null : _savePlateVehicle,
+                              child: const Text(
+                                'Save to My Garage',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Divider(height: 1),
+            ),
+            const Text(
+              'Or Search Catalog',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF334155),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('Cars'),
+                  selected: _category == 'car',
+                  onSelected: (_) {
+                    setState(() => _category = 'car');
+                    _reloadCatalog();
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('Bikes'),
+                  selected: _category == 'bike',
+                  onSelected: (_) {
+                    setState(() => _category = 'bike');
+                    _reloadCatalog();
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                hintText: 'Search brand or model (active & discontinued)',
+                prefixIcon: const Icon(Icons.search_rounded),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+              onChanged: (_) => _reloadCatalog(),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: _loadingCatalog
+                  ? const Center(child: CircularProgressIndicator())
+                  : _results.isEmpty
+                      ? const Center(
+                          child: Text('No matching vehicles found.'),
+                        )
+                      : ListView.separated(
+                          itemCount: _results.length,
+                          separatorBuilder: (_, _) =>
+                              const Divider(height: 1),
+                          itemBuilder: (_, idx) {
+                            final m = _results[idx];
+                            return ListTile(
+                              leading: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: m.cardImageUrl.isNotEmpty
+                                    ? CachedNetworkImage(
+                                        imageUrl: m.cardImageUrl,
+                                        width: 52,
+                                        height: 38,
+                                        fit: BoxFit.cover,
+                                        errorWidget: (_, _, _) => const Icon(
+                                          Icons.directions_car_rounded,
+                                        ),
+                                      )
+                                    : const Icon(Icons.directions_car_rounded),
+                              ),
+                              title: Text(
+                                m.displayTitle,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${m.fuelTypes.join(', ')}${m.isDiscontinued ? ' • Discontinued' : ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              trailing: const Icon(
+                                Icons.add_circle_outline_rounded,
+                                color: Color(0xFF0038A8),
+                              ),
+                              onTap: () {
+                                FocusManager.instance.primaryFocus?.unfocus();
+                                Navigator.of(context).pop(m);
+                              },
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

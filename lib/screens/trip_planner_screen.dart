@@ -37,6 +37,8 @@ enum _DrivingCondition { highway, city, custom }
 
 enum _EvChargingType { home, publicAc, publicDc }
 
+enum _MapPickTarget { none, from, to }
+
 class TripPlannerScreen extends StatefulWidget {
   const TripPlannerScreen({super.key});
 
@@ -93,6 +95,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   GarageVehicle? _selectedGarageVehicle;
   CatalogModel? _selectedModel;
   CatalogVariant? _selectedVariant;
+  bool _hasConfirmedCustomEfficiency = false;
+  _MapPickTarget _mapPickTarget = _MapPickTarget.none;
+
+  bool get _hasVehicleSelected =>
+      _selectedGarageVehicle != null ||
+      _selectedModel != null ||
+      _hasConfirmedCustomEfficiency;
   String _fuelType = 'Petrol'; // Petrol, Diesel, CNG, Hybrid, Electric
   bool _isTwoWheeler = false;
   double _baseClaimedMileage = 18.0; // km/L or km/kg
@@ -1123,6 +1132,84 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         .clamp(0.5, 100.0);
   }
 
+  Future<void> _handleMapTap(LatLng latLng) async {
+    final target = _mapPickTarget;
+    if (target == _MapPickTarget.none) return;
+
+    final fallbackLabel =
+        '${latLng.latitude.toStringAsFixed(4)}, ${latLng.longitude.toStringAsFixed(4)}';
+
+    setState(() {
+      _mapPickTarget = _MapPickTarget.none;
+      if (target == _MapPickTarget.from) {
+        _startPoint = latLng;
+        _fromController.text = fallbackLabel;
+        _fromSuggestions = const [];
+        _fromSearchAttempted = false;
+        _fromSearchError = false;
+      } else {
+        _endPoint = latLng;
+        _toController.text = fallbackLabel;
+        _toSuggestions = const [];
+        _toSearchAttempted = false;
+        _toSearchError = false;
+      }
+    });
+
+    // Reverse-geocode once via Photon /reverse
+    try {
+      final uri = Uri.parse(
+        'https://photon.komoot.io/reverse?lat=${latLng.latitude}&lon=${latLng.longitude}&lang=en',
+      );
+      final res = await http
+          .get(uri, headers: const {'User-Agent': 'TorqXAuto-TripPlanner/1.0'})
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final features = (json['features'] as List?) ?? const [];
+        if (features.isNotEmpty && features.first is Map) {
+          final props = (features.first['properties'] as Map?) ?? const {};
+          final name = (props['name'] ??
+                  props['city'] ??
+                  props['district'] ??
+                  props['state'] ??
+                  '')
+              .toString()
+              .trim();
+          final city = (props['city'] ?? props['state'] ?? '').toString().trim();
+          final label = [
+            if (name.isNotEmpty) name,
+            if (city.isNotEmpty && city != name) city,
+          ].join(', ');
+          if (label.isNotEmpty && mounted) {
+            setState(() {
+              if (target == _MapPickTarget.from) {
+                _fromController.text = label;
+              } else {
+                _toController.text = label;
+              }
+            });
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (target == _MapPickTarget.from) {
+      final state = await FuelPriceService.instance.resolveStateFromCoordinates(
+        latLng.latitude,
+        latLng.longitude,
+      );
+      if (mounted) {
+        setState(() => _selectedState = state);
+        _syncPriceControllers();
+      }
+    }
+
+    if (_startPoint != null && _endPoint != null) {
+      await _fetchOsrmRoute();
+    }
+  }
+
   Future<void> _launchGoogleMaps() async {
     final s = _startPoint;
     final e = _endPoint;
@@ -1195,6 +1282,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       initialCenter:
                           _startPoint ?? const LatLng(12.9716, 77.5946),
                       initialZoom: 11,
+                      onTap: (_, latLng) => _handleMapTap(latLng),
                     ),
                     children: [
                       TileLayer(
@@ -1251,6 +1339,70 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       ),
                     ],
                   ),
+                  if (_mapPickTarget != _MapPickTarget.none)
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0038A8),
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 6),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.touch_app_rounded,
+                              color: Colors.white,
+                              size: 17,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _mapPickTarget == _MapPickTarget.from
+                                    ? 'Tap anywhere on the map to set From'
+                                    : 'Tap anywhere on the map to set Destination',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => setState(
+                                () => _mapPickTarget = _MapPickTarget.none,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Text(
+                                  'Cancel',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (_loadingGps || _loadingRoute)
                     Positioned(
                       top: 10,
@@ -1325,14 +1477,38 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       size: 12,
                       color: Color(0xFF059669),
                     ),
-                    suffixIcon: IconButton(
-                      tooltip: 'Use My Current Location',
-                      icon: const Icon(
-                        Icons.my_location_rounded,
-                        color: Color(0xFF0038A8),
-                        size: 20,
-                      ),
-                      onPressed: _detectCurrentLocation,
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Pick on Map',
+                          icon: Icon(
+                            Icons.add_location_alt_outlined,
+                            color: _mapPickTarget == _MapPickTarget.from
+                                ? const Color(0xFF059669)
+                                : const Color(0xFF0038A8),
+                            size: 20,
+                          ),
+                          onPressed: () {
+                            FocusScope.of(context).unfocus();
+                            setState(() {
+                              _mapPickTarget =
+                                  _mapPickTarget == _MapPickTarget.from
+                                      ? _MapPickTarget.none
+                                      : _MapPickTarget.from;
+                            });
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Use My Current Location',
+                          icon: const Icon(
+                            Icons.my_location_rounded,
+                            color: Color(0xFF0038A8),
+                            size: 20,
+                          ),
+                          onPressed: _detectCurrentLocation,
+                        ),
+                      ],
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -1369,8 +1545,30 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       size: 18,
                       color: Color(0xFF0038A8),
                     ),
-                    suffixIcon: _toController.text.isNotEmpty
-                        ? IconButton(
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Pick on Map',
+                          icon: Icon(
+                            Icons.add_location_alt_outlined,
+                            color: _mapPickTarget == _MapPickTarget.to
+                                ? const Color(0xFF059669)
+                                : const Color(0xFF0038A8),
+                            size: 20,
+                          ),
+                          onPressed: () {
+                            FocusScope.of(context).unfocus();
+                            setState(() {
+                              _mapPickTarget =
+                                  _mapPickTarget == _MapPickTarget.to
+                                      ? _MapPickTarget.none
+                                      : _MapPickTarget.to;
+                            });
+                          },
+                        ),
+                        if (_toController.text.isNotEmpty)
+                          IconButton(
                             icon: const Icon(Icons.clear_rounded, size: 18),
                             onPressed: () {
                               setState(() {
@@ -1384,8 +1582,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                 _baseDurationMinutes = 0;
                               });
                             },
-                          )
-                        : null,
+                          ),
+                      ],
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1506,7 +1705,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                             active ? FontWeight.w700 : FontWeight.w500,
                       ),
                       onSelected: (_) {
-                        setState(() => _fuelType = f);
+                        setState(() {
+                          _fuelType = f;
+                          _hasConfirmedCustomEfficiency = true;
+                        });
                         _syncPriceControllers();
                       },
                     );
@@ -1568,7 +1770,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) => setState(
+                          () => _hasConfirmedCustomEfficiency = true,
+                        ),
                         decoration: InputDecoration(
                           labelText:
                               'Custom Mileage (km/${_fuelType == 'CNG' ? 'kg' : 'L'})',
@@ -1644,7 +1848,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          onChanged: (_) => setState(() {}),
+                          onChanged: (_) => setState(
+                          () => _hasConfirmedCustomEfficiency = true,
+                        ),
                           decoration: InputDecoration(
                             labelText: '₹/$unitLabel',
                             border: OutlineInputBorder(
@@ -1720,7 +1926,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          onChanged: (_) => setState(() {}),
+                          onChanged: (_) => setState(
+                          () => _hasConfirmedCustomEfficiency = true,
+                        ),
                           decoration: InputDecoration(
                             labelText: 'Efficiency (km/kWh)',
                             border: OutlineInputBorder(
@@ -1740,7 +1948,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          onChanged: (_) => setState(() {}),
+                          onChanged: (_) => setState(
+                          () => _hasConfirmedCustomEfficiency = true,
+                        ),
                           decoration: InputDecoration(
                             labelText: 'Tariff (₹/kWh)',
                             border: OutlineInputBorder(
@@ -1803,114 +2013,173 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Estimated Trip Cost',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF64748B),
+                if (_hasVehicleSelected) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Estimated Trip Cost',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF64748B),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _formatIndianCurrency(tripCost.round()),
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0038A8),
+                          const SizedBox(height: 2),
+                          Text(
+                            _formatIndianCurrency(tripCost.round()),
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0038A8),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+                        ],
                       ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECFDF5),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '₹${costPerKm.toStringAsFixed(2)}/km',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF059669),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    _buildSummaryMetric(
-                      'Road Distance',
-                      '${distKm.toStringAsFixed(0)} km',
-                    ),
-                    _buildSummaryMetric(
-                      'Est. Drive Time',
-                      _formatDuration(_totalDurationMinutes),
-                    ),
-                    _buildSummaryMetric(
-                      isEv ? 'Energy Needed' : 'Fuel Needed',
-                      '${energyOrFuelNeeded.toStringAsFixed(1)} $unitLabel',
-                    ),
-                  ],
-                ),
-                const Divider(height: 22, color: Color(0xFFF1F5F9)),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Split by Passengers',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF334155),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: _passengers > 1
-                              ? () => setState(() => _passengers--)
-                              : null,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        Text(
-                          '$_passengers',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.add_circle_outline),
-                          onPressed: _passengers < 8
-                              ? () => setState(() => _passengers++)
-                              : null,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${_formatIndianCurrency(costPerPerson.round())} / person',
+                        child: Text(
+                          '₹${costPerKm.toStringAsFixed(2)}/km',
                           style: const TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             color: Color(0xFF059669),
                           ),
                         ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      _buildSummaryMetric(
+                        'Road Distance',
+                        '${distKm.toStringAsFixed(0)} km',
+                      ),
+                      _buildSummaryMetric(
+                        'Est. Drive Time',
+                        _formatDuration(_totalDurationMinutes),
+                      ),
+                      _buildSummaryMetric(
+                        isEv ? 'Energy Needed' : 'Fuel Needed',
+                        '${energyOrFuelNeeded.toStringAsFixed(1)} $unitLabel',
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 22, color: Color(0xFFF1F5F9)),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Split by Passengers',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.remove_circle_outline),
+                            onPressed: _passengers > 1
+                                ? () => setState(() => _passengers--)
+                                : null,
+                          ),
+                          Text(
+                            '$_passengers',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.add_circle_outline),
+                            onPressed: _passengers < 8
+                                ? () => setState(() => _passengers++)
+                                : null,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${_formatIndianCurrency(costPerPerson.round())} / person',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF059669),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  if (_startPoint != null && _endPoint != null) ...[
+                    Row(
+                      children: [
+                        _buildSummaryMetric(
+                          'Road Distance',
+                          '${distKm.toStringAsFixed(0)} km',
+                        ),
+                        _buildSummaryMetric(
+                          'Est. Drive Time',
+                          _formatDuration(_totalDurationMinutes),
+                        ),
                       ],
                     ),
+                    const SizedBox(height: 12),
                   ],
-                ),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      children: [
+                        const Text(
+                          'Select a vehicle to calculate estimated fuel / EV cost',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ElevatedButton.icon(
+                          onPressed: _openVehiclePickerSheet,
+                          icon: const Icon(
+                            Icons.directions_car_rounded,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'Pick Vehicle',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0038A8),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
