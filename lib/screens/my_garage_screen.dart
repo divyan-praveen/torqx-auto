@@ -38,64 +38,25 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
     });
   }
 
-  String _detectFuelCategory(String raw) {
-    final lower = raw.toLowerCase();
-    if (lower.contains('electric') || lower.contains('kwh') || lower == 'ev') {
-      return 'Electric';
-    }
-    if (lower.contains('hybrid')) return 'Hybrid';
-    if (lower.contains('cng')) return 'CNG';
-    if (lower.contains('diesel')) return 'Diesel';
-    return 'Petrol';
-  }
+  String _detectFuelCategory(String raw) =>
+      CatalogEfficiencyResolver.normalizeFuelCategory(raw);
 
   double _deriveDefaultEfficiency(
     CatalogModel model,
     CatalogVariant? variant,
     String fuelType,
   ) {
-    final isTwoW = model.vehicleCategory == 'bike';
-    if (fuelType == 'Electric') {
-      if (variant != null) {
-        final allSpecs = {
-          ...variant.specifications,
-          ...variant.fullSpecifications,
-        };
-        double? rangeKm;
-        double? batteryKwh;
-        for (final entry in allSpecs.entries) {
-          final k = entry.key.toLowerCase();
-          final numMatch =
-              RegExp(r'(\d+(?:\.\d+)?)').firstMatch(entry.value.toString());
-          final numVal =
-              numMatch != null ? double.tryParse(numMatch.group(1)!) : null;
-          if (numVal == null || numVal <= 0) continue;
-          if (k.contains('range') && rangeKm == null) {
-            rangeKm = numVal;
-          } else if (k.contains('battery') && batteryKwh == null) {
-            batteryKwh = numVal;
-          }
-        }
-        if (rangeKm != null && batteryKwh != null && batteryKwh > 0) {
-          return double.parse(
-            (rangeKm / batteryKwh).clamp(3.0, 60.0).toStringAsFixed(1),
-          );
-        }
-      }
-      return isTwoW ? 30.0 : 6.5;
-    }
-
-    double mileage = model.numericMileage;
-    if (variant?.mileageDisplay != null) {
-      final m = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(variant!.mileageDisplay!);
-      if (m != null) {
-        mileage = double.tryParse(m.group(1)!) ?? mileage;
-      }
-    }
-    if (mileage <= 0) {
-      return isTwoW ? 45.0 : (fuelType == 'CNG' ? 24.0 : 18.0);
-    }
-    return mileage;
+    final extracted = CatalogEfficiencyResolver.extractCatalogEfficiency(
+      model,
+      variant,
+      fuelType,
+    );
+    if (extracted != null && extracted > 0) return extracted;
+    return CatalogEfficiencyResolver.smartBaselineEfficiency(
+      vehicleCategory: model.vehicleCategory,
+      fuelType: fuelType,
+      modelName: '${model.brand} ${model.modelName}',
+    );
   }
 
   Future<void> _openAddVehicleSheet() async {
@@ -656,6 +617,8 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
   bool _plateIsError = false;
   Map<String, dynamic>? _plateVehicle;
   CatalogModel? _matchedCatalogModel;
+  bool _mileageFromCatalog = false;
+  double _resolvedClaimedMileage = 18.5;
 
   @override
   void initState() {
@@ -745,37 +708,22 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
             rawType.contains('scooter') ||
             rawType.contains('motorcycle');
 
-        CatalogModel? matched;
-        double defaultEff = detectedFuel == 'Electric'
-            ? (isTwoW ? 30.0 : 6.5)
-            : (isTwoW ? 45.0 : (detectedFuel == 'CNG' ? 24.0 : 18.0));
-
-        if (make.isNotEmpty || model.isNotEmpty) {
-          final candidates = await CatalogDbService.instance.searchModels(
-            query: '$make $model'.trim(),
-            limit: 5,
-          );
-          if (candidates.isNotEmpty) {
-            matched = candidates.first;
-            final detail =
-                await CatalogDbService.instance.getModelDetail(matched.slug);
-            final v = (detail != null && detail.variants.isNotEmpty)
-                ? detail.variants.first
-                : null;
-            defaultEff = widget.deriveDefaultEfficiency(
-              matched,
-              v,
-              detectedFuel,
-            );
-          }
-        }
+        final resolved =
+            await CatalogDbService.instance.resolveEfficiencyForLookup(
+          make: make,
+          model: model,
+          fuelType: detectedFuel,
+          isTwoWheeler: isTwoW,
+        );
 
         if (!mounted) return;
-        _plateMileageCtrl.text = defaultEff.toStringAsFixed(1);
+        _plateMileageCtrl.text = resolved.efficiency.toStringAsFixed(1);
         setState(() {
           _lookingUpPlate = false;
           _plateVehicle = veh;
-          _matchedCatalogModel = matched;
+          _matchedCatalogModel = resolved.matchedModel;
+          _mileageFromCatalog = resolved.fromCatalog;
+          _resolvedClaimedMileage = resolved.efficiency;
         });
       } else if (res.statusCode == 404) {
         setState(() {
@@ -1065,6 +1013,17 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          _mileageFromCatalog
+                              ? 'Catalog claimed: ${_resolvedClaimedMileage.toStringAsFixed(1)} $unit (editable)'
+                              : 'Estimated baseline — enter your real mileage',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF475569),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ],
                     ),

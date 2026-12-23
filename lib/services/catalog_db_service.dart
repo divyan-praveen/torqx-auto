@@ -1533,3 +1533,297 @@ CatalogModelDetail? _parseModelDetailJson(String body) {
       .toList();
   return CatalogModelDetail(model: model, variants: variants);
 }
+
+class ResolvedVehicleEfficiency {
+  final double efficiency;
+  final bool fromCatalog;
+  final CatalogModel? matchedModel;
+  final CatalogVariant? matchedVariant;
+
+  const ResolvedVehicleEfficiency({
+    required this.efficiency,
+    required this.fromCatalog,
+    this.matchedModel,
+    this.matchedVariant,
+  });
+}
+
+extension CatalogEfficiencyResolver on CatalogDbService {
+  static const Set<String> _trimStripTokens = {
+    'ax7t',
+    'ax7',
+    'ax5',
+    'ax3',
+    'mx',
+    'zxi',
+    'vxi',
+    'lxi',
+    'ldi',
+    'vdi',
+    'zdi',
+    'sx',
+    'ex',
+    'vx',
+    'zx',
+    'rxz',
+    'rxt',
+    'rxl',
+    'awd',
+    '4wd',
+    '4x4',
+    '2wd',
+    'at',
+    'mt',
+    'amt',
+    'cvt',
+    'dct',
+    'ivt',
+    'dsg',
+    'bs6',
+    'bs4',
+  };
+
+  static const List<String> _suvKeywords = [
+    'xuv',
+    'scorpio',
+    'thar',
+    'bolero',
+    'safari',
+    'harrier',
+    'fortuner',
+    'innova',
+    'crysta',
+    'hycross',
+    'hector',
+    'alcazar',
+    'meridian',
+    'endeavour',
+    'gloster',
+    'awd',
+    '4x4',
+  ];
+
+  static String normalizeFuelCategory(String raw) {
+    final lower = raw.toLowerCase();
+    if (lower.contains('electric') || lower.contains('kwh') || lower == 'ev') {
+      return 'Electric';
+    }
+    if (lower.contains('hybrid')) return 'Hybrid';
+    if (lower.contains('cng')) return 'CNG';
+    if (lower.contains('diesel')) return 'Diesel';
+    return 'Petrol';
+  }
+
+  static double smartBaselineEfficiency({
+    required String vehicleCategory,
+    required String fuelType,
+    String? modelName,
+  }) {
+    final fuel = normalizeFuelCategory(fuelType);
+    if (vehicleCategory == 'bike') {
+      switch (fuel) {
+        case 'Electric':
+          return 32.0;
+        case 'CNG':
+          return 65.0;
+        default:
+          return 48.0;
+      }
+    }
+
+    final lowerName = (modelName ?? '').toLowerCase();
+    final isLargeSuv = _suvKeywords.any((kw) => lowerName.contains(kw));
+    if (isLargeSuv) {
+      switch (fuel) {
+        case 'Diesel':
+          return 15.5;
+        case 'CNG':
+          return 19.0;
+        case 'Hybrid':
+          return 21.0;
+        case 'Electric':
+          return 6.2;
+        case 'Petrol':
+        default:
+          return 13.5;
+      }
+    }
+
+    switch (fuel) {
+      case 'Diesel':
+        return 22.0;
+      case 'CNG':
+        return 26.5;
+      case 'Hybrid':
+        return 25.0;
+      case 'Electric':
+        return 7.0;
+      case 'Petrol':
+      default:
+        return 18.5;
+    }
+  }
+
+  static double? extractCatalogEfficiency(
+    CatalogModel model,
+    CatalogVariant? variant,
+    String fuelType,
+  ) {
+    final fuel = normalizeFuelCategory(fuelType);
+    if (fuel == 'Electric') {
+      if (variant != null) {
+        final allSpecs = {
+          ...variant.specifications,
+          ...variant.fullSpecifications,
+        };
+        double? rangeKm;
+        double? batteryKwh;
+        for (final entry in allSpecs.entries) {
+          final k = entry.key.toLowerCase();
+          final numMatch =
+              RegExp(r'(\d+(?:\.\d+)?)').firstMatch(entry.value.toString());
+          final numVal =
+              numMatch != null ? double.tryParse(numMatch.group(1)!) : null;
+          if (numVal == null || numVal <= 0) continue;
+          if (k.contains('range') && rangeKm == null) {
+            rangeKm = numVal;
+          } else if (k.contains('battery') && batteryKwh == null) {
+            batteryKwh = numVal;
+          }
+        }
+        if (rangeKm != null && batteryKwh != null && batteryKwh > 0) {
+          return double.parse(
+            (rangeKm / batteryKwh).clamp(3.0, 60.0).toStringAsFixed(1),
+          );
+        }
+      }
+      return null;
+    }
+
+    double? parseNum(String? s) {
+      if (s == null || s.trim().isEmpty) return null;
+      final m = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(s);
+      if (m == null) return null;
+      final val = double.tryParse(m.group(1)!);
+      return (val != null && val > 0) ? val : null;
+    }
+
+    final fromVariantDisplay = parseNum(variant?.mileageDisplay);
+    if (fromVariantDisplay != null) return fromVariantDisplay;
+
+    if (variant != null) {
+      final allSpecs = {
+        ...variant.specifications,
+        ...variant.fullSpecifications,
+      };
+      for (final entry in allSpecs.entries) {
+        if (entry.key.toLowerCase().contains('mileage')) {
+          final v = parseNum(entry.value.toString());
+          if (v != null) return v;
+        }
+      }
+    }
+
+    if (model.numericMileage > 0) return model.numericMileage;
+    return null;
+  }
+
+  static String _cleanBaseModelForSearch(String rawModel) {
+    final tokens = rawModel
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .map((t) => t == '7xo' ? '700' : t)
+        .where((t) => !_trimStripTokens.contains(t))
+        .toList();
+    return tokens.join(' ').trim();
+  }
+
+  Future<ResolvedVehicleEfficiency> resolveEfficiencyForLookup({
+    required String make,
+    required String model,
+    required String fuelType,
+    required bool isTwoWheeler,
+  }) async {
+    final detectedFuel = normalizeFuelCategory(fuelType);
+    final category = isTwoWheeler ? 'bike' : 'car';
+    final cleanMake = make.trim();
+    final cleanModel = _cleanBaseModelForSearch(model);
+    final rawModelTokens = model
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+
+    List<CatalogModel> candidates = const [];
+    final combinedQuery = '$cleanMake $cleanModel'.trim();
+    if (combinedQuery.isNotEmpty) {
+      candidates = await searchModels(
+        query: combinedQuery,
+        category: category,
+        limit: 6,
+      );
+    }
+    if (candidates.isEmpty && cleanModel.isNotEmpty) {
+      candidates = await searchModels(
+        query: cleanModel,
+        category: category,
+        limit: 6,
+      );
+    }
+
+    if (candidates.isNotEmpty) {
+      final matched = candidates.first;
+      final detail = await getModelDetail(matched.slug);
+      final variants = detail?.variants ?? const <CatalogVariant>[];
+      CatalogVariant? bestVariant;
+      if (variants.isNotEmpty) {
+        final fuelMatches = variants
+            .where((v) => normalizeFuelCategory(v.fuelType) == detectedFuel)
+            .toList();
+        final pool = fuelMatches.isNotEmpty ? fuelMatches : variants;
+        bestVariant = pool.firstWhere(
+          (v) => rawModelTokens.any(
+            (tok) =>
+                tok.length >= 2 && v.variantName.toLowerCase().contains(tok),
+          ),
+          orElse: () => pool.first,
+        );
+      }
+
+      final extracted = extractCatalogEfficiency(
+        matched,
+        bestVariant,
+        detectedFuel,
+      );
+      if (extracted != null && extracted > 0) {
+        return ResolvedVehicleEfficiency(
+          efficiency: extracted,
+          fromCatalog: true,
+          matchedModel: matched,
+          matchedVariant: bestVariant,
+        );
+      }
+      return ResolvedVehicleEfficiency(
+        efficiency: smartBaselineEfficiency(
+          vehicleCategory: matched.vehicleCategory,
+          fuelType: detectedFuel,
+          modelName: '${matched.brand} ${matched.modelName}',
+        ),
+        fromCatalog: false,
+        matchedModel: matched,
+        matchedVariant: bestVariant,
+      );
+    }
+
+    return ResolvedVehicleEfficiency(
+      efficiency: smartBaselineEfficiency(
+        vehicleCategory: category,
+        fuelType: detectedFuel,
+        modelName: '$make $model',
+      ),
+      fromCatalog: false,
+    );
+  }
+}

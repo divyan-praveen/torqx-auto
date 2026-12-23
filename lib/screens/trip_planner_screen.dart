@@ -629,24 +629,18 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     } catch (_) {}
   }
 
-  String _detectFuelCategory(String raw) {
-    final lower = raw.toLowerCase();
-    if (lower.contains('electric') || lower.contains('kwh') || lower == 'ev') {
-      return 'Electric';
-    }
-    if (lower.contains('hybrid')) return 'Hybrid';
-    if (lower.contains('cng')) return 'CNG';
-    if (lower.contains('diesel')) return 'Diesel';
-    return 'Petrol';
-  }
+  String _detectFuelCategory(String raw) =>
+      CatalogEfficiencyResolver.normalizeFuelCategory(raw);
 
   void _applyGarageVehicle(GarageVehicle gv) {
     final isTwoW = gv.vehicleCategory == 'bike';
     final normalizedFuel = _detectFuelCategory(gv.fuelType);
     final eff = gv.customMileage ??
-        (normalizedFuel == 'Electric'
-            ? (isTwoW ? 30.0 : 6.5)
-            : (isTwoW ? 45.0 : (normalizedFuel == 'CNG' ? 24.0 : 18.0)));
+        CatalogEfficiencyResolver.smartBaselineEfficiency(
+          vehicleCategory: gv.vehicleCategory,
+          fuelType: normalizedFuel,
+          modelName: gv.displayTitle,
+        );
     setState(() {
       _selectedGarageVehicle = gv;
       _selectedModel = null;
@@ -668,46 +662,17 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     CatalogVariant? variant,
     String detectedFuel,
   ) {
-    final isTwoW = model.vehicleCategory == 'bike';
-    if (detectedFuel == 'Electric') {
-      if (variant != null) {
-        final allSpecs = {
-          ...variant.specifications,
-          ...variant.fullSpecifications,
-        };
-        double? rangeKm;
-        double? batteryKwh;
-        for (final entry in allSpecs.entries) {
-          final k = entry.key.toLowerCase();
-          final numMatch =
-              RegExp(r'(\d+(?:\.\d+)?)').firstMatch(entry.value.toString());
-          final numVal =
-              numMatch != null ? double.tryParse(numMatch.group(1)!) : null;
-          if (numVal == null || numVal <= 0) continue;
-          if (k.contains('range') && rangeKm == null) {
-            rangeKm = numVal;
-          } else if (k.contains('battery') && batteryKwh == null) {
-            batteryKwh = numVal;
-          }
-        }
-        if (rangeKm != null && batteryKwh != null && batteryKwh > 0) {
-          return (rangeKm / batteryKwh).clamp(3.0, 60.0);
-        }
-      }
-      return isTwoW ? 30.0 : 6.5;
-    }
-
-    double mileage = model.numericMileage;
-    if (variant?.mileageDisplay != null) {
-      final m = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(variant!.mileageDisplay!);
-      if (m != null) {
-        mileage = double.tryParse(m.group(1)!) ?? mileage;
-      }
-    }
-    if (mileage <= 0) {
-      return isTwoW ? 45.0 : (detectedFuel == 'CNG' ? 24.0 : 18.0);
-    }
-    return mileage;
+    final extracted = CatalogEfficiencyResolver.extractCatalogEfficiency(
+      model,
+      variant,
+      detectedFuel,
+    );
+    if (extracted != null && extracted > 0) return extracted;
+    return CatalogEfficiencyResolver.smartBaselineEfficiency(
+      vehicleCategory: model.vehicleCategory,
+      fuelType: detectedFuel,
+      modelName: model.displayTitle,
+    );
   }
 
   void _applyVehicleSelection(CatalogModel model, CatalogVariant? variant) {
@@ -2237,9 +2202,26 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                     : FontWeight.w500,
                               ),
                               onSelected: (_) {
+                                final baseline = CatalogEfficiencyResolver
+                                    .smartBaselineEfficiency(
+                                  vehicleCategory:
+                                      _isTwoWheeler ? 'bike' : 'car',
+                                  fuelType: f,
+                                  modelName: _selectedGarageVehicle
+                                          ?.displayTitle ??
+                                      _selectedModel?.displayTitle,
+                                );
                                 setState(() {
                                   _fuelType = f;
                                   _hasConfirmedCustomEfficiency = true;
+                                  if (_selectedGarageVehicle == null &&
+                                      _selectedModel == null) {
+                                    _baseClaimedMileage = baseline;
+                                    _customMileageController.text =
+                                        baseline.toStringAsFixed(1);
+                                    _evEfficiencyController.text =
+                                        baseline.toStringAsFixed(1);
+                                  }
                                 });
                                 _syncPriceControllers();
                               },
