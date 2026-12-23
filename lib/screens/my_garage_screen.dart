@@ -40,7 +40,7 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
 
     final prefs = await SharedPreferences.getInstance();
     final alreadyRepaired =
-        prefs.getBool('my_garage_strict_photo_repaired_v1') == true;
+        prefs.getBool('my_garage_strict_photo_repaired_v2') == true;
 
     bool changed = false;
     for (final v in list) {
@@ -57,6 +57,10 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
           final resolvedUrl = resolved.resolvedImageUrl;
           if (matched != null && resolvedUrl != null && resolvedUrl.isNotEmpty) {
             if (v.cardImageUrl != resolvedUrl || v.catalogModelId != matched.id) {
+              if ((v.cardImageUrl ?? '').isNotEmpty &&
+                  v.cardImageUrl != resolvedUrl) {
+                await CachedNetworkImage.evictFromCache(v.cardImageUrl!);
+              }
               list = await MyGarageService.instance.updateVehicle(
                 v.copyWith(
                   catalogModelId: matched.id,
@@ -66,6 +70,7 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
               changed = true;
             }
           } else if (!alreadyRepaired && (v.cardImageUrl ?? '').isNotEmpty) {
+            await CachedNetworkImage.evictFromCache(v.cardImageUrl!);
             list = await MyGarageService.instance.updateVehicle(
               v.copyWith(clearCardImageUrl: true, clearCatalogModelId: true),
             );
@@ -75,7 +80,7 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
       }
     }
     if (!alreadyRepaired) {
-      await prefs.setBool('my_garage_strict_photo_repaired_v1', true);
+      await prefs.setBool('my_garage_strict_photo_repaired_v2', true);
     }
     if (changed && mounted) {
       setState(() => _vehicles = list);
@@ -128,6 +133,10 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                       fuelType: v.fuelType,
                       isTwoWheeler: v.vehicleCategory == 'bike',
                     );
+                    if ((v.cardImageUrl ?? '').isNotEmpty &&
+                        v.cardImageUrl != resolved.resolvedImageUrl) {
+                      await CachedNetworkImage.evictFromCache(v.cardImageUrl!);
+                    }
                     final updated =
                         await MyGarageService.instance.updateVehicle(
                       resolved.resolvedImageUrl != null
@@ -282,6 +291,12 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                               style: const TextStyle(fontSize: 11.5),
                             ),
                             onTap: () async {
+                              if ((v.cardImageUrl ?? '').isNotEmpty &&
+                                  v.cardImageUrl != img) {
+                                await CachedNetworkImage.evictFromCache(
+                                  v.cardImageUrl!,
+                                );
+                              }
                               final updated = await MyGarageService.instance
                                   .updateVehicle(
                                 img != null

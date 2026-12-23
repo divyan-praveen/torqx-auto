@@ -1555,6 +1555,62 @@ class ResolvedVehicleEfficiency {
 
 extension CatalogEfficiencyResolver on CatalogDbService {
   static const Set<String> _trimStripTokens = {
+    'smart',
+    'hybrid',
+    'hyb',
+    'shvs',
+    'mild',
+    'strong',
+    'turbo',
+    'tgdi',
+    'tsi',
+    'tdi',
+    'crdi',
+    'ddis',
+    'revotron',
+    'revotorq',
+    'ijet',
+    'vvt',
+    'ivtec',
+    'dualjet',
+    'scng',
+    'cng',
+    'ev',
+    'electric',
+    'max',
+    'pro',
+    'plus',
+    'dark',
+    'kaziranga',
+    'red',
+    'knight',
+    'edition',
+    'tour',
+    'obs',
+    'bs4',
+    'bs6',
+    'phase',
+    'amt',
+    'cvt',
+    'dct',
+    'dca',
+    'ivt',
+    'dsg',
+    'at',
+    'mt',
+    'awd',
+    '4wd',
+    '2wd',
+    'fwd',
+    'rwd',
+    '4x4',
+    '4x2',
+    'ldi',
+    'vdi',
+    'zdi',
+    'lxi',
+    'vxi',
+    'zxi',
     'ax7t',
     'ax7l',
     'ax7',
@@ -1562,39 +1618,22 @@ extension CatalogEfficiencyResolver on CatalogDbService {
     'ax3',
     'ax',
     'mx',
-    'zxi',
-    'vxi',
-    'lxi',
-    'ldi',
-    'vdi',
-    'zdi',
     'sx',
     'ex',
+    'lx',
     'vx',
     'zx',
+    'xz',
+    'xm',
+    'xt',
+    'xe',
     'rxz',
     'rxt',
     'rxl',
-    'awd',
-    '4wd',
-    '4x4',
-    '2wd',
-    'at',
-    'mt',
-    'amt',
-    'cvt',
-    'dct',
-    'ivt',
-    'dsg',
     'diesel',
     'petrol',
-    'cng',
-    'hybrid',
-    'electric',
     '6str',
     '7str',
-    'bs6',
-    'bs4',
   };
 
   static const List<String> _suvKeywords = [
@@ -1770,9 +1809,11 @@ extension CatalogEfficiencyResolver on CatalogDbService {
     String rawModel, {
     bool map7xoTo700 = false,
   }) {
-    final tokens = rawModel
+    final preNormalized = rawModel
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .replaceAll('s-cng', 'scng')
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ');
+    final tokens = preNormalized
         .split(RegExp(r'\s+'))
         .where((t) => t.isNotEmpty)
         .map((t) => (map7xoTo700 && t == '7xo') ? '700' : t)
@@ -1792,53 +1833,86 @@ extension CatalogEfficiencyResolver on CatalogDbService {
     final makeJoined = _stripNonAlnum(cleanMake);
     final candidates = <CatalogModel>[];
 
-    final combinedQuery = '$cleanMake $cleanModel'.trim();
-    if (combinedQuery.isNotEmpty) {
-      candidates.addAll(
-        await searchModels(
-          query: combinedQuery,
-          category: category,
-          limit: 12,
-          includeZeroPrice: true,
-        ),
-      );
-    }
-    if (cleanModel.isNotEmpty) {
-      final byModel = await searchModels(
-        query: cleanModel,
-        category: category,
-        limit: 12,
-        includeZeroPrice: true,
-      );
-      for (final m in byModel) {
+    void addUnique(List<CatalogModel> list) {
+      for (final m in list) {
         if (!candidates.any((e) => e.id == m.id)) {
           candidates.add(m);
         }
       }
     }
 
-    CatalogModel? exactHit;
-    CatalogModel? containsHit;
-    for (final m in candidates) {
-      if (makeJoined.isNotEmpty) {
-        final rowBrandJoined = _stripNonAlnum(m.brand);
-        if (!rowBrandJoined.contains(makeJoined) &&
-            !makeJoined.contains(rowBrandJoined)) {
-          continue;
-        }
-      }
+    final combinedQuery = '$cleanMake $cleanModel'.trim();
+    if (combinedQuery.isNotEmpty) {
+      addUnique(
+        await searchModels(
+          query: combinedQuery,
+          category: category,
+          limit: 20,
+          includeZeroPrice: true,
+        ),
+      );
+    }
+    if (cleanModel.isNotEmpty) {
+      addUnique(
+        await searchModels(
+          query: cleanModel,
+          category: category,
+          limit: 20,
+          includeZeroPrice: true,
+        ),
+      );
+    }
+    if (cleanMake.isNotEmpty) {
+      addUnique(
+        await searchModels(
+          query: cleanMake,
+          category: category,
+          limit: 120,
+          includeZeroPrice: true,
+        ),
+      );
+    }
+
+    // Filter strictly to matching brand when brand is known
+    final brandFiltered = candidates.where((m) {
+      if (makeJoined.isEmpty) return true;
+      final rowBrandJoined = _stripNonAlnum(m.brand);
+      return rowBrandJoined == makeJoined ||
+          rowBrandJoined.contains(makeJoined) ||
+          makeJoined.contains(rowBrandJoined);
+    }).toList();
+
+    // Longest-model-name token matching within the matched brand
+    CatalogModel? best;
+    int bestScore = -1;
+    for (final m in brandFiltered) {
       final rowModelJoined = _stripNonAlnum(m.modelName);
       final rowSlugJoined = _stripNonAlnum(m.slug);
+      if (rowModelJoined.length < 2) continue;
+
+      int score = -1;
       if (rowModelJoined == coreJoined) {
-        exactHit ??= m;
-        break;
+        score = 10000 + rowModelJoined.length;
+      } else if (rowModelJoined.length >= 3 &&
+          coreJoined.contains(rowModelJoined)) {
+        score = 5000 + rowModelJoined.length;
+      } else if (coreJoined.length >= 3 &&
+          (rowModelJoined.contains(coreJoined) ||
+              rowSlugJoined.contains(coreJoined))) {
+        score = 2000 + coreJoined.length;
       }
-      if (rowModelJoined.contains(coreJoined) ||
-          rowSlugJoined.contains(coreJoined)) {
-        containsHit ??= m;
+      if (score < 0) continue;
+
+      if (!m.isDiscontinued) score += 200;
+      if (m.colorOptions.isNotEmpty) score += 100;
+      if (m.cardImageUrl.trim().isNotEmpty) score += 50;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = m;
       }
     }
-    return exactHit ?? containsHit;
+    return best;
   }
 
   Future<ResolvedVehicleEfficiency> resolveEfficiencyForLookup({
