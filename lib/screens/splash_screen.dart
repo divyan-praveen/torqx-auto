@@ -58,13 +58,10 @@ class _SplashScreenState extends State<SplashScreen> {
           child: Stack(
             children: [
               Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Image.asset(
-                    'assets/splash_logo.png',
-                    width: double.infinity,
-                    fit: BoxFit.contain,
-                  ),
+                child: Image.asset(
+                  'assets/splash_logo.png',
+                  width: MediaQuery.of(context).size.width * 0.62,
+                  fit: BoxFit.contain,
                 ),
               ),
               const Positioned(
