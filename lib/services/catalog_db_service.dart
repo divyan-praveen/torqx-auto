@@ -1954,6 +1954,24 @@ extension CatalogEfficiencyResolver on CatalogDbService {
       );
     }
 
+    // Fallback for Hero MotoCorp -> VIDA (e.g. maker "HERO MOTOCORP LTD", model "VIDA V1 PRO")
+    if (matched == null &&
+        (cleanModel.toLowerCase().contains('vida') ||
+            cleanMake.toLowerCase().contains('hero'))) {
+      final vidaStripped = cleanModel
+          .toLowerCase()
+          .replaceAll(RegExp(r'\bvida\b'), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (vidaStripped.isNotEmpty) {
+        matched = await _findStrictModelMatch(
+          cleanMake: 'VIDA',
+          cleanModel: vidaStripped,
+          category: category,
+        );
+      }
+    }
+
     // Fallback for Vida (e.g. Hero MotoCorp / Hero catalog entries)
     if (matched == null && cleanMake.toLowerCase() == 'vida') {
       for (final altMake in const ['Hero MotoCorp', 'Hero']) {

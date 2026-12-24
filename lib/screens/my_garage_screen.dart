@@ -44,17 +44,26 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
 
     bool changed = false;
     for (final v in list) {
-      if (!alreadyRepaired || (v.cardImageUrl ?? '').trim().isEmpty) {
+      final hasInvalidLogo =
+          MyGarageService.isInvalidLogoImageUrl(v.cardImageUrl);
+      if (!alreadyRepaired ||
+          (v.cardImageUrl ?? '').trim().isEmpty ||
+          hasInvalidLogo) {
         try {
+          final isTwoW = v.vehicleCategory == 'bike';
+          final isEv = v.fuelType.toLowerCase() == 'electric';
           final resolved =
               await CatalogDbService.instance.resolveEfficiencyForLookup(
             make: v.brand,
             model: v.modelName,
             fuelType: v.fuelType,
-            isTwoWheeler: v.vehicleCategory == 'bike',
+            isTwoWheeler: isTwoW,
           );
           final matched = resolved.matchedModel;
           String? resolvedUrl = resolved.resolvedImageUrl;
+          if (MyGarageService.isInvalidLogoImageUrl(resolvedUrl)) {
+            resolvedUrl = null;
+          }
 
           // Tier 2: Wikipedia PageImages API fallback if catalog DB has no photo
           if (resolvedUrl == null || resolvedUrl.trim().isEmpty) {
@@ -62,10 +71,18 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                 await MyGarageService.instance.fetchWikipediaThumbnailUrl(
               make: v.brand,
               model: v.modelName,
+              isTwoWheeler: isTwoW,
+              isElectric: isEv,
             );
           }
 
-          if (resolvedUrl != null && resolvedUrl.trim().isNotEmpty) {
+          debugPrint(
+            'Resolved cardImageUrl for ${v.displayTitle} (${v.nickname ?? v.id}): $resolvedUrl',
+          );
+
+          if (resolvedUrl != null &&
+              resolvedUrl.trim().isNotEmpty &&
+              !MyGarageService.isInvalidLogoImageUrl(resolvedUrl)) {
             final cleanUrl = resolvedUrl.trim();
             final nextCatalogId = matched?.id ?? v.catalogModelId;
             if (v.cardImageUrl != cleanUrl ||
@@ -82,6 +99,14 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
               );
               changed = true;
             }
+          } else if (hasInvalidLogo) {
+            if ((v.cardImageUrl ?? '').isNotEmpty) {
+              await CachedNetworkImage.evictFromCache(v.cardImageUrl!);
+            }
+            list = await MyGarageService.instance.updateVehicle(
+              v.copyWith(clearCardImageUrl: true),
+            );
+            changed = true;
           }
         } catch (_) {}
       }
@@ -1090,11 +1115,15 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
         : (_matchedCatalogModel?.modelName ?? reg);
     String? resolvedPhotoUrl =
         CatalogEfficiencyResolver.resolveCardImageUrl(_matchedCatalogModel);
-    if (resolvedPhotoUrl == null || resolvedPhotoUrl.trim().isEmpty) {
+    if (resolvedPhotoUrl == null ||
+        resolvedPhotoUrl.trim().isEmpty ||
+        MyGarageService.isInvalidLogoImageUrl(resolvedPhotoUrl)) {
       resolvedPhotoUrl =
           await MyGarageService.instance.fetchWikipediaThumbnailUrl(
         make: resolvedBrand,
         model: resolvedModel,
+        isTwoWheeler: isTwoW,
+        isElectric: fuel.toLowerCase() == 'electric',
       );
     }
 

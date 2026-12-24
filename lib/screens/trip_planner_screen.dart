@@ -2591,40 +2591,41 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           ),
           const SizedBox(height: 12),
 
-          if (_hasVehicleSelected && _baseDistanceKm > 0 && !_isCostRevealed)
-            ElevatedButton(
-              onPressed: _revealTripCost,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0038A8),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+          if (_endPoint != null && _baseDistanceKm > 0) ...[
+            if (_hasVehicleSelected && !_isCostRevealed)
+              ElevatedButton(
+                onPressed: _revealTripCost,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0038A8),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  elevation: 0,
                 ),
-                elevation: 0,
-              ),
-              child: const Text(
-                'Show Estimated Trip Cost',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
+                child: const Text(
+                  'Show Estimated Trip Cost',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              )
+            else
+              // Trip Summary Card
+              Container(
+                key: _costCardKey,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
                   color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
-              ),
-            )
-          else
-            // Trip Summary Card
-            Container(
-              key: _costCardKey,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                 if (_hasVehicleSelected) ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2826,21 +2827,24 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               ],
             ),
           ),
+          ],
         ],
       ),
     );
   }
 
   Widget _buildSelectedVehicleThumbnail() {
-    final imageUrl = (_selectedGarageVehicle?.cardImageUrl ??
+    final rawUrl = (_selectedGarageVehicle?.cardImageUrl ??
             _selectedModel?.cardImageUrl ??
             '')
         .trim();
+    final imageUrl =
+        MyGarageService.isInvalidLogoImageUrl(rawUrl) ? '' : rawUrl;
 
     Widget fallback() {
       return Container(
-        width: 44,
-        height: 32,
+        width: 48,
+        height: 34,
         decoration: BoxDecoration(
           color: const Color(0xFFE0E7FF),
           borderRadius: BorderRadius.circular(8),
@@ -2859,13 +2863,19 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       return fallback();
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+    return Container(
+      width: 48,
+      height: 34,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: CachedNetworkImage(
         imageUrl: imageUrl,
-        width: 44,
-        height: 32,
-        fit: BoxFit.cover,
+        width: 48,
+        height: 34,
+        fit: BoxFit.contain,
         placeholder: (_, _) => fallback(),
         errorWidget: (_, _, _) => fallback(),
       ),

@@ -221,49 +221,95 @@ class MyGarageService {
     await _syncToSqlite(list);
   }
 
+  static bool isInvalidLogoImageUrl(String? url) {
+    if (url == null) return false;
+    final lower = url.trim().toLowerCase();
+    if (lower.isEmpty) return false;
+    return lower.contains('logo') ||
+        lower.contains('wordmark') ||
+        lower.contains('icon') ||
+        lower.contains('emblem') ||
+        lower.contains('flag') ||
+        lower.contains('hero_motocorp') ||
+        lower.endsWith('.svg') ||
+        lower.contains('.svg?');
+  }
+
   /// Queries Wikipedia PageImages API (free, no key) for a vehicle thumbnail
   /// URL when the local catalog DB has no photo for that make/model.
   Future<String?> fetchWikipediaThumbnailUrl({
     required String make,
     required String model,
+    bool isTwoWheeler = false,
+    bool isElectric = false,
   }) async {
-    final query = '$make $model'.trim();
-    if (query.isEmpty) return null;
-    try {
-      final uri = Uri.parse(
-        'https://en.wikipedia.org/w/api.php'
-        '?action=query'
-        '&generator=search'
-        '&gsrsearch=${Uri.encodeQueryComponent(query)}'
-        '&gsrlimit=1'
-        '&prop=pageimages'
-        '&pithumbsize=500'
-        '&format=json'
-        '&origin=*',
-      );
-      final res = await http
-          .get(uri, headers: const {'User-Agent': 'TorqXAuto/1.0'})
-          .timeout(const Duration(seconds: 6));
-      if (res.statusCode != 200) return null;
-      final decoded = jsonDecode(res.body);
-      if (decoded is! Map<String, dynamic>) return null;
-      final queryObj = decoded['query'];
-      if (queryObj is! Map) return null;
-      final pages = queryObj['pages'];
-      if (pages is! Map || pages.isEmpty) return null;
-      for (final page in pages.values) {
-        if (page is! Map) continue;
-        final thumb = page['thumbnail'];
-        if (thumb is! Map) continue;
-        final source = (thumb['source'] ?? '').toString().trim();
-        final parsed = Uri.tryParse(source);
-        if (source.isNotEmpty &&
-            parsed != null &&
-            (parsed.scheme == 'https' || parsed.scheme == 'http')) {
-          return source;
+    final baseQuery = '$make $model'.trim();
+    if (baseQuery.isEmpty) return null;
+
+    final suffix = isTwoWheeler
+        ? (isElectric ? 'electric scooter' : 'motorcycle')
+        : 'car';
+    final queries = <String>[
+      '$baseQuery $suffix',
+      baseQuery,
+    ];
+
+    final keywords = '$make $model'
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((t) => t.length >= 2)
+        .toList();
+
+    for (final query in queries) {
+      try {
+        final uri = Uri.parse(
+          'https://en.wikipedia.org/w/api.php'
+          '?action=query'
+          '&generator=search'
+          '&gsrsearch=${Uri.encodeQueryComponent(query)}'
+          '&gsrlimit=3'
+          '&prop=pageimages'
+          '&pithumbsize=500'
+          '&format=json'
+          '&origin=*',
+        );
+        final res = await http
+            .get(uri, headers: const {'User-Agent': 'TorqXAuto/1.0'})
+            .timeout(const Duration(seconds: 6));
+        if (res.statusCode != 200) continue;
+        final decoded = jsonDecode(res.body);
+        if (decoded is! Map<String, dynamic>) continue;
+        final queryObj = decoded['query'];
+        if (queryObj is! Map) continue;
+        final pages = queryObj['pages'];
+        if (pages is! Map || pages.isEmpty) continue;
+
+        final sortedPages = pages.values.whereType<Map>().toList()
+          ..sort((a, b) {
+            final idxA = (a['index'] as num?)?.toInt() ?? 999;
+            final idxB = (b['index'] as num?)?.toInt() ?? 999;
+            return idxA.compareTo(idxB);
+          });
+
+        for (final page in sortedPages) {
+          final title = (page['title'] ?? '').toString().toLowerCase();
+          final titleMatchesModel = keywords.isEmpty ||
+              keywords.any((kw) => title.contains(kw));
+          if (!titleMatchesModel) continue;
+
+          final thumb = page['thumbnail'];
+          if (thumb is! Map) continue;
+          final source = (thumb['source'] ?? '').toString().trim();
+          final parsed = Uri.tryParse(source);
+          if (source.isNotEmpty &&
+              parsed != null &&
+              (parsed.scheme == 'https' || parsed.scheme == 'http') &&
+              !isInvalidLogoImageUrl(source)) {
+            return source;
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
     return null;
   }
 
