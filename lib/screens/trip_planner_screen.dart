@@ -15,6 +15,7 @@ import '../services/catalog_db_service.dart';
 import '../services/fuel_price_service.dart';
 import '../services/my_garage_service.dart';
 import '../widgets/torqx_brand_header.dart';
+import '../widgets/torqx_muscle_car_loader.dart';
 import 'my_garage_screen.dart';
 import 'trip_map_picker_screen.dart';
 
@@ -92,6 +93,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   bool _isRoundTrip = false;
   int _passengers = 1;
+  bool _isCostRevealed = false;
+  final GlobalKey _costCardKey = GlobalKey();
 
   // State Fuel & EV Tariffs
   List<StateFuelPrice> _states = FuelPriceService.fallbackStates;
@@ -484,6 +487,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _toSuggestions = const [];
         _toSearchAttempted = false;
         _toSearchError = false;
+        _isCostRevealed = false;
       });
     }
 
@@ -565,16 +569,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               }
             }
             final highwayShare = highwayDistM / distanceMeters;
-            if (oneWayKm < 18 || avgSpeedKmh < 38) {
-              autoLabel = 'City';
-              autoMult = 0.75;
-            } else if ((oneWayKm >= 25 && avgSpeedKmh >= 52) ||
-                (oneWayKm >= 20 && highwayShare >= 0.50)) {
+            if ((oneWayKm >= 30 && avgSpeedKmh >= 48) ||
+                highwayShare >= 0.45) {
               autoLabel = 'Highway';
               autoMult = 0.90;
             } else {
-              autoLabel = 'Mixed';
-              autoMult = 0.82;
+              autoLabel = 'City';
+              autoMult = 0.75;
             }
           }
 
@@ -650,10 +651,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       _fuelType = normalizedFuel;
       _baseClaimedMileage = eff;
       _customMileageController.text = eff.toStringAsFixed(1);
-      if (gv.customMileage != null && normalizedFuel != 'Electric') {
-        _drivingCondition = _DrivingCondition.custom;
-      }
       _evEfficiencyController.text = eff.toStringAsFixed(1);
+      _isCostRevealed = false;
     });
     _syncPriceControllers();
   }
@@ -693,6 +692,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       _customMileageController.text =
           (_baseClaimedMileage * 0.90).toStringAsFixed(1);
       _evEfficiencyController.text = eff.toStringAsFixed(1);
+      _isCostRevealed = false;
     });
     _syncPriceControllers();
   }
@@ -2057,6 +2057,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                 _toSuggestions = const [];
                                 _toSearchAttempted = false;
                                 _toSearchError = false;
+                                _isCostRevealed = false;
                               });
                               if (_startPoint != null) {
                                 await _fetchOsrmRoute();
@@ -2077,6 +2078,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                 _routePoints = const [];
                                 _baseDistanceKm = 0;
                                 _baseDurationMinutes = 0;
+                                _isCostRevealed = false;
                               });
                             },
                           ),
@@ -2195,15 +2197,23 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(
-                      _selectedGarageVehicle != null
-                          ? '${_selectedGarageVehicle!.displayTitle}${_selectedGarageVehicle!.variantName != null ? ' • ${_selectedGarageVehicle!.variantName}' : ''} (My Garage)'
-                          : '${_selectedModel!.displayTitle}${_selectedVariant != null ? ' • ${_selectedVariant!.variantName}' : ''}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0038A8),
-                      ),
+                    child: Row(
+                      children: [
+                        _buildSelectedVehicleThumbnail(),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _selectedGarageVehicle != null
+                                ? '${_selectedGarageVehicle!.displayTitle}${_selectedGarageVehicle!.variantName != null ? ' • ${_selectedGarageVehicle!.variantName}' : ''} (My Garage)'
+                                : '${_selectedModel!.displayTitle}${_selectedVariant != null ? ' • ${_selectedVariant!.variantName}' : ''}',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0038A8),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 SingleChildScrollView(
@@ -2366,11 +2376,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
                         _drivingCondition == _DrivingCondition.auto
-                            ? 'Auto-detected: $_autoConditionLabel • ${_effectiveMileage.toStringAsFixed(1)} km/$unitLabel (claimed ${_baseClaimedMileage.toStringAsFixed(1)})'
+                            ? 'Auto-detected: $_autoConditionLabel (${_effectiveMileage.toStringAsFixed(1)} km/$unitLabel)'
                             : 'Effective Mileage: ${_effectiveMileage.toStringAsFixed(1)} km/$unitLabel (claimed ${_baseClaimedMileage.toStringAsFixed(1)})',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF475569),
+                          color: _drivingCondition == _DrivingCondition.auto
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF475569),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -2579,17 +2591,40 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Trip Summary Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          if (_hasVehicleSelected && _baseDistanceKm > 0 && !_isCostRevealed)
+            ElevatedButton(
+              onPressed: _revealTripCost,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0038A8),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                elevation: 0,
+              ),
+              child: const Text(
+                'Show Estimated Trip Cost',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            )
+          else
+            // Trip Summary Card
+            Container(
+              key: _costCardKey,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 if (_hasVehicleSelected) ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2757,6 +2792,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     ),
                   ),
                 ],
+                if (_hasVehicleSelected) ...[
+                  const SizedBox(height: 12),
+                  _buildCompactCostCardAdSlot(),
+                ],
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -2790,6 +2829,176 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildSelectedVehicleThumbnail() {
+    final imageUrl = (_selectedGarageVehicle?.cardImageUrl ??
+            _selectedModel?.cardImageUrl ??
+            '')
+        .trim();
+
+    Widget fallback() {
+      return Container(
+        width: 44,
+        height: 32,
+        decoration: BoxDecoration(
+          color: const Color(0xFFE0E7FF),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          _isTwoWheeler
+              ? Icons.two_wheeler_rounded
+              : Icons.directions_car_rounded,
+          size: 18,
+          color: const Color(0xFF0038A8),
+        ),
+      );
+    }
+
+    if (imageUrl.isEmpty) {
+      return fallback();
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: CachedNetworkImage(
+        imageUrl: imageUrl,
+        width: 44,
+        height: 32,
+        fit: BoxFit.cover,
+        placeholder: (_, _) => fallback(),
+        errorWidget: (_, _, _) => fallback(),
+      ),
+    );
+  }
+
+  /// Compact labeled ad slot inside the revealed Estimated Trip Cost card,
+  /// ready to swap in `GET /api/ads/active?placement=trip_cost_card`.
+  Widget _buildCompactCostCardAdSlot() {
+    return Container(
+      height: 56,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'Ad',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF64748B),
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ),
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.only(left: 28, right: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Save on Fuel, FASTag & Road Trip Insurance',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                        SizedBox(height: 1),
+                        Text(
+                          'Partner fuel cards & roadside assistance',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: Color(0xFF64748B),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _revealTripCost() async {
+    BuildContext? dialogContext;
+
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: 'Calculating Trip Cost',
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (ctx, _, _) {
+        dialogContext = ctx;
+        return const PopScope(
+          canPop: false,
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24),
+              child: _TripCostLoaderDialog(),
+            ),
+          ),
+        );
+      },
+    );
+
+    await Future<void>.delayed(const Duration(seconds: 2));
+
+    if (!mounted) return;
+    if (dialogContext != null && dialogContext!.mounted) {
+      Navigator.of(dialogContext!).pop();
+    }
+
+    setState(() {
+      _isCostRevealed = true;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _costCardKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+          alignment: 0.5,
+        );
+      }
+    });
   }
 
   Widget _buildStopSuggestionsList(int index) {
@@ -3025,6 +3234,196 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TripCostLoaderDialog extends StatefulWidget {
+  const _TripCostLoaderDialog();
+
+  @override
+  State<_TripCostLoaderDialog> createState() => _TripCostLoaderDialogState();
+}
+
+class _TripCostLoaderDialogState extends State<_TripCostLoaderDialog> {
+  int _secondsLeft = 2;
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_secondsLeft > 1) {
+        setState(() => _secondsLeft -= 1);
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 380),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Calculating Trip Cost...',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${_secondsLeft}s',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0038A8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // Sponsored Banner Ad slot ready for GET /api/ads/active?placement=trip_cost_loader
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFFE5E7EB),
+                  width: 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE2E8F0),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: const Text(
+                          'Ad',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'Sponsored',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0E7FF),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.local_gas_station_rounded,
+                          color: Color(0xFF0038A8),
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'TorqX Partner Fuel & FASTag Offers',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1E293B),
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Earn cashback on highway fuel stops & toll recharges',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Color(0xFF64748B),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const TorqxMuscleCarLoader(
+              height: 56,
+              message: 'Calculating route fuel cost...',
+            ),
+          ],
+        ),
       ),
     );
   }
