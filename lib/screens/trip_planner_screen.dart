@@ -3239,38 +3239,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 }
 
-class _TripCostLoaderDialog extends StatefulWidget {
+class _TripCostLoaderDialog extends StatelessWidget {
   const _TripCostLoaderDialog();
-
-  @override
-  State<_TripCostLoaderDialog> createState() => _TripCostLoaderDialogState();
-}
-
-class _TripCostLoaderDialogState extends State<_TripCostLoaderDialog> {
-  int _secondsLeft = 2;
-  Timer? _countdownTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_secondsLeft > 1) {
-        setState(() => _secondsLeft -= 1);
-      } else {
-        timer.cancel();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _countdownTimer?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -3294,36 +3264,13 @@ class _TripCostLoaderDialogState extends State<_TripCostLoaderDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Calculating Trip Cost...',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${_secondsLeft}s',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0038A8),
-                    ),
-                  ),
-                ),
-              ],
+            const Text(
+              'Calculating Trip Cost...',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
             ),
             const SizedBox(height: 14),
             // Sponsored Banner Ad slot ready for GET /api/ads/active?placement=trip_cost_loader

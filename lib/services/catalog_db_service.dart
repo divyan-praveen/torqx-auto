@@ -1799,6 +1799,12 @@ extension CatalogEfficiencyResolver on CatalogDbService {
     if (lower == 'maruti' || lower == 'maruti udyog') {
       return 'Maruti Suzuki';
     }
+    if (lower == 'hero vida' ||
+        lower == 'vida electric' ||
+        lower == 'vida mobility' ||
+        lower == 'vida') {
+      return 'Vida';
+    }
     return trimmed;
   }
 
@@ -1893,10 +1899,10 @@ extension CatalogEfficiencyResolver on CatalogDbService {
       int score = -1;
       if (rowModelJoined == coreJoined) {
         score = 10000 + rowModelJoined.length;
-      } else if (rowModelJoined.length >= 3 &&
+      } else if (rowModelJoined.length >= 2 &&
           coreJoined.contains(rowModelJoined)) {
         score = 5000 + rowModelJoined.length;
-      } else if (coreJoined.length >= 3 &&
+      } else if (coreJoined.length >= 2 &&
           (rowModelJoined.contains(coreJoined) ||
               rowSlugJoined.contains(coreJoined))) {
         score = 2000 + coreJoined.length;
@@ -1946,6 +1952,23 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         cleanModel: fallbackModel,
         category: category,
       );
+    }
+
+    // Fallback for Vida (e.g. Hero MotoCorp / Hero catalog entries)
+    if (matched == null && cleanMake.toLowerCase() == 'vida') {
+      for (final altMake in const ['Hero MotoCorp', 'Hero']) {
+        matched = await _findStrictModelMatch(
+          cleanMake: altMake,
+          cleanModel: 'Vida $cleanModel',
+          category: category,
+        );
+        matched ??= await _findStrictModelMatch(
+          cleanMake: altMake,
+          cleanModel: cleanModel,
+          category: category,
+        );
+        if (matched != null) break;
+      }
     }
 
     if (matched != null) {

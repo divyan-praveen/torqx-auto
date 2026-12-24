@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 
 class GarageVehicle {
   final String id;
@@ -102,20 +105,111 @@ class MyGarageService {
   static final MyGarageService instance = MyGarageService._();
 
   static const _storageKey = 'my_garage_vehicles';
+  static const _sqliteDbName = 'torqx_garage.db';
+  static const _sqliteTable = 'garage_vehicles';
+
+  Database? _db;
+
+  Future<Database?> _getDb() async {
+    if (kIsWeb) return null;
+    if (_db != null && _db!.isOpen) return _db;
+    final dbDir = await getDatabasesPath();
+    final dbPath = '$dbDir/$_sqliteDbName';
+    _db = await openDatabase(
+      dbPath,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS $_sqliteTable (
+            id TEXT PRIMARY KEY,
+            catalogModelId INTEGER,
+            brand TEXT NOT NULL,
+            modelName TEXT NOT NULL,
+            variantName TEXT,
+            vehicleCategory TEXT NOT NULL,
+            fuelType TEXT NOT NULL,
+            customMileage REAL,
+            cardImageUrl TEXT,
+            nickname TEXT,
+            isDefault INTEGER NOT NULL DEFAULT 0
+          );
+        ''');
+      },
+    );
+    return _db;
+  }
+
+  Future<void> _syncToSqlite(List<GarageVehicle> list) async {
+    if (kIsWeb) return;
+    try {
+      final db = await _getDb();
+      if (db == null) return;
+      await db.transaction((txn) async {
+        await txn.delete(_sqliteTable);
+        for (final v in list) {
+          await txn.insert(
+            _sqliteTable,
+            {
+              'id': v.id,
+              'catalogModelId': v.catalogModelId,
+              'brand': v.brand,
+              'modelName': v.modelName,
+              'variantName': v.variantName,
+              'vehicleCategory': v.vehicleCategory,
+              'fuelType': v.fuelType,
+              'customMileage': v.customMileage,
+              'cardImageUrl': v.cardImageUrl,
+              'nickname': v.nickname,
+              'isDefault': v.isDefault ? 1 : 0,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      });
+    } catch (_) {}
+  }
 
   Future<List<GarageVehicle>> getVehicles() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_storageKey);
-    if (raw == null || raw.isEmpty) return const [];
-    try {
-      final decoded = jsonDecode(raw) as List;
-      return decoded
-          .whereType<Map>()
-          .map((e) => GarageVehicle.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    } catch (_) {
-      return const [];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw) as List;
+        final list = decoded
+            .whereType<Map>()
+            .map((e) => GarageVehicle.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        await _syncToSqlite(list);
+        return list;
+      } catch (_) {}
     }
+
+    if (!kIsWeb) {
+      try {
+        final db = await _getDb();
+        if (db != null) {
+          final rows = await db.query(_sqliteTable);
+          if (rows.isNotEmpty) {
+            return rows.map((row) {
+              return GarageVehicle(
+                id: (row['id'] ?? '').toString(),
+                catalogModelId: (row['catalogModelId'] as num?)?.toInt(),
+                brand: (row['brand'] ?? '').toString(),
+                modelName: (row['modelName'] ?? '').toString(),
+                variantName: row['variantName']?.toString(),
+                vehicleCategory: (row['vehicleCategory'] ?? 'car').toString(),
+                fuelType: (row['fuelType'] ?? 'Petrol').toString(),
+                customMileage: (row['customMileage'] as num?)?.toDouble(),
+                cardImageUrl: row['cardImageUrl']?.toString(),
+                nickname: row['nickname']?.toString(),
+                isDefault: (row['isDefault'] as num?)?.toInt() == 1,
+              );
+            }).toList();
+          }
+        }
+      } catch (_) {}
+    }
+    return const [];
   }
 
   Future<void> _saveList(List<GarageVehicle> list) async {
@@ -124,6 +218,53 @@ class MyGarageService {
       _storageKey,
       jsonEncode(list.map((e) => e.toJson()).toList()),
     );
+    await _syncToSqlite(list);
+  }
+
+  /// Queries Wikipedia PageImages API (free, no key) for a vehicle thumbnail
+  /// URL when the local catalog DB has no photo for that make/model.
+  Future<String?> fetchWikipediaThumbnailUrl({
+    required String make,
+    required String model,
+  }) async {
+    final query = '$make $model'.trim();
+    if (query.isEmpty) return null;
+    try {
+      final uri = Uri.parse(
+        'https://en.wikipedia.org/w/api.php'
+        '?action=query'
+        '&generator=search'
+        '&gsrsearch=${Uri.encodeQueryComponent(query)}'
+        '&gsrlimit=1'
+        '&prop=pageimages'
+        '&pithumbsize=500'
+        '&format=json'
+        '&origin=*',
+      );
+      final res = await http
+          .get(uri, headers: const {'User-Agent': 'TorqXAuto/1.0'})
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode != 200) return null;
+      final decoded = jsonDecode(res.body);
+      if (decoded is! Map<String, dynamic>) return null;
+      final queryObj = decoded['query'];
+      if (queryObj is! Map) return null;
+      final pages = queryObj['pages'];
+      if (pages is! Map || pages.isEmpty) return null;
+      for (final page in pages.values) {
+        if (page is! Map) continue;
+        final thumb = page['thumbnail'];
+        if (thumb is! Map) continue;
+        final source = (thumb['source'] ?? '').toString().trim();
+        final parsed = Uri.tryParse(source);
+        if (source.isNotEmpty &&
+            parsed != null &&
+            (parsed.scheme == 'https' || parsed.scheme == 'http')) {
+          return source;
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<GarageVehicle?> getDefaultVehicle() async {

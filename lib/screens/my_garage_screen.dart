@@ -44,7 +44,7 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
 
     bool changed = false;
     for (final v in list) {
-      if (!alreadyRepaired || (v.cardImageUrl ?? '').isEmpty) {
+      if (!alreadyRepaired || (v.cardImageUrl ?? '').trim().isEmpty) {
         try {
           final resolved =
               await CatalogDbService.instance.resolveEfficiencyForLookup(
@@ -54,27 +54,34 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
             isTwoWheeler: v.vehicleCategory == 'bike',
           );
           final matched = resolved.matchedModel;
-          final resolvedUrl = resolved.resolvedImageUrl;
-          if (matched != null && resolvedUrl != null && resolvedUrl.isNotEmpty) {
-            if (v.cardImageUrl != resolvedUrl || v.catalogModelId != matched.id) {
+          String? resolvedUrl = resolved.resolvedImageUrl;
+
+          // Tier 2: Wikipedia PageImages API fallback if catalog DB has no photo
+          if (resolvedUrl == null || resolvedUrl.trim().isEmpty) {
+            resolvedUrl =
+                await MyGarageService.instance.fetchWikipediaThumbnailUrl(
+              make: v.brand,
+              model: v.modelName,
+            );
+          }
+
+          if (resolvedUrl != null && resolvedUrl.trim().isNotEmpty) {
+            final cleanUrl = resolvedUrl.trim();
+            final nextCatalogId = matched?.id ?? v.catalogModelId;
+            if (v.cardImageUrl != cleanUrl ||
+                v.catalogModelId != nextCatalogId) {
               if ((v.cardImageUrl ?? '').isNotEmpty &&
-                  v.cardImageUrl != resolvedUrl) {
+                  v.cardImageUrl != cleanUrl) {
                 await CachedNetworkImage.evictFromCache(v.cardImageUrl!);
               }
               list = await MyGarageService.instance.updateVehicle(
                 v.copyWith(
-                  catalogModelId: matched.id,
-                  cardImageUrl: resolvedUrl,
+                  catalogModelId: nextCatalogId,
+                  cardImageUrl: cleanUrl,
                 ),
               );
               changed = true;
             }
-          } else if (!alreadyRepaired && (v.cardImageUrl ?? '').isNotEmpty) {
-            await CachedNetworkImage.evictFromCache(v.cardImageUrl!);
-            list = await MyGarageService.instance.updateVehicle(
-              v.copyWith(clearCardImageUrl: true, clearCatalogModelId: true),
-            );
-            changed = true;
           }
         } catch (_) {}
       }
@@ -1075,20 +1082,31 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
         .toString()
         .toUpperCase();
 
+    final resolvedBrand = make.isNotEmpty
+        ? make
+        : (_matchedCatalogModel?.brand ?? 'Vehicle');
+    final resolvedModel = model.isNotEmpty
+        ? model
+        : (_matchedCatalogModel?.modelName ?? reg);
+    String? resolvedPhotoUrl =
+        CatalogEfficiencyResolver.resolveCardImageUrl(_matchedCatalogModel);
+    if (resolvedPhotoUrl == null || resolvedPhotoUrl.trim().isEmpty) {
+      resolvedPhotoUrl =
+          await MyGarageService.instance.fetchWikipediaThumbnailUrl(
+        make: resolvedBrand,
+        model: resolvedModel,
+      );
+    }
+
     final newVeh = GarageVehicle(
       id: '${reg}_${DateTime.now().millisecondsSinceEpoch}',
       catalogModelId: _matchedCatalogModel?.id,
-      brand: make.isNotEmpty
-          ? make
-          : (_matchedCatalogModel?.brand ?? 'Vehicle'),
-      modelName: model.isNotEmpty
-          ? model
-          : (_matchedCatalogModel?.modelName ?? reg),
+      brand: resolvedBrand,
+      modelName: resolvedModel,
       vehicleCategory: isTwoW ? 'bike' : 'car',
       fuelType: fuel,
       customMileage: parsed,
-      cardImageUrl:
-          CatalogEfficiencyResolver.resolveCardImageUrl(_matchedCatalogModel),
+      cardImageUrl: resolvedPhotoUrl,
       nickname: reg,
       isDefault: widget.isGarageEmpty,
     );
