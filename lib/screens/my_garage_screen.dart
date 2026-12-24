@@ -85,8 +85,11 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
               !MyGarageService.isInvalidLogoImageUrl(resolvedUrl)) {
             final cleanUrl = resolvedUrl.trim();
             final nextCatalogId = matched?.id ?? v.catalogModelId;
+            final nextCategory =
+                matched?.vehicleCategory ?? v.vehicleCategory;
             if (v.cardImageUrl != cleanUrl ||
-                v.catalogModelId != nextCatalogId) {
+                v.catalogModelId != nextCatalogId ||
+                v.vehicleCategory != nextCategory) {
               if ((v.cardImageUrl ?? '').isNotEmpty &&
                   v.cardImageUrl != cleanUrl) {
                 await CachedNetworkImage.evictFromCache(v.cardImageUrl!);
@@ -95,6 +98,7 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                 v.copyWith(
                   catalogModelId: nextCatalogId,
                   cardImageUrl: cleanUrl,
+                  vehicleCategory: nextCategory,
                 ),
               );
               changed = true;
@@ -951,6 +955,8 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
   bool _plateIsError = false;
   Map<String, dynamic>? _plateVehicle;
   CatalogModel? _matchedCatalogModel;
+  bool _plateIsTwoWheeler = false;
+  String? _resolvedPlateImageUrl;
   bool _mileageFromCatalog = false;
   double _resolvedClaimedMileage = 18.5;
 
@@ -1013,6 +1019,8 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
       _plateIsError = false;
       _plateVehicle = null;
       _matchedCatalogModel = null;
+      _plateIsTwoWheeler = false;
+      _resolvedPlateImageUrl = null;
     });
 
     try {
@@ -1050,12 +1058,31 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
           isTwoWheeler: isTwoW,
         );
 
+        final resolvedTwoW = resolved.matchedModel != null
+            ? resolved.matchedModel!.vehicleCategory == 'bike'
+            : isTwoW;
+        String? resolvedImageUrl = resolved.resolvedImageUrl;
+        if (MyGarageService.isInvalidLogoImageUrl(resolvedImageUrl)) {
+          resolvedImageUrl = null;
+        }
+        if (resolvedImageUrl == null || resolvedImageUrl.trim().isEmpty) {
+          resolvedImageUrl =
+              await MyGarageService.instance.fetchWikipediaThumbnailUrl(
+            make: make,
+            model: model,
+            isTwoWheeler: resolvedTwoW,
+            isElectric: detectedFuel == 'Electric',
+          );
+        }
+
         if (!mounted) return;
         _plateMileageCtrl.text = resolved.efficiency.toStringAsFixed(1);
         setState(() {
           _lookingUpPlate = false;
           _plateVehicle = veh;
           _matchedCatalogModel = resolved.matchedModel;
+          _plateIsTwoWheeler = resolvedTwoW;
+          _resolvedPlateImageUrl = resolvedImageUrl;
           _mileageFromCatalog = resolved.fromCatalog;
           _resolvedClaimedMileage = resolved.efficiency;
         });
@@ -1098,10 +1125,13 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
     final fuel =
         widget.detectFuelCategory((veh['fuel_type'] ?? 'Petrol').toString());
     final rawType = (veh['vehicle_type'] ?? '').toString().toLowerCase();
-    final isTwoW = _matchedCatalogModel?.vehicleCategory == 'bike' ||
-        rawType.contains('2') ||
-        rawType.contains('bike') ||
-        rawType.contains('scooter');
+    final isTwoW = _matchedCatalogModel != null
+        ? _matchedCatalogModel!.vehicleCategory == 'bike'
+        : (_plateIsTwoWheeler ||
+            rawType.contains('2') ||
+            rawType.contains('bike') ||
+            rawType.contains('scooter') ||
+            rawType.contains('motorcycle'));
     final parsed = double.tryParse(_plateMileageCtrl.text.trim());
     final reg = (veh['registration_number'] ?? _plateCtrl.text)
         .toString()
@@ -1113,7 +1143,7 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
     final resolvedModel = model.isNotEmpty
         ? model
         : (_matchedCatalogModel?.modelName ?? reg);
-    String? resolvedPhotoUrl =
+    String? resolvedPhotoUrl = _resolvedPlateImageUrl ??
         CatalogEfficiencyResolver.resolveCardImageUrl(_matchedCatalogModel);
     if (resolvedPhotoUrl == null ||
         resolvedPhotoUrl.trim().isEmpty ||
@@ -1314,26 +1344,32 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
                                 ),
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: (CatalogEfficiencyResolver
-                                              .resolveCardImageUrl(
-                                                  _matchedCatalogModel) ??
+                              child: ((_resolvedPlateImageUrl ??
+                                              CatalogEfficiencyResolver
+                                                  .resolveCardImageUrl(
+                                                      _matchedCatalogModel)) ??
                                           '')
                                       .isNotEmpty
                                   ? CachedNetworkImage(
-                                      imageUrl: CatalogEfficiencyResolver
-                                          .resolveCardImageUrl(
-                                              _matchedCatalogModel)!,
+                                      imageUrl: (_resolvedPlateImageUrl ??
+                                          CatalogEfficiencyResolver
+                                              .resolveCardImageUrl(
+                                                  _matchedCatalogModel))!,
                                       width: 64,
                                       height: 48,
                                       fit: BoxFit.contain,
-                                      errorWidget: (_, _, _) => const Icon(
-                                        Icons.directions_car_rounded,
-                                        color: Color(0xFF64748B),
+                                      errorWidget: (_, _, _) => Icon(
+                                        _plateIsTwoWheeler
+                                            ? Icons.two_wheeler_rounded
+                                            : Icons.directions_car_rounded,
+                                        color: const Color(0xFF64748B),
                                       ),
                                     )
-                                  : const Icon(
-                                      Icons.directions_car_rounded,
-                                      color: Color(0xFF64748B),
+                                  : Icon(
+                                      _plateIsTwoWheeler
+                                          ? Icons.two_wheeler_rounded
+                                          : Icons.directions_car_rounded,
+                                      color: const Color(0xFF64748B),
                                     ),
                             ),
                             const SizedBox(width: 10),

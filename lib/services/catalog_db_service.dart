@@ -1587,6 +1587,9 @@ extension CatalogEfficiencyResolver on CatalogDbService {
     'edition',
     'tour',
     'obs',
+    'std',
+    'dlx',
+    'abs',
     'bs4',
     'bs6',
     'phase',
@@ -1790,6 +1793,10 @@ extension CatalogEfficiencyResolver on CatalogDbService {
       final url = (c['image_url'] ?? '').toString().trim();
       if (url.isNotEmpty) return url;
     }
+    for (final g in model.galleryImages) {
+      final url = (g['image_url'] ?? g['url'] ?? '').toString().trim();
+      if (url.isNotEmpty) return url;
+    }
     return null;
   }
 
@@ -1831,7 +1838,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
   Future<CatalogModel?> _findStrictModelMatch({
     required String cleanMake,
     required String cleanModel,
-    required String category,
+    String? category,
   }) async {
     final coreJoined = _stripNonAlnum(cleanModel);
     if (coreJoined.isEmpty) return null;
@@ -1853,7 +1860,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         await searchModels(
           query: combinedQuery,
           category: category,
-          limit: 20,
+          limit: 25,
           includeZeroPrice: true,
         ),
       );
@@ -1863,7 +1870,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         await searchModels(
           query: cleanModel,
           category: category,
-          limit: 20,
+          limit: 25,
           includeZeroPrice: true,
         ),
       );
@@ -1879,31 +1886,60 @@ extension CatalogEfficiencyResolver on CatalogDbService {
       );
     }
 
-    // Filter strictly to matching brand when brand is known
+    // Progressive LIKE '%tok1%tok2%' query across all cars & bikes (active + discontinued)
+    final likeTokens = '$cleanMake $cleanModel'
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((t) => t.length >= 2)
+        .toList();
+    if (likeTokens.isNotEmpty) {
+      final db = await database;
+      final pattern = '%${likeTokens.join('%')}%';
+      final rows = await db.rawQuery(
+        "SELECT * FROM models WHERE LOWER(brand || ' ' || model_name) LIKE ? "
+        '${category == 'car' || category == 'bike' ? 'AND vehicle_category = ? ' : ''}'
+        'ORDER BY (CASE WHEN TRIM(card_image_url) != "" THEN 0 ELSE 1 END) ASC, is_discontinued ASC, popularity_rank ASC, id ASC LIMIT 25',
+        [
+          pattern,
+          if (category == 'car' || category == 'bike') category,
+        ],
+      );
+      addUnique(rows.map(CatalogModel.fromMap).toList());
+    }
+
+    // Filter to matching brand when brand is known (unless model already contains brand)
     final brandFiltered = candidates.where((m) {
       if (makeJoined.isEmpty) return true;
       final rowBrandJoined = _stripNonAlnum(m.brand);
+      final rowFullJoined = _stripNonAlnum('${m.brand} ${m.modelName}');
       return rowBrandJoined == makeJoined ||
           rowBrandJoined.contains(makeJoined) ||
-          makeJoined.contains(rowBrandJoined);
+          makeJoined.contains(rowBrandJoined) ||
+          coreJoined.contains(rowBrandJoined) ||
+          rowFullJoined.contains('$makeJoined$coreJoined');
     }).toList();
+
+    final pool = brandFiltered.isNotEmpty ? brandFiltered : candidates;
 
     // Longest-model-name token matching within the matched brand
     CatalogModel? best;
     int bestScore = -1;
-    for (final m in brandFiltered) {
+    for (final m in pool) {
       final rowModelJoined = _stripNonAlnum(m.modelName);
+      final rowBrandModelJoined = _stripNonAlnum('${m.brand} ${m.modelName}');
       final rowSlugJoined = _stripNonAlnum(m.slug);
       if (rowModelJoined.length < 2) continue;
 
       int score = -1;
-      if (rowModelJoined == coreJoined) {
+      if (rowModelJoined == coreJoined || rowBrandModelJoined == coreJoined) {
         score = 10000 + rowModelJoined.length;
       } else if (rowModelJoined.length >= 2 &&
           coreJoined.contains(rowModelJoined)) {
         score = 5000 + rowModelJoined.length;
       } else if (coreJoined.length >= 2 &&
           (rowModelJoined.contains(coreJoined) ||
+              rowBrandModelJoined.contains(coreJoined) ||
               rowSlugJoined.contains(coreJoined))) {
         score = 2000 + coreJoined.length;
       }
@@ -1928,8 +1964,13 @@ extension CatalogEfficiencyResolver on CatalogDbService {
     required bool isTwoWheeler,
   }) async {
     final detectedFuel = normalizeFuelCategory(fuelType);
-    final category = isTwoWheeler ? 'bike' : 'car';
+    final preferredCategory = isTwoWheeler ? 'bike' : 'car';
     final cleanMake = _normalizeBrandAlias(make);
+    final exactModel = model
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     final cleanModel = _cleanBaseModelForSearch(model);
     final rawModelTokens = model
         .toLowerCase()
@@ -1937,10 +1978,28 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         .where((t) => t.isNotEmpty)
         .toList();
 
+    // 1. Exact normalized match on brand+model or model (preferred category, then all categories)
     CatalogModel? matched = await _findStrictModelMatch(
       cleanMake: cleanMake,
+      cleanModel: exactModel,
+      category: preferredCategory,
+    );
+    matched ??= await _findStrictModelMatch(
+      cleanMake: cleanMake,
+      cleanModel: exactModel,
+      category: null,
+    );
+
+    // 2. Stripped base model match (preferred category, then all cars & bikes including discontinued)
+    matched ??= await _findStrictModelMatch(
+      cleanMake: cleanMake,
       cleanModel: cleanModel,
-      category: category,
+      category: preferredCategory,
+    );
+    matched ??= await _findStrictModelMatch(
+      cleanMake: cleanMake,
+      cleanModel: cleanModel,
+      category: null,
     );
 
     // Fallback for XUV 7XO -> XUV700 ONLY if no XUV 7XO model exists in DB
@@ -1950,11 +2009,11 @@ extension CatalogEfficiencyResolver on CatalogDbService {
       matched = await _findStrictModelMatch(
         cleanMake: cleanMake,
         cleanModel: fallbackModel,
-        category: category,
+        category: null,
       );
     }
 
-    // Fallback for Hero MotoCorp -> VIDA (e.g. maker "HERO MOTOCORP LTD", model "VIDA V1 PRO")
+    // 3. Fallback for Hero MotoCorp -> VIDA (e.g. maker "HERO MOTOCORP LTD", model "VIDA V1 PRO")
     if (matched == null &&
         (cleanModel.toLowerCase().contains('vida') ||
             cleanMake.toLowerCase().contains('hero'))) {
@@ -1967,7 +2026,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         matched = await _findStrictModelMatch(
           cleanMake: 'VIDA',
           cleanModel: vidaStripped,
-          category: category,
+          category: null,
         );
       }
     }
@@ -1978,15 +2037,25 @@ extension CatalogEfficiencyResolver on CatalogDbService {
         matched = await _findStrictModelMatch(
           cleanMake: altMake,
           cleanModel: 'Vida $cleanModel',
-          category: category,
+          category: null,
         );
         matched ??= await _findStrictModelMatch(
           cleanMake: altMake,
           cleanModel: cleanModel,
-          category: category,
+          category: null,
         );
         if (matched != null) break;
       }
+    }
+
+    if (matched != null) {
+      debugPrint(
+        'CatalogDbService match for "$make $model": '
+        '${matched.brand} ${matched.modelName} '
+        '(category=${matched.vehicleCategory}, '
+        'is_discontinued=${matched.isDiscontinued}, '
+        'card_image_url=${matched.cardImageUrl})',
+      );
     }
 
     if (matched != null) {
@@ -2037,7 +2106,7 @@ extension CatalogEfficiencyResolver on CatalogDbService {
 
     return ResolvedVehicleEfficiency(
       efficiency: smartBaselineEfficiency(
-        vehicleCategory: category,
+        vehicleCategory: preferredCategory,
         fuelType: detectedFuel,
         modelName: '$cleanMake $model',
       ),
