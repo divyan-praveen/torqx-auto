@@ -2206,7 +2206,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                         Expanded(
                           child: Text(
                             _selectedGarageVehicle != null
-                                ? '${_selectedGarageVehicle!.displayTitle}${_selectedGarageVehicle!.variantName != null ? ' • ${_selectedGarageVehicle!.variantName}' : ''} (My Garage)'
+                                ? '${_selectedGarageVehicle!.displayTitle}${_selectedGarageVehicle!.variantName != null ? ' • ${_selectedGarageVehicle!.variantName}' : ''}'
                                 : '${_selectedModel!.displayTitle}${_selectedVariant != null ? ' • ${_selectedVariant!.variantName}' : ''}',
                             style: const TextStyle(
                               fontSize: 12.5,
@@ -2602,7 +2602,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           const SizedBox(height: 12),
 
           if (_endPoint != null && _baseDistanceKm > 0) ...[
-            if (_hasVehicleSelected && !_isCostRevealed)
+            if (_hasVehicleSelected && !_isCostRevealed) ...[
+              _buildPreRevealAdSlot(),
+              const SizedBox(height: 10),
               ElevatedButton(
                 onPressed: _revealTripCost,
                 style: ElevatedButton.styleFrom(
@@ -2622,8 +2624,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     color: Colors.white,
                   ),
                 ),
-              )
-            else
+              ),
+            ] else
               // Trip Summary Card
               Container(
                 key: _costCardKey,
@@ -2888,6 +2890,102 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         fit: BoxFit.contain,
         placeholder: (_, _) => fallback(),
         errorWidget: (_, _, _) => fallback(),
+      ),
+    );
+  }
+
+  /// Compact labeled ad slot rendered directly above `Show Estimated Trip Cost`,
+  /// ready to swap in `GET /api/ads/active?placement=trip_cost_pre_reveal`.
+  Widget _buildPreRevealAdSlot() {
+    return Container(
+      height: 68,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'Ad',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF64748B),
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 26, right: 2),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0E7FF),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.local_gas_station_rounded,
+                      color: Color(0xFF0038A8),
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Fuel Cashback & FASTag Deals',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Save on highway fuel stops & tolls',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: Color(0xFF64748B),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -3293,14 +3391,16 @@ class _TripCostLoaderDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            // Sponsored Banner Ad slot ready for GET /api/ads/active?placement=trip_cost_loader
+            // Square / medium-rectangle Sponsored Ad card ready for GET /api/ads/active?placement=trip_cost_loader
             Container(
+              width: double.infinity,
+              height: 220,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: const Color(0xFFE5E7EB),
+                  color: const Color(0xFFE2E8F0),
                   width: 1,
                 ),
               ),
@@ -3338,48 +3438,48 @@ class _TripCostLoaderDialog extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE0E7FF),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.local_gas_station_rounded,
-                          color: Color(0xFF0038A8),
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'TorqX Partner Fuel & FASTag Offers',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF1E293B),
-                              ),
+                  Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE0E7FF),
+                              borderRadius: BorderRadius.circular(16),
                             ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Earn cashback on highway fuel stops & toll recharges',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Color(0xFF64748B),
-                                fontWeight: FontWeight.w500,
-                              ),
+                            child: const Icon(
+                              Icons.local_gas_station_rounded,
+                              color: Color(0xFF0038A8),
+                              size: 34,
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: 14),
+                          const Text(
+                            'TorqX Partner Fuel & FASTag Offers',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1E293B),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Earn cashback on highway fuel stops,\nFASTag recharges & roadside assistance',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w500,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),
