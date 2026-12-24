@@ -119,6 +119,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   _DrivingCondition _drivingCondition = _DrivingCondition.auto;
   _EvChargingType _evChargingType = _EvChargingType.home;
   bool _includeChargingLoss = true;
+  bool _includeFuelBuffer = true;
   String _autoConditionLabel = 'City';
   double _autoMultiplier = 0.75;
   bool _userManuallyPickedState = false;
@@ -1588,7 +1589,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     final energyOrFuelNeeded = isEv
         ? (distKm / _effectiveEvEfficiency) *
             (_includeChargingLoss ? 1.10 : 1.0)
-        : (distKm / _effectiveMileage);
+        : (distKm / _effectiveMileage) *
+            (_includeFuelBuffer ? 1.10 : 1.0);
     final tripCost = isEv
         ? energyOrFuelNeeded * _effectiveEvTariff
         : energyOrFuelNeeded * _effectiveFuelPrice;
@@ -2554,38 +2556,46 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      InkWell(
-                        onTap: _openStatePickerSheet,
-                        child: Text(
-                          'State: ${_selectedState.stateName} ▾',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0038A8),
-                          ),
+                ],
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    InkWell(
+                      onTap: _openStatePickerSheet,
+                      child: Text(
+                        'State: ${_selectedState.stateName} ▾',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0038A8),
                         ),
                       ),
-                      Row(
-                        children: [
-                          const Text(
-                            '+10% charging loss',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          Switch(
-                            value: _includeChargingLoss,
-                            activeThumbColor: const Color(0xFF059669),
-                            onChanged: (v) =>
-                                setState(() => _includeChargingLoss = v),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                    Row(
+                      children: [
+                        Text(
+                          isEv
+                              ? '+10% charging loss'
+                              : '+10% AC & traffic buffer',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        Switch(
+                          value:
+                              isEv ? _includeChargingLoss : _includeFuelBuffer,
+                          activeThumbColor: const Color(0xFF059669),
+                          onChanged: (v) => setState(() {
+                            if (isEv) {
+                              _includeChargingLoss = v;
+                            } else {
+                              _includeFuelBuffer = v;
+                            }
+                          }),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
