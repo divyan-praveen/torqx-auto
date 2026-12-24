@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/catalog_models.dart';
@@ -36,6 +37,40 @@ class _PlaceSuggestion {
       subtitle.isNotEmpty ? '$name, ${subtitle.split(',').first.trim()}' : name;
 }
 
+class _RecentPlace {
+  final String label;
+  final String subtitle;
+  final double lat;
+  final double lng;
+  final String state;
+
+  const _RecentPlace({
+    required this.label,
+    required this.subtitle,
+    required this.lat,
+    required this.lng,
+    required this.state,
+  });
+
+  factory _RecentPlace.fromJson(Map<String, dynamic> json) {
+    return _RecentPlace(
+      label: (json['label'] ?? '').toString(),
+      subtitle: (json['subtitle'] ?? '').toString(),
+      lat: (json['lat'] as num?)?.toDouble() ?? 0.0,
+      lng: (json['lng'] as num?)?.toDouble() ?? 0.0,
+      state: (json['state'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'label': label,
+        'subtitle': subtitle,
+        'lat': lat,
+        'lng': lng,
+        'state': state,
+      };
+}
+
 enum _DrivingCondition { auto, city, highway, custom }
 
 enum _EvChargingType { home, publicAc, publicDc }
@@ -52,6 +87,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   final TextEditingController _fromController = TextEditingController();
   final TextEditingController _toController = TextEditingController();
+  final FocusNode _fromFocusNode = FocusNode();
+  final FocusNode _toFocusNode = FocusNode();
+  final GlobalKey _routeCardKey = GlobalKey();
+
+  static const String _recentPlacesKey = 'trip_planner_recent_places';
+  List<_RecentPlace> _recentPlaces = [];
   final TextEditingController _customMileageController =
       TextEditingController(text: '16.0');
   final TextEditingController _fuelPriceOverrideController =
@@ -128,11 +169,18 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   @override
   void initState() {
     super.initState();
+    _fromFocusNode.addListener(_onRouteFieldFocusChanged);
+    _toFocusNode.addListener(_onRouteFieldFocusChanged);
+    _loadRecentPlaces();
     _initData();
   }
 
   @override
   void dispose() {
+    _fromFocusNode.removeListener(_onRouteFieldFocusChanged);
+    _toFocusNode.removeListener(_onRouteFieldFocusChanged);
+    _fromFocusNode.dispose();
+    _toFocusNode.dispose();
     _fromDebounce?.cancel();
     _toDebounce?.cancel();
     for (final t in _stopDebounces) {
@@ -457,6 +505,156 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     }
   }
 
+  void _onRouteFieldFocusChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_fromFocusNode.hasFocus || _toFocusNode.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Future<void>.delayed(const Duration(milliseconds: 120), () {
+          if (!mounted) return;
+          final ctx = _routeCardKey.currentContext;
+          if (ctx != null && ctx.mounted) {
+            Scrollable.ensureVisible(
+              ctx,
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              alignment: 0.02,
+            );
+          }
+        });
+      });
+    }
+  }
+
+  Future<void> _loadRecentPlaces() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_recentPlacesKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw) as List;
+      final loaded = decoded
+          .whereType<Map>()
+          .map((e) => _RecentPlace.fromJson(Map<String, dynamic>.from(e)))
+          .where((p) => p.label.trim().isNotEmpty)
+          .take(8)
+          .toList();
+      if (mounted) {
+        setState(() => _recentPlaces = loaded);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistRecentPlaces(List<_RecentPlace> items) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _recentPlacesKey,
+        jsonEncode(items.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _saveRecentPlace({
+    required String label,
+    String subtitle = '',
+    required double lat,
+    required double lng,
+    String state = '',
+  }) async {
+    final cleanLabel = label.trim();
+    if (cleanLabel.isEmpty) return;
+    final normLabel = cleanLabel.toLowerCase();
+    final roundLat = lat.toStringAsFixed(3);
+    final roundLng = lng.toStringAsFixed(3);
+
+    final updated = List<_RecentPlace>.from(_recentPlaces)
+      ..removeWhere(
+        (p) =>
+            p.label.trim().toLowerCase() == normLabel ||
+            (p.lat.toStringAsFixed(3) == roundLat &&
+                p.lng.toStringAsFixed(3) == roundLng),
+      );
+    updated.insert(
+      0,
+      _RecentPlace(
+        label: cleanLabel,
+        subtitle: subtitle.trim(),
+        lat: lat,
+        lng: lng,
+        state: state.trim(),
+      ),
+    );
+    final capped = updated.take(8).toList();
+    if (mounted) {
+      setState(() => _recentPlaces = capped);
+    }
+    await _persistRecentPlaces(capped);
+  }
+
+  Future<void> _removeRecentPlace(int index) async {
+    if (index < 0 || index >= _recentPlaces.length) return;
+    final updated = List<_RecentPlace>.from(_recentPlaces)..removeAt(index);
+    setState(() => _recentPlaces = updated);
+    await _persistRecentPlaces(updated);
+  }
+
+  Future<void> _clearRecentPlaces() async {
+    setState(() => _recentPlaces = []);
+    await _persistRecentPlaces(const []);
+  }
+
+  Future<void> _selectRecentPlace(
+    _RecentPlace recent, {
+    required bool isFrom,
+  }) async {
+    FocusScope.of(context).unfocus();
+    final coords = LatLng(recent.lat, recent.lng);
+    if (isFrom) {
+      setState(() {
+        _startPoint = coords;
+        _fromController.text = recent.label;
+        _fromSuggestions = const [];
+        _fromSearchAttempted = false;
+        _fromSearchError = false;
+      });
+      final state = await FuelPriceService.instance.resolveStateFromCoordinates(
+        coords.latitude,
+        coords.longitude,
+      );
+      if (mounted && !_userManuallyPickedState) {
+        setState(() => _selectedState = state);
+        _syncPriceControllers();
+      }
+      await _saveRecentPlace(
+        label: recent.label,
+        subtitle: recent.subtitle,
+        lat: recent.lat,
+        lng: recent.lng,
+        state: state.stateName,
+      );
+    } else {
+      setState(() {
+        _endPoint = coords;
+        _toController.text = recent.label;
+        _toSuggestions = const [];
+        _toSearchAttempted = false;
+        _toSearchError = false;
+        _isCostRevealed = false;
+      });
+      await _saveRecentPlace(
+        label: recent.label,
+        subtitle: recent.subtitle,
+        lat: recent.lat,
+        lng: recent.lng,
+        state: recent.state,
+      );
+    }
+
+    if (_startPoint != null && _endPoint != null) {
+      await _fetchOsrmRoute();
+    }
+  }
+
   Future<void> _selectPlace(
     _PlaceSuggestion place, {
     required bool isFrom,
@@ -481,6 +679,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         setState(() => _selectedState = state);
         _syncPriceControllers();
       }
+      await _saveRecentPlace(
+        label: shortName,
+        subtitle: place.subtitle,
+        lat: coords.latitude,
+        lng: coords.longitude,
+        state: state.stateName,
+      );
     } else {
       setState(() {
         _endPoint = coords;
@@ -490,6 +695,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _toSearchError = false;
         _isCostRevealed = false;
       });
+      await _saveRecentPlace(
+        label: shortName,
+        subtitle: place.subtitle,
+        lat: coords.latitude,
+        lng: coords.longitude,
+      );
     }
 
     if (_startPoint != null && _endPoint != null) {
@@ -1811,6 +2022,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
           // From / To Inputs & Trip Mode
           Container(
+            key: _routeCardKey,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.white,
@@ -1822,6 +2034,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               children: [
                 TextField(
                   controller: _fromController,
+                  focusNode: _fromFocusNode,
                   onChanged: (v) => _onSearchQueryChanged(v, isFrom: true),
                   decoration: InputDecoration(
                     labelText: 'From',
@@ -1861,6 +2074,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                 setState(() => _selectedState = state);
                                 _syncPriceControllers();
                               }
+                              await _saveRecentPlace(
+                                label: picked.label,
+                                lat: picked.coords.latitude,
+                                lng: picked.coords.longitude,
+                                state: state.stateName,
+                              );
                               if (_endPoint != null) {
                                 await _fetchOsrmRoute();
                               }
@@ -1900,7 +2119,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     isFrom: true,
                     hasError: _fromSearchError,
                     query: _fromController.text.trim(),
-                  ),
+                  )
+                else if (_fromFocusNode.hasFocus &&
+                    _fromController.text.trim().length < 2 &&
+                    _recentPlaces.isNotEmpty)
+                  _buildRecentPlacesDropdown(isFrom: true),
                 for (int i = 0; i < _stops.length; i++) ...[
                   Padding(
                     padding: const EdgeInsets.only(left: 19),
@@ -2030,6 +2253,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                 ),
                 TextField(
                   controller: _toController,
+                  focusNode: _toFocusNode,
                   onChanged: (v) => _onSearchQueryChanged(v, isFrom: false),
                   decoration: InputDecoration(
                     labelText: 'To (Destination)',
@@ -2061,6 +2285,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                                 _toSearchError = false;
                                 _isCostRevealed = false;
                               });
+                              await _saveRecentPlace(
+                                label: picked.label,
+                                lat: picked.coords.latitude,
+                                lng: picked.coords.longitude,
+                              );
                               if (_startPoint != null) {
                                 await _fetchOsrmRoute();
                               }
@@ -2108,7 +2337,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     isFrom: false,
                     hasError: _toSearchError,
                     query: _toController.text.trim(),
-                  ),
+                  )
+                else if (_toFocusNode.hasFocus &&
+                    _toController.text.trim().length < 2 &&
+                    _recentPlaces.isNotEmpty)
+                  _buildRecentPlacesDropdown(isFrom: false),
                 if (_stops.length < 8) ...[
                   const SizedBox(height: 6),
                   Align(
@@ -3210,6 +3443,108 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       )
                       .toList(),
                 ),
+    );
+  }
+
+  Widget _buildRecentPlacesDropdown({required bool isFrom}) {
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Recent Searches',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _clearRecentPlaces,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    'Clear',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0038A8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          for (int i = 0; i < _recentPlaces.length; i++)
+            ListTile(
+              dense: true,
+              leading: const Icon(
+                Icons.history_rounded,
+                size: 18,
+                color: Color(0xFF64748B),
+              ),
+              title: Text(
+                _recentPlaces[i].label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF111827),
+                ),
+              ),
+              subtitle: (_recentPlaces[i].subtitle.isNotEmpty ||
+                      _recentPlaces[i].state.isNotEmpty)
+                  ? Text(
+                      _recentPlaces[i].subtitle.isNotEmpty
+                          ? _recentPlaces[i].subtitle
+                          : _recentPlaces[i].state,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF64748B),
+                      ),
+                    )
+                  : null,
+              trailing: IconButton(
+                tooltip: 'Remove',
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 16,
+                  color: Color(0xFF94A3B8),
+                ),
+                onPressed: () => _removeRecentPlace(i),
+              ),
+              onTap: () => _selectRecentPlace(_recentPlaces[i], isFrom: isFrom),
+            ),
+        ],
+      ),
     );
   }
 
