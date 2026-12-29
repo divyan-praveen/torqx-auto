@@ -20,10 +20,15 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> {
   Timer? _navTimer;
+  bool _showLoader = false;
 
   @override
   void initState() {
     super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      setState(() => _showLoader = true);
+    });
     _navTimer = Timer(const Duration(milliseconds: 1500), _navigateNext);
   }
 
@@ -64,25 +69,30 @@ class _SplashScreenState extends State<SplashScreen> {
                 filterQuality: FilterQuality.high,
               ),
             ),
-            const Positioned(
+            Positioned(
               left: 0,
               right: 0,
               bottom: 64,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TorqxMuscleCarLoader(height: 82, compact: true),
-                  SizedBox(height: 8),
-                  Text(
-                    'LOADING...',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 2.0,
-                      color: Color(0xFF6B7280),
+              child: AnimatedOpacity(
+                opacity: _showLoader ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOut,
+                child: const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TorqxMuscleCarLoader(height: 82, compact: true),
+                    SizedBox(height: 8),
+                    Text(
+                      'LOADING...',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 2.0,
+                        color: Color(0xFF6B7280),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
