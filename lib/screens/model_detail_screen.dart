@@ -3735,25 +3735,32 @@ class _EmiOffersSheetState extends State<_EmiOffersSheet> {
 
     try {
       final headers = await AuthService.instance.authHeaders();
-      final res = await http
-          .post(
-            Uri.parse('${ApiConfig.baseUrl}/leads/emi-offer'),
-            headers: headers,
-            body: jsonEncode({
-              'customer_name': _nameController.text.trim(),
-              'customer_email': widget.user?.email ?? '',
-              'customer_phone':
-                  _phoneController.text.replaceAll(RegExp(r'\D'), ''),
-              'pan_number': _panController.text.trim().toUpperCase(),
-              'vehicle_name': widget.modelTitle,
-              'variant_name': widget.variantName ?? '',
-              'state_name': widget.stateName,
-              'on_road_price': widget.onRoadPrice,
-              'tenure_years': widget.tenureYears,
-              'estimated_emi': widget.estimatedEmi,
-            }),
-          )
+      final payload = jsonEncode({
+        'customer_name': _nameController.text.trim(),
+        'customer_email': widget.user?.email ?? '',
+        'customer_phone': _phoneController.text.replaceAll(RegExp(r'\D'), ''),
+        'pan_number': _panController.text.trim().toUpperCase(),
+        'vehicle_name': widget.modelTitle,
+        'variant_name': widget.variantName ?? '',
+        'state_name': widget.stateName,
+        'on_road_price': widget.onRoadPrice,
+        'tenure_years': widget.tenureYears,
+        'estimated_emi': widget.estimatedEmi,
+      });
+      final uri = Uri.parse('${ApiConfig.baseUrl}/leads/emi-offer');
+
+      Future<http.Response> sendPost() => http
+          .post(uri, headers: headers, body: payload)
           .timeout(const Duration(seconds: 45));
+
+      var res = await sendPost();
+      if (res.statusCode == 502 ||
+          res.statusCode == 503 ||
+          res.statusCode == 504) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (!mounted) return;
+        res = await sendPost();
+      }
 
       Map<String, dynamic> body = const {};
       try {
@@ -3882,7 +3889,18 @@ class _EmiOffersSheetState extends State<_EmiOffersSheet> {
                 enabled: !isBusy,
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(
-                  labelText: 'Full Name',
+                  label: const Text.rich(
+                    TextSpan(
+                      text: 'Full Name ',
+                      children: [
+                        TextSpan(
+                          text: '*',
+                          style: TextStyle(color: Color(0xFFDC2626)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  hintText: 'Enter your full name',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -3891,6 +3909,12 @@ class _EmiOffersSheetState extends State<_EmiOffersSheet> {
                     vertical: 12,
                   ),
                 ),
+                validator: (val) {
+                  if ((val ?? '').trim().isEmpty) {
+                    return 'Please enter your full name.';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -3903,7 +3927,17 @@ class _EmiOffersSheetState extends State<_EmiOffersSheet> {
                   LengthLimitingTextInputFormatter(10),
                 ],
                 decoration: InputDecoration(
-                  labelText: 'Mobile Number (10 digits) *',
+                  label: const Text.rich(
+                    TextSpan(
+                      text: 'Mobile Number (10 digits) ',
+                      children: [
+                        TextSpan(
+                          text: '*',
+                          style: TextStyle(color: Color(0xFFDC2626)),
+                        ),
+                      ],
+                    ),
+                  ),
                   hintText: 'Enter 10-digit mobile number',
                   prefixText: '+91 ',
                   counterText: '',
@@ -3917,11 +3951,8 @@ class _EmiOffersSheetState extends State<_EmiOffersSheet> {
                 ),
                 validator: (val) {
                   final digits = (val ?? '').replaceAll(RegExp(r'\D'), '');
-                  if (digits.isEmpty) {
-                    return 'Mobile number is required.';
-                  }
                   if (digits.length != 10) {
-                    return 'Please enter a valid 10-digit phone number.';
+                    return 'Please enter a valid 10-digit mobile number.';
                   }
                   return null;
                 },
@@ -3937,7 +3968,7 @@ class _EmiOffersSheetState extends State<_EmiOffersSheet> {
                   _UpperCaseTextFormatter(),
                 ],
                 decoration: InputDecoration(
-                  labelText: 'PAN Card Number',
+                  labelText: 'PAN Card Number (Optional)',
                   hintText: 'ABCDE1234F',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
