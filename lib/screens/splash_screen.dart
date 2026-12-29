@@ -54,39 +54,38 @@ class _SplashScreenState extends State<SplashScreen> {
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Stack(
-            children: [
-              Center(
-                child: Image.asset(
-                  'assets/splash_logo.png',
-                  width: (MediaQuery.of(context).size.width * 0.56).clamp(180.0, 230.0),
-                  fit: BoxFit.contain,
-                ),
+        body: Stack(
+          children: [
+            Center(
+              child: Image.asset(
+                'assets/splash_logo.png',
+                width: MediaQuery.of(context).size.width * 0.70,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
               ),
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: 42,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TorqxMuscleCarLoader(height: 82, compact: true),
-                    SizedBox(height: 8),
-                    Text(
-                      'LOADING...',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 2.0,
-                        color: Color(0xFF6B7280),
-                      ),
+            ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 64,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TorqxMuscleCarLoader(height: 82, compact: true),
+                  SizedBox(height: 8),
+                  Text(
+                    'LOADING...',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 2.0,
+                      color: Color(0xFF6B7280),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -71,6 +71,48 @@ class _RecentPlace {
       };
 }
 
+class _FavouritePlace {
+  final String id;
+  final String label;
+  final String icon; // 'home' | 'work' | 'star'
+  final String address;
+  final double lat;
+  final double lng;
+  final String state;
+
+  const _FavouritePlace({
+    required this.id,
+    required this.label,
+    required this.icon,
+    required this.address,
+    required this.lat,
+    required this.lng,
+    this.state = '',
+  });
+
+  factory _FavouritePlace.fromJson(Map<String, dynamic> json) {
+    return _FavouritePlace(
+      id: (json['id'] ?? '').toString(),
+      label: (json['label'] ?? '').toString(),
+      icon: (json['icon'] ?? 'star').toString(),
+      address: (json['address'] ?? '').toString(),
+      lat: (json['lat'] as num?)?.toDouble() ?? 0.0,
+      lng: (json['lng'] as num?)?.toDouble() ?? 0.0,
+      state: (json['state'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'icon': icon,
+        'address': address,
+        'lat': lat,
+        'lng': lng,
+        'state': state,
+      };
+}
+
 enum _DrivingCondition { auto, city, highway, custom }
 
 enum _EvChargingType { home, publicAc, publicDc }
@@ -92,7 +134,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   final GlobalKey _routeCardKey = GlobalKey();
 
   static const String _recentPlacesKey = 'trip_planner_recent_places';
+  static const String _favouritePlacesKey = 'trip_planner_favourite_places';
   List<_RecentPlace> _recentPlaces = [];
+  List<_FavouritePlace> _favouritePlaces = [];
+  bool _activeFieldIsFrom = false;
   final TextEditingController _customMileageController =
       TextEditingController(text: '16.0');
   final TextEditingController _fuelPriceOverrideController =
@@ -172,6 +217,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     _fromFocusNode.addListener(_onRouteFieldFocusChanged);
     _toFocusNode.addListener(_onRouteFieldFocusChanged);
     _loadRecentPlaces();
+    _loadFavouritePlaces();
     _initData();
   }
 
@@ -507,6 +553,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   void _onRouteFieldFocusChanged() {
     if (!mounted) return;
+    if (_fromFocusNode.hasFocus) {
+      _activeFieldIsFrom = true;
+    } else if (_toFocusNode.hasFocus) {
+      _activeFieldIsFrom = false;
+    }
     setState(() {});
     if (_fromFocusNode.hasFocus || _toFocusNode.hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -601,6 +652,645 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   Future<void> _clearRecentPlaces() async {
     setState(() => _recentPlaces = []);
     await _persistRecentPlaces(const []);
+  }
+
+  Future<void> _loadFavouritePlaces() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_favouritePlacesKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw) as List;
+      final loaded = decoded
+          .whereType<Map>()
+          .map((e) => _FavouritePlace.fromJson(Map<String, dynamic>.from(e)))
+          .where((p) => p.label.trim().isNotEmpty)
+          .toList();
+      if (mounted) {
+        setState(() => _favouritePlaces = loaded);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistFavouritePlaces(List<_FavouritePlace> items) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _favouritePlacesKey,
+        jsonEncode(items.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  _FavouritePlace? _findFavouriteForCoords(double lat, double lng) {
+    final rLat = lat.toStringAsFixed(3);
+    final rLng = lng.toStringAsFixed(3);
+    for (final p in _favouritePlaces) {
+      if (p.lat.toStringAsFixed(3) == rLat &&
+          p.lng.toStringAsFixed(3) == rLng) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _saveFavouritePlace({
+    String? id,
+    required String label,
+    required String icon,
+    required String address,
+    required double lat,
+    required double lng,
+    String state = '',
+  }) async {
+    final cleanLabel = label.trim();
+    if (cleanLabel.isEmpty) return;
+    final cleanIcon = (icon == 'home' || icon == 'work') ? icon : 'star';
+    final normLabel = cleanLabel.toLowerCase();
+
+    final updated = List<_FavouritePlace>.from(_favouritePlaces)
+      ..removeWhere((p) {
+        if (id != null && p.id == id) return true;
+        if (cleanIcon == 'home' && p.icon == 'home') return true;
+        if (cleanIcon == 'work' && p.icon == 'work') return true;
+        return p.label.trim().toLowerCase() == normLabel;
+      });
+
+    final entry = _FavouritePlace(
+      id: id ??
+          '${cleanIcon}_${DateTime.now().microsecondsSinceEpoch}',
+      label: cleanLabel,
+      icon: cleanIcon,
+      address: address.trim().isNotEmpty ? address.trim() : cleanLabel,
+      lat: lat,
+      lng: lng,
+      state: state.trim(),
+    );
+
+    if (cleanIcon == 'home') {
+      updated.insert(0, entry);
+    } else if (cleanIcon == 'work') {
+      final homeIdx = updated.indexWhere((p) => p.icon == 'home');
+      updated.insert(homeIdx >= 0 ? homeIdx + 1 : 0, entry);
+    } else {
+      updated.add(entry);
+    }
+
+    if (mounted) {
+      setState(() => _favouritePlaces = updated);
+    }
+    await _persistFavouritePlaces(updated);
+  }
+
+  Future<void> _removeFavouritePlace(String id) async {
+    final updated = List<_FavouritePlace>.from(_favouritePlaces)
+      ..removeWhere((p) => p.id == id);
+    if (mounted) {
+      setState(() => _favouritePlaces = updated);
+    }
+    await _persistFavouritePlaces(updated);
+  }
+
+  Future<void> _selectFavouritePlace(
+    _FavouritePlace place, {
+    bool? isFromOverride,
+  }) async {
+    FocusScope.of(context).unfocus();
+    final isFrom = isFromOverride ?? _activeFieldIsFrom;
+    final coords = LatLng(place.lat, place.lng);
+    final displayText = place.address.isNotEmpty ? place.address : place.label;
+
+    if (isFrom) {
+      setState(() {
+        _startPoint = coords;
+        _fromController.text = displayText;
+        _fromSuggestions = const [];
+        _fromSearchAttempted = false;
+        _fromSearchError = false;
+      });
+      final state = await FuelPriceService.instance.resolveStateFromCoordinates(
+        coords.latitude,
+        coords.longitude,
+      );
+      if (mounted && !_userManuallyPickedState) {
+        setState(() => _selectedState = state);
+        _syncPriceControllers();
+      }
+    } else {
+      setState(() {
+        _endPoint = coords;
+        _toController.text = displayText;
+        _toSuggestions = const [];
+        _toSearchAttempted = false;
+        _toSearchError = false;
+        _isCostRevealed = false;
+      });
+    }
+
+    if (_startPoint != null && _endPoint != null) {
+      await _fetchOsrmRoute();
+    }
+  }
+
+  Future<void> _openSaveFavouriteSheet({
+    required String address,
+    required double lat,
+    required double lng,
+    String state = '',
+  }) async {
+    FocusScope.of(context).unfocus();
+    final existing = _findFavouriteForCoords(lat, lng);
+    String selectedType = existing?.icon ?? 'star';
+    final labelCtrl = TextEditingController(
+      text: existing != null
+          ? existing.label
+          : (address.split(',').first.trim()),
+    );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                16,
+                18,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.star_rounded,
+                        color: Color(0xFFF59E0B),
+                        size: 22,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          existing != null
+                              ? 'Update Saved Place'
+                              : 'Save to My Places',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                      ),
+                      if (existing != null)
+                        TextButton.icon(
+                          onPressed: () async {
+                            await _removeFavouritePlace(existing.id);
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                          },
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                            color: Color(0xFFDC2626),
+                          ),
+                          label: const Text(
+                            'Remove',
+                            style: TextStyle(
+                              color: Color(0xFFDC2626),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    address,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('🏠 Home'),
+                        selected: selectedType == 'home',
+                        onSelected: (_) => setSheetState(() {
+                          selectedType = 'home';
+                          labelCtrl.text = 'Home';
+                        }),
+                      ),
+                      ChoiceChip(
+                        label: const Text('🏢 Work'),
+                        selected: selectedType == 'work',
+                        onSelected: (_) => setSheetState(() {
+                          selectedType = 'work';
+                          labelCtrl.text = 'Work';
+                        }),
+                      ),
+                      ChoiceChip(
+                        label: const Text('⭐ Custom'),
+                        selected: selectedType == 'star',
+                        onSelected: (_) => setSheetState(() {
+                          selectedType = 'star';
+                          if (labelCtrl.text == 'Home' ||
+                              labelCtrl.text == 'Work') {
+                            labelCtrl.text = address.split(',').first.trim();
+                          }
+                        }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: labelCtrl,
+                    enabled: selectedType == 'star',
+                    decoration: InputDecoration(
+                      labelText: 'Place Label',
+                      hintText: 'e.g. Garage, Parents, Gym',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        final chosenLabel = selectedType == 'home'
+                            ? 'Home'
+                            : (selectedType == 'work'
+                                ? 'Work'
+                                : labelCtrl.text.trim());
+                        if (chosenLabel.isEmpty) return;
+                        String resolvedState = state;
+                        if (resolvedState.isEmpty) {
+                          final s = await FuelPriceService.instance
+                              .resolveStateFromCoordinates(lat, lng);
+                          resolvedState = s.stateName;
+                        }
+                        await _saveFavouritePlace(
+                          id: existing?.id,
+                          label: chosenLabel,
+                          icon: selectedType,
+                          address: address,
+                          lat: lat,
+                          lng: lng,
+                          state: resolvedState,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0038A8),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Save Place',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    labelCtrl.dispose();
+  }
+
+  Future<void> _openAddOrSetPlaceSheet({
+    String? presetLabel,
+    String? presetIcon,
+  }) async {
+    FocusScope.of(context).unfocus();
+    String selectedIcon = presetIcon ?? 'star';
+    final labelCtrl = TextEditingController(text: presetLabel ?? '');
+    final searchCtrl = TextEditingController();
+    List<_PlaceSuggestion> hits = const [];
+    bool searching = false;
+    Timer? debounce;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            Future<void> runSearch(String q) async {
+              if (q.trim().length < 2) {
+                setSheetState(() {
+                  hits = const [];
+                  searching = false;
+                });
+                return;
+              }
+              setSheetState(() => searching = true);
+              try {
+                final bias = _startPoint ?? const LatLng(20.5937, 78.9629);
+                final uri = Uri.parse(
+                  'https://photon.komoot.io/api/?q=${Uri.encodeQueryComponent(q.trim())}&limit=6&lang=en&lat=${bias.latitude.toStringAsFixed(4)}&lon=${bias.longitude.toStringAsFixed(4)}',
+                );
+                final res = await http
+                    .get(
+                      uri,
+                      headers: const {
+                        'User-Agent': 'TorqXAuto-TripPlanner/1.0',
+                      },
+                    )
+                    .timeout(const Duration(seconds: 8));
+                if (res.statusCode == 200) {
+                  final json = jsonDecode(res.body) as Map<String, dynamic>;
+                  final features = (json['features'] as List?) ?? const [];
+                  final parsed = features
+                      .whereType<Map>()
+                      .map((f) {
+                        final props = (f['properties'] as Map?) ?? const {};
+                        final cc =
+                            props['countrycode']?.toString().toUpperCase();
+                        if (cc != null && cc.isNotEmpty && cc != 'IN') {
+                          return null;
+                        }
+                        final coords =
+                            ((f['geometry'] as Map?)?['coordinates'] as List?) ??
+                                const [];
+                        if (coords.length < 2) return null;
+                        final lng = (coords[0] as num?)?.toDouble();
+                        final lat = (coords[1] as num?)?.toDouble();
+                        if (lat == null || lng == null) return null;
+                        final name = (props['name'] ??
+                                props['city'] ??
+                                props['district'] ??
+                                props['state'] ??
+                                q)
+                            .toString()
+                            .trim();
+                        final sub = [
+                          if (props['city'] != null &&
+                              props['city'].toString() != name)
+                            props['city'].toString(),
+                          if (props['state'] != null) props['state'].toString(),
+                        ].join(', ');
+                        return _PlaceSuggestion(
+                          name: name,
+                          subtitle: sub,
+                          lat: lat,
+                          lng: lng,
+                        );
+                      })
+                      .whereType<_PlaceSuggestion>()
+                      .toList();
+                  if (ctx.mounted) {
+                    setSheetState(() {
+                      hits = parsed;
+                      searching = false;
+                    });
+                  }
+                  return;
+                }
+              } catch (_) {}
+              if (ctx.mounted) setSheetState(() => searching = false);
+            }
+
+            Future<void> commitPlace(
+              String address,
+              double lat,
+              double lng,
+            ) async {
+              final chosenLabel = presetLabel ??
+                  (selectedIcon == 'home'
+                      ? 'Home'
+                      : (selectedIcon == 'work'
+                          ? 'Work'
+                          : (labelCtrl.text.trim().isNotEmpty
+                              ? labelCtrl.text.trim()
+                              : address.split(',').first.trim())));
+              final s = await FuelPriceService.instance
+                  .resolveStateFromCoordinates(lat, lng);
+              await _saveFavouritePlace(
+                label: chosenLabel,
+                icon: selectedIcon,
+                address: address,
+                lat: lat,
+                lng: lng,
+                state: s.stateName,
+              );
+              if (ctx.mounted) Navigator.of(ctx).pop();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('$chosenLabel saved to My Places'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
+            }
+
+            final sheetTitle = presetLabel != null
+                ? 'Set $presetLabel Location'
+                : 'Add Favourite Place';
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                16,
+                18,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    sheetTitle,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (presetLabel == null) ...[
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('🏠 Home'),
+                          selected: selectedIcon == 'home',
+                          onSelected: (_) => setSheetState(() {
+                            selectedIcon = 'home';
+                            labelCtrl.text = 'Home';
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: const Text('🏢 Work'),
+                          selected: selectedIcon == 'work',
+                          onSelected: (_) => setSheetState(() {
+                            selectedIcon = 'work';
+                            labelCtrl.text = 'Work';
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: const Text('⭐ Custom'),
+                          selected: selectedIcon == 'star',
+                          onSelected: (_) => setSheetState(() {
+                            selectedIcon = 'star';
+                            if (labelCtrl.text == 'Home' ||
+                                labelCtrl.text == 'Work') {
+                              labelCtrl.clear();
+                            }
+                          }),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: labelCtrl,
+                      enabled: selectedIcon == 'star',
+                      decoration: InputDecoration(
+                        labelText: 'Label (e.g. Garage, Parents)',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  TextField(
+                    controller: searchCtrl,
+                    autofocus: true,
+                    onChanged: (v) {
+                      debounce?.cancel();
+                      debounce = Timer(
+                        const Duration(milliseconds: 300),
+                        () => runSearch(v),
+                      );
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Search address or area',
+                      hintText: 'Type at least 2 characters...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: IconButton(
+                        tooltip: 'Pick on Map',
+                        icon: const Icon(
+                          Icons.add_location_alt_outlined,
+                          color: Color(0xFF0038A8),
+                        ),
+                        onPressed: () async {
+                          final picked = await Navigator.of(ctx)
+                              .push<TripLocationPoint>(
+                            MaterialPageRoute(
+                              builder: (_) => TripMapPickerScreen(
+                                isRouteView: false,
+                                title: sheetTitle,
+                                initialCenter: _startPoint,
+                              ),
+                            ),
+                          );
+                          if (picked != null) {
+                            await commitPlace(
+                              picked.label,
+                              picked.coords.latitude,
+                              picked.coords.longitude,
+                            );
+                          }
+                        },
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                  if (searching)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
+                  if (hits.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 220),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: hits.length,
+                        separatorBuilder: (_, _) =>
+                            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                        itemBuilder: (_, i) {
+                          final hit = hits[i];
+                          return ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.location_on_outlined,
+                              size: 18,
+                              color: Color(0xFF0038A8),
+                            ),
+                            title: Text(
+                              hit.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: hit.subtitle.isNotEmpty
+                                ? Text(
+                                    hit.subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11.5),
+                                  )
+                                : null,
+                            onTap: () => commitPlace(
+                              hit.shortLabel,
+                              hit.lat,
+                              hit.lng,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    debounce?.cancel();
+    labelCtrl.dispose();
+    searchCtrl.dispose();
   }
 
   Future<void> _selectRecentPlace(
@@ -2047,6 +2737,38 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     suffixIcon: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (_startPoint != null &&
+                            _fromController.text.trim().isNotEmpty)
+                          IconButton(
+                            tooltip: 'Save to My Places',
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                            icon: Icon(
+                              _findFavouriteForCoords(
+                                        _startPoint!.latitude,
+                                        _startPoint!.longitude,
+                                      ) !=
+                                      null
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              color: _findFavouriteForCoords(
+                                        _startPoint!.latitude,
+                                        _startPoint!.longitude,
+                                      ) !=
+                                      null
+                                  ? const Color(0xFFF59E0B)
+                                  : const Color(0xFF64748B),
+                              size: 20,
+                            ),
+                            onPressed: () => _openSaveFavouriteSheet(
+                              address: _fromController.text.trim(),
+                              lat: _startPoint!.latitude,
+                              lng: _startPoint!.longitude,
+                            ),
+                          ),
                         IconButton(
                           tooltip: 'Pick on Map',
                           icon: const Icon(
@@ -2122,7 +2844,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   )
                 else if (_fromFocusNode.hasFocus &&
                     _fromController.text.trim().length < 2 &&
-                    _recentPlaces.isNotEmpty)
+                    (_favouritePlaces.isNotEmpty || _recentPlaces.isNotEmpty))
                   _buildRecentPlacesDropdown(isFrom: true),
                 for (int i = 0; i < _stops.length; i++) ...[
                   Padding(
@@ -2266,6 +2988,38 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     suffixIcon: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (_endPoint != null &&
+                            _toController.text.trim().isNotEmpty)
+                          IconButton(
+                            tooltip: 'Save to My Places',
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                            icon: Icon(
+                              _findFavouriteForCoords(
+                                        _endPoint!.latitude,
+                                        _endPoint!.longitude,
+                                      ) !=
+                                      null
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              color: _findFavouriteForCoords(
+                                        _endPoint!.latitude,
+                                        _endPoint!.longitude,
+                                      ) !=
+                                      null
+                                  ? const Color(0xFFF59E0B)
+                                  : const Color(0xFF64748B),
+                              size: 20,
+                            ),
+                            onPressed: () => _openSaveFavouriteSheet(
+                              address: _toController.text.trim(),
+                              lat: _endPoint!.latitude,
+                              lng: _endPoint!.longitude,
+                            ),
+                          ),
                         IconButton(
                           tooltip: 'Pick on Map',
                           icon: const Icon(
@@ -2340,7 +3094,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   )
                 else if (_toFocusNode.hasFocus &&
                     _toController.text.trim().length < 2 &&
-                    _recentPlaces.isNotEmpty)
+                    (_favouritePlaces.isNotEmpty || _recentPlaces.isNotEmpty))
                   _buildRecentPlacesDropdown(isFrom: false),
                 if (_stops.length < 8) ...[
                   const SizedBox(height: 6),
@@ -2387,6 +3141,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 10),
+          _buildQuickPlacesRow(),
           const SizedBox(height: 12),
 
           // Vehicle Picker & Efficiency Section
@@ -3446,6 +4202,109 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     );
   }
 
+  Widget _buildQuickPlacesRow() {
+    _FavouritePlace? homePlace;
+    _FavouritePlace? workPlace;
+    final customPlaces = <_FavouritePlace>[];
+    for (final p in _favouritePlaces) {
+      if (p.icon == 'home' && homePlace == null) {
+        homePlace = p;
+      } else if (p.icon == 'work' && workPlace == null) {
+        workPlace = p;
+      } else {
+        customPlaces.add(p);
+      }
+    }
+
+    Widget buildChip({
+      required String label,
+      required VoidCallback onTap,
+      bool isSaved = false,
+      bool isAdd = false,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ActionChip(
+          onPressed: onTap,
+          backgroundColor: isAdd
+              ? const Color(0xFFF1F5F9)
+              : (isSaved ? const Color(0xFFEFF6FF) : Colors.white),
+          side: BorderSide(
+            color: isSaved
+                ? const Color(0xFFBFDBFE)
+                : const Color(0xFFE2E8F0),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          label: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: isAdd
+                  ? const Color(0xFF0038A8)
+                  : (isSaved
+                      ? const Color(0xFF0038A8)
+                      : const Color(0xFF334155)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 38,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            buildChip(
+              label: '🏠 Home',
+              isSaved: homePlace != null,
+              onTap: () {
+                if (homePlace != null) {
+                  _selectFavouritePlace(homePlace);
+                } else {
+                  _openAddOrSetPlaceSheet(
+                    presetLabel: 'Home',
+                    presetIcon: 'home',
+                  );
+                }
+              },
+            ),
+            buildChip(
+              label: '🏢 Work',
+              isSaved: workPlace != null,
+              onTap: () {
+                if (workPlace != null) {
+                  _selectFavouritePlace(workPlace);
+                } else {
+                  _openAddOrSetPlaceSheet(
+                    presetLabel: 'Work',
+                    presetIcon: 'work',
+                  );
+                }
+              },
+            ),
+            for (final p in customPlaces)
+              buildChip(
+                label: '⭐ ${p.label}',
+                isSaved: true,
+                onTap: () => _selectFavouritePlace(p),
+              ),
+            buildChip(
+              label: '+ Add Place',
+              isAdd: true,
+              onTap: () => _openAddOrSetPlaceSheet(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildRecentPlacesDropdown({required bool isFrom}) {
     return Container(
       margin: const EdgeInsets.only(top: 6),
@@ -3464,85 +4323,194 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 8, 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Recent Searches',
+          if (_favouritePlaces.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(14, 10, 14, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'My Places',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF64748B),
+                    color: Color(0xFF0038A8),
                   ),
                 ),
-                TextButton(
-                  onPressed: _clearRecentPlaces,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            for (final fav in _favouritePlaces)
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  fav.icon == 'home'
+                      ? Icons.home_rounded
+                      : (fav.icon == 'work'
+                          ? Icons.work_rounded
+                          : Icons.star_rounded),
+                  size: 18,
+                  color: fav.icon == 'star'
+                      ? const Color(0xFFF59E0B)
+                      : const Color(0xFF0038A8),
+                ),
+                title: Text(
+                  fav.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
                   ),
-                  child: const Text(
-                    'Clear',
+                ),
+                subtitle: fav.address.isNotEmpty && fav.address != fav.label
+                    ? Text(
+                        fav.address,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF64748B),
+                        ),
+                      )
+                    : null,
+                trailing: IconButton(
+                  tooltip: 'Delete saved place',
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: Color(0xFF94A3B8),
+                  ),
+                  onPressed: () => _removeFavouritePlace(fav.id),
+                ),
+                onTap: () => _selectFavouritePlace(fav, isFromOverride: isFrom),
+              ),
+            if (_recentPlaces.isNotEmpty)
+              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          ],
+          if (_recentPlaces.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 8, 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Recent Searches',
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF0038A8),
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF64748B),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-          for (int i = 0; i < _recentPlaces.length; i++)
-            ListTile(
-              dense: true,
-              leading: const Icon(
-                Icons.history_rounded,
-                size: 18,
-                color: Color(0xFF64748B),
-              ),
-              title: Text(
-                _recentPlaces[i].label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF111827),
-                ),
-              ),
-              subtitle: (_recentPlaces[i].subtitle.isNotEmpty ||
-                      _recentPlaces[i].state.isNotEmpty)
-                  ? Text(
-                      _recentPlaces[i].subtitle.isNotEmpty
-                          ? _recentPlaces[i].subtitle
-                          : _recentPlaces[i].state,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF64748B),
+                  TextButton(
+                    onPressed: _clearRecentPlaces,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
                       ),
-                    )
-                  : null,
-              trailing: IconButton(
-                tooltip: 'Remove',
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 16,
-                  color: Color(0xFF94A3B8),
-                ),
-                onPressed: () => _removeRecentPlace(i),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Clear',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0038A8),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              onTap: () => _selectRecentPlace(_recentPlaces[i], isFrom: isFrom),
             ),
+            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            for (int i = 0; i < _recentPlaces.length; i++)
+              ListTile(
+                dense: true,
+                leading: const Icon(
+                  Icons.history_rounded,
+                  size: 18,
+                  color: Color(0xFF64748B),
+                ),
+                title: Text(
+                  _recentPlaces[i].label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                subtitle: (_recentPlaces[i].subtitle.isNotEmpty ||
+                        _recentPlaces[i].state.isNotEmpty)
+                    ? Text(
+                        _recentPlaces[i].subtitle.isNotEmpty
+                            ? _recentPlaces[i].subtitle
+                            : _recentPlaces[i].state,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF64748B),
+                        ),
+                      )
+                    : null,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Save to My Places',
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        _findFavouriteForCoords(
+                                  _recentPlaces[i].lat,
+                                  _recentPlaces[i].lng,
+                                ) !=
+                                null
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        size: 18,
+                        color: _findFavouriteForCoords(
+                                  _recentPlaces[i].lat,
+                                  _recentPlaces[i].lng,
+                                ) !=
+                                null
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF94A3B8),
+                      ),
+                      onPressed: () => _openSaveFavouriteSheet(
+                        address: _recentPlaces[i].label,
+                        lat: _recentPlaces[i].lat,
+                        lng: _recentPlaces[i].lng,
+                        state: _recentPlaces[i].state,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Remove',
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      onPressed: () => _removeRecentPlace(i),
+                    ),
+                  ],
+                ),
+                onTap: () =>
+                    _selectRecentPlace(_recentPlaces[i], isFrom: isFrom),
+              ),
+          ],
         ],
       ),
     );
