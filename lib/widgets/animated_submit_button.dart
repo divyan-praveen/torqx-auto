@@ -139,17 +139,21 @@ class _AnimatedSubmitButtonState extends State<AnimatedSubmitButton>
             width: targetWidth,
             height: widget.height,
             decoration: BoxDecoration(
-              color: const Color(0xFF1F2335),
+              color: isComplete
+                  ? const Color(0xFF15803D)
+                  : const Color(0xFF0038A8),
               borderRadius: BorderRadius.circular(50),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x330F172A),
+                  color: Color(0x330038A8),
                   blurRadius: 12,
                   offset: Offset(0, 4),
                 ),
               ],
               border: Border.all(
-                color: const Color(0xFF333952),
+                color: isComplete
+                    ? const Color(0xFF16A34A)
+                    : const Color(0xFF1D4ED8),
                 width: 1,
               ),
             ),
@@ -180,7 +184,7 @@ class _AnimatedSubmitButtonState extends State<AnimatedSubmitButton>
                                       size: const Size(20, 20),
                                       painter: _CheckmarkPainter(
                                         progress: _checkController.value,
-                                        color: const Color(0xFF5CFFA1),
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ),
@@ -202,7 +206,7 @@ class _AnimatedSubmitButtonState extends State<AnimatedSubmitButton>
                                 children: [
                                   const Icon(
                                     Icons.arrow_forward_rounded,
-                                    color: Color(0xFF5C86FF),
+                                    color: Colors.white,
                                     size: 19,
                                   ),
                                   const SizedBox(width: 8),
@@ -254,7 +258,7 @@ class _BouncingDots extends StatelessWidget {
                   width: 8,
                   height: 8,
                   decoration: const BoxDecoration(
-                    color: Color(0xFF5C86FF),
+                    color: Colors.white,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -355,9 +359,11 @@ class _ConfettiBurstOverlayState extends State<_ConfettiBurstOverlay>
   late final List<_ConfettiParticle> _particles;
 
   static const _palette = [
-    (Color(0xFF7B5CFF), Color(0xFF6245E0)),
-    (Color(0xFFB3C7FF), Color(0xFF8FA5E5)),
-    (Color(0xFF5C86FF), Color(0xFF345DD1)),
+    (Color(0xFF0038A8), Color(0xFF00297A)),
+    (Color(0xFF2563EB), Color(0xFF1D4ED8)),
+    (Color(0xFF60A5FA), Color(0xFF3B82F6)),
+    (Color(0xFF16A34A), Color(0xFF15803D)),
+    (Color(0xFFFFFFFF), Color(0xFFE2E8F0)),
   ];
 
   @override
