@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -13,6 +14,7 @@ import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/on_road_price_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/animated_submit_button.dart';
 import '../widgets/torqx_brand_header.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'brand_explorer_screen.dart';
@@ -2399,8 +2401,9 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
         ? rawDigits.substring(rawDigits.length - 10)
         : rawDigits;
     final phoneController = TextEditingController(text: initialPhone);
+    final panController = TextEditingController();
     final formKey = GlobalKey<FormState>();
-    bool isSubmitting = false;
+    SubmitButtonState buttonState = SubmitButtonState.ready;
     String? submitError;
 
     await showModalBottomSheet<void>(
@@ -2412,6 +2415,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
+            final isBusy = buttonState != SubmitButtonState.ready;
             return Padding(
               padding: EdgeInsets.fromLTRB(
                 20,
@@ -2438,7 +2442,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                             ),
                           ),
                           IconButton(
-                            onPressed: isSubmitting
+                            onPressed: isBusy
                                 ? null
                                 : () => Navigator.of(sheetCtx).pop(),
                             icon: const Icon(Icons.close_rounded),
@@ -2490,7 +2494,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       const SizedBox(height: 14),
                       TextFormField(
                         controller: nameController,
-                        enabled: !isSubmitting,
+                        enabled: !isBusy,
                         textCapitalization: TextCapitalization.words,
                         decoration: InputDecoration(
                           labelText: 'Full Name',
@@ -2506,7 +2510,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: phoneController,
-                        enabled: !isSubmitting,
+                        enabled: !isBusy,
                         keyboardType: TextInputType.number,
                         maxLength: 10,
                         inputFormatters: [
@@ -2538,6 +2542,39 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                           return null;
                         },
                       ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: panController,
+                        enabled: !isBusy,
+                        textCapitalization: TextCapitalization.characters,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[a-zA-Z0-9]'),
+                          ),
+                          LengthLimitingTextInputFormatter(10),
+                          _UpperCaseTextFormatter(),
+                        ],
+                        decoration: InputDecoration(
+                          labelText: 'PAN Card Number',
+                          hintText: 'ABCDE1234F',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                        ),
+                        validator: (val) {
+                          final pan = (val ?? '').trim().toUpperCase();
+                          if (pan.isNotEmpty &&
+                              !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$')
+                                  .hasMatch(pan)) {
+                            return 'Enter valid 10-character PAN (e.g. ABCDE1234F)';
+                          }
+                          return null;
+                        },
+                      ),
                       if (submitError != null) ...[
                         const SizedBox(height: 8),
                         Text(
@@ -2550,110 +2587,102 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
                         ),
                       ],
                       const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 46,
-                        child: ElevatedButton(
-                          onPressed: isSubmitting
-                              ? null
-                              : () async {
-                                  if (!formKey.currentState!.validate()) {
-                                    return;
-                                  }
-                                  setSheetState(() {
-                                    isSubmitting = true;
-                                    submitError = null;
-                                  });
-                                  try {
-                                    final headers = await AuthService.instance
-                                        .authHeaders();
-                                    final res = await http
-                                        .post(
-                                          Uri.parse(
-                                            '${ApiConfig.baseUrl}/leads/emi-offer',
-                                          ),
-                                          headers: headers,
-                                          body: jsonEncode({
-                                            'customer_name':
-                                                nameController.text.trim(),
-                                            'customer_email':
-                                                user?.email ?? '',
-                                            'customer_phone': phoneController
-                                                .text
-                                                .replaceAll(RegExp(r'\D'), ''),
-                                            'vehicle_name': model.displayTitle,
-                                            'variant_name':
-                                                selectedVariant?.variantName ??
-                                                    '',
-                                            'state_name': breakdown.stateName,
-                                            'on_road_price': onRoadPrice,
-                                            'tenure_years': tenureYears,
-                                            'estimated_emi': estimatedEmi,
-                                          }),
-                                        )
-                                        .timeout(const Duration(seconds: 25));
+                      AnimatedSubmitButton(
+                        state: buttonState,
+                        label: 'Confirm & Get Offers',
+                        successLabel: 'Success',
+                        onPressed: () async {
+                          if (!formKey.currentState!.validate()) {
+                            return;
+                          }
+                          FocusScope.of(ctx).unfocus();
+                          setSheetState(() {
+                            buttonState = SubmitButtonState.loading;
+                            submitError = null;
+                          });
+                          try {
+                            final headers =
+                                await AuthService.instance.authHeaders();
+                            final res = await http
+                                .post(
+                                  Uri.parse(
+                                    '${ApiConfig.baseUrl}/leads/emi-offer',
+                                  ),
+                                  headers: headers,
+                                  body: jsonEncode({
+                                    'customer_name':
+                                        nameController.text.trim(),
+                                    'customer_email': user?.email ?? '',
+                                    'customer_phone': phoneController.text
+                                        .replaceAll(RegExp(r'\D'), ''),
+                                    'pan_number':
+                                        panController.text.trim().toUpperCase(),
+                                    'vehicle_name': model.displayTitle,
+                                    'variant_name':
+                                        selectedVariant?.variantName ?? '',
+                                    'state_name': breakdown.stateName,
+                                    'on_road_price': onRoadPrice,
+                                    'tenure_years': tenureYears,
+                                    'estimated_emi': estimatedEmi,
+                                  }),
+                                )
+                                .timeout(const Duration(seconds: 45));
 
-                                    final body = jsonDecode(res.body)
-                                        as Map<String, dynamic>;
-                                    if (res.statusCode >= 200 &&
-                                        res.statusCode < 300 &&
-                                        body['success'] == true) {
-                                      if (sheetCtx.mounted) {
-                                        Navigator.of(sheetCtx).pop();
-                                      }
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            backgroundColor: Color(0xFF059669),
-                                            content: Text(
-                                              'Request sent! Our loan team will contact you shortly.',
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    } else {
-                                      setSheetState(() {
-                                        isSubmitting = false;
-                                        submitError = body['message']
-                                                ?.toString() ??
-                                            'Unable to submit request. Please try again.';
-                                      });
-                                    }
-                                  } catch (_) {
-                                    setSheetState(() {
-                                      isSubmitting = false;
-                                      submitError =
-                                          'Network error. Please try again.';
-                                    });
-                                  }
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0038A8),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: isSubmitting
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white,
+                            Map<String, dynamic> body = const {};
+                            try {
+                              final decoded = jsonDecode(res.body);
+                              if (decoded is Map<String, dynamic>) {
+                                body = decoded;
+                              }
+                            } catch (_) {}
+
+                            if (res.statusCode >= 200 &&
+                                res.statusCode < 300 &&
+                                body['success'] == true) {
+                              if (!ctx.mounted) return;
+                              setSheetState(() {
+                                buttonState = SubmitButtonState.complete;
+                              });
+                              await Future<void>.delayed(
+                                const Duration(milliseconds: 1800),
+                              );
+                              if (sheetCtx.mounted) {
+                                Navigator.of(sheetCtx).pop();
+                              }
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    backgroundColor: Color(0xFF059669),
+                                    content: Text(
+                                      'Request sent! Our loan team will contact you shortly.',
                                     ),
                                   ),
-                                )
-                              : const Text(
-                                  'Confirm & Get Offers',
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                        ),
+                                );
+                              }
+                            } else {
+                              if (!ctx.mounted) return;
+                              setSheetState(() {
+                                buttonState = SubmitButtonState.ready;
+                                submitError = body['message']?.toString() ??
+                                    'Server returned ${res.statusCode}. Please try again.';
+                              });
+                            }
+                          } on TimeoutException {
+                            if (!ctx.mounted) return;
+                            setSheetState(() {
+                              buttonState = SubmitButtonState.ready;
+                              submitError =
+                                  'Server is waking up. Please tap submit again.';
+                            });
+                          } catch (e) {
+                            if (!ctx.mounted) return;
+                            setSheetState(() {
+                              buttonState = SubmitButtonState.ready;
+                              submitError =
+                                  'Could not reach server. Please check your connection.';
+                            });
+                          }
+                        },
                       ),
                     ],
                   ),
@@ -2667,6 +2696,7 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
 
     nameController.dispose();
     phoneController.dispose();
+    panController.dispose();
   }
 
   Widget _buildOnRoadBreakdownBox(OnRoadPriceBreakdown breakdown) {
@@ -3911,5 +3941,15 @@ class _FloatingHeroButton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _UpperCaseTextFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    return newValue.copyWith(text: newValue.text.toUpperCase());
   }
 }
