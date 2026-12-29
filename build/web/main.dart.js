@@ -126913,7 +126913,7 @@ if(r==null)return
 s=this.a.c?B.aaV:B.FV
 A.ag(r,!1).XE(A.bk2(!0,new A.b4K(s),B.cS,null,B.xm,new A.b4L(),t.H))},
 I(a){var s=null
-return A.adT(A.ef(s,B.f,A.d2(B.aG,A.b([A.c0(A.bjx("assets/splash_logo.png",B.mz,B.aX,A.ba(a,s,t.w).w.a.a*0.7),s,s),B.acD],t.p),B.p,B.aF,s),s,s,s),B.u2,t.lu)}}
+return A.adT(A.ef(s,B.f,A.d2(B.aG,A.b([A.c0(A.bjx("assets/splash_logo.png",B.mz,B.aX,A.ba(a,s,t.w).w.a.a*0.72),s,s),B.acD],t.p),B.p,B.aF,s),s,s,s),B.u2,t.lu)}}
 A.b4K.prototype={
 $3(a,b,c){return this.a},
 $S:145}
