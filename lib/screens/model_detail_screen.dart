@@ -2395,308 +2395,34 @@ class _ModelDetailScreenState extends State<ModelDetailScreen> {
     required int estimatedEmi,
     required AuthUser? user,
   }) async {
-    final nameController = TextEditingController(text: user?.fullName ?? '');
-    final rawDigits = (user?.phone ?? '').replaceAll(RegExp(r'\D'), '');
-    final initialPhone = rawDigits.length >= 10
-        ? rawDigits.substring(rawDigits.length - 10)
-        : rawDigits;
-    final phoneController = TextEditingController(text: initialPhone);
-    final panController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    SubmitButtonState buttonState = SubmitButtonState.ready;
-    String? submitError;
-
-    await showModalBottomSheet<void>(
+    final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final isBusy = buttonState != SubmitButtonState.ready;
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                18,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: Form(
-                key: formKey,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Get EMI Offers',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF111827),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: isBusy
-                                ? null
-                                : () => Navigator.of(sheetCtx).pop(),
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              model.displayTitle,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF1E293B),
-                              ),
-                            ),
-                            if (selectedVariant != null) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                'Variant: ${selectedVariant.variantName}',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: Color(0xFF475569),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 2),
-                            Text(
-                              'State: ${breakdown.stateName} · Tenure: $tenureYears yrs · Est. EMI: ${_formatRupees(estimatedEmi)}/mo',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF0038A8),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: nameController,
-                        enabled: !isBusy,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: InputDecoration(
-                          labelText: 'Full Name',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: phoneController,
-                        enabled: !isBusy,
-                        keyboardType: TextInputType.number,
-                        maxLength: 10,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(10),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'Mobile Number (10 digits) *',
-                          hintText: 'Enter 10-digit mobile number',
-                          prefixText: '+91 ',
-                          counterText: '',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                        ),
-                        validator: (val) {
-                          final digits =
-                              (val ?? '').replaceAll(RegExp(r'\D'), '');
-                          if (digits.isEmpty) {
-                            return 'Mobile number is required.';
-                          }
-                          if (digits.length != 10) {
-                            return 'Please enter a valid 10-digit phone number.';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: panController,
-                        enabled: !isBusy,
-                        textCapitalization: TextCapitalization.characters,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'[a-zA-Z0-9]'),
-                          ),
-                          LengthLimitingTextInputFormatter(10),
-                          _UpperCaseTextFormatter(),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'PAN Card Number',
-                          hintText: 'ABCDE1234F',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                        ),
-                        validator: (val) {
-                          final pan = (val ?? '').trim().toUpperCase();
-                          if (pan.isNotEmpty &&
-                              !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$')
-                                  .hasMatch(pan)) {
-                            return 'Enter valid 10-character PAN (e.g. ABCDE1234F)';
-                          }
-                          return null;
-                        },
-                      ),
-                      if (submitError != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          submitError!,
-                          style: const TextStyle(
-                            color: Color(0xFFDC2626),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      AnimatedSubmitButton(
-                        state: buttonState,
-                        label: 'Confirm & Get Offers',
-                        successLabel: 'Success',
-                        onPressed: () async {
-                          if (!formKey.currentState!.validate()) {
-                            return;
-                          }
-                          FocusScope.of(ctx).unfocus();
-                          setSheetState(() {
-                            buttonState = SubmitButtonState.loading;
-                            submitError = null;
-                          });
-                          try {
-                            final headers =
-                                await AuthService.instance.authHeaders();
-                            final res = await http
-                                .post(
-                                  Uri.parse(
-                                    '${ApiConfig.baseUrl}/leads/emi-offer',
-                                  ),
-                                  headers: headers,
-                                  body: jsonEncode({
-                                    'customer_name':
-                                        nameController.text.trim(),
-                                    'customer_email': user?.email ?? '',
-                                    'customer_phone': phoneController.text
-                                        .replaceAll(RegExp(r'\D'), ''),
-                                    'pan_number':
-                                        panController.text.trim().toUpperCase(),
-                                    'vehicle_name': model.displayTitle,
-                                    'variant_name':
-                                        selectedVariant?.variantName ?? '',
-                                    'state_name': breakdown.stateName,
-                                    'on_road_price': onRoadPrice,
-                                    'tenure_years': tenureYears,
-                                    'estimated_emi': estimatedEmi,
-                                  }),
-                                )
-                                .timeout(const Duration(seconds: 45));
-
-                            Map<String, dynamic> body = const {};
-                            try {
-                              final decoded = jsonDecode(res.body);
-                              if (decoded is Map<String, dynamic>) {
-                                body = decoded;
-                              }
-                            } catch (_) {}
-
-                            if (res.statusCode >= 200 &&
-                                res.statusCode < 300 &&
-                                body['success'] == true) {
-                              if (!ctx.mounted) return;
-                              setSheetState(() {
-                                buttonState = SubmitButtonState.complete;
-                              });
-                              await Future<void>.delayed(
-                                const Duration(milliseconds: 1800),
-                              );
-                              if (sheetCtx.mounted) {
-                                Navigator.of(sheetCtx).pop();
-                              }
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: Color(0xFF059669),
-                                    content: Text(
-                                      'Request sent! Our loan team will contact you shortly.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            } else {
-                              if (!ctx.mounted) return;
-                              setSheetState(() {
-                                buttonState = SubmitButtonState.ready;
-                                submitError = body['message']?.toString() ??
-                                    'Server returned ${res.statusCode}. Please try again.';
-                              });
-                            }
-                          } on TimeoutException {
-                            if (!ctx.mounted) return;
-                            setSheetState(() {
-                              buttonState = SubmitButtonState.ready;
-                              submitError =
-                                  'Server is waking up. Please tap submit again.';
-                            });
-                          } catch (e) {
-                            if (!ctx.mounted) return;
-                            setSheetState(() {
-                              buttonState = SubmitButtonState.ready;
-                              submitError =
-                                  'Could not reach server. Please check your connection.';
-                            });
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _EmiOffersSheet(
+        modelTitle: model.displayTitle,
+        variantName: selectedVariant?.variantName,
+        stateName: breakdown.stateName,
+        onRoadPrice: onRoadPrice,
+        tenureYears: tenureYears,
+        estimatedEmi: estimatedEmi,
+        formattedEstimatedEmi: _formatRupees(estimatedEmi),
+        user: user,
+      ),
     );
 
-    nameController.dispose();
-    phoneController.dispose();
-    panController.dispose();
+    if (submitted == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF059669),
+          content: Text(
+            'Request sent! Our loan team will contact you shortly.',
+          ),
+        ),
+      );
+    }
   }
 
   Widget _buildOnRoadBreakdownBox(OnRoadPriceBreakdown breakdown) {
@@ -3937,6 +3663,318 @@ class _FloatingHeroButton extends StatelessWidget {
             width: 44,
             height: 44,
             child: Center(child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmiOffersSheet extends StatefulWidget {
+  final String modelTitle;
+  final String? variantName;
+  final String stateName;
+  final int onRoadPrice;
+  final int tenureYears;
+  final int estimatedEmi;
+  final String formattedEstimatedEmi;
+  final AuthUser? user;
+
+  const _EmiOffersSheet({
+    required this.modelTitle,
+    required this.variantName,
+    required this.stateName,
+    required this.onRoadPrice,
+    required this.tenureYears,
+    required this.estimatedEmi,
+    required this.formattedEstimatedEmi,
+    required this.user,
+  });
+
+  @override
+  State<_EmiOffersSheet> createState() => _EmiOffersSheetState();
+}
+
+class _EmiOffersSheetState extends State<_EmiOffersSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  late final TextEditingController _phoneController;
+  final TextEditingController _panController = TextEditingController();
+
+  SubmitButtonState _buttonState = SubmitButtonState.ready;
+  String? _submitError;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController =
+        TextEditingController(text: widget.user?.fullName ?? '');
+    final rawDigits =
+        (widget.user?.phone ?? '').replaceAll(RegExp(r'\D'), '');
+    final initialPhone = rawDigits.length >= 10
+        ? rawDigits.substring(rawDigits.length - 10)
+        : rawDigits;
+    _phoneController = TextEditingController(text: initialPhone);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _panController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _buttonState = SubmitButtonState.loading;
+      _submitError = null;
+    });
+
+    try {
+      final headers = await AuthService.instance.authHeaders();
+      final res = await http
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/leads/emi-offer'),
+            headers: headers,
+            body: jsonEncode({
+              'customer_name': _nameController.text.trim(),
+              'customer_email': widget.user?.email ?? '',
+              'customer_phone':
+                  _phoneController.text.replaceAll(RegExp(r'\D'), ''),
+              'pan_number': _panController.text.trim().toUpperCase(),
+              'vehicle_name': widget.modelTitle,
+              'variant_name': widget.variantName ?? '',
+              'state_name': widget.stateName,
+              'on_road_price': widget.onRoadPrice,
+              'tenure_years': widget.tenureYears,
+              'estimated_emi': widget.estimatedEmi,
+            }),
+          )
+          .timeout(const Duration(seconds: 45));
+
+      Map<String, dynamic> body = const {};
+      try {
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map<String, dynamic>) {
+          body = decoded;
+        }
+      } catch (_) {}
+
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          body['success'] == true) {
+        if (!mounted) return;
+        setState(() => _buttonState = SubmitButtonState.complete);
+        await Future<void>.delayed(const Duration(milliseconds: 1800));
+        if (!mounted) return;
+        FocusManager.instance.primaryFocus?.unfocus();
+        Navigator.of(context).pop(true);
+      } else {
+        if (!mounted) return;
+        setState(() {
+          _buttonState = SubmitButtonState.ready;
+          _submitError = body['message']?.toString() ??
+              'Server returned ${res.statusCode}. Please try again.';
+        });
+      }
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _buttonState = SubmitButtonState.ready;
+        _submitError = 'Server is waking up. Please tap submit again.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _buttonState = SubmitButtonState.ready;
+        _submitError = 'Could not reach server. Please check your connection.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBusy = _buttonState != SubmitButtonState.ready;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        18,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Get EMI Offers',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: isBusy
+                        ? null
+                        : () {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            Navigator.of(context).pop(false);
+                          },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.modelTitle,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1E293B),
+                      ),
+                    ),
+                    if (widget.variantName != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Variant: ${widget.variantName}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 2),
+                    Text(
+                      'State: ${widget.stateName} · Tenure: ${widget.tenureYears} yrs · Est. EMI: ${widget.formattedEstimatedEmi}/mo',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0038A8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _nameController,
+                enabled: !isBusy,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: 'Full Name',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneController,
+                enabled: !isBusy,
+                keyboardType: TextInputType.number,
+                maxLength: 10,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                decoration: InputDecoration(
+                  labelText: 'Mobile Number (10 digits) *',
+                  hintText: 'Enter 10-digit mobile number',
+                  prefixText: '+91 ',
+                  counterText: '',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+                validator: (val) {
+                  final digits = (val ?? '').replaceAll(RegExp(r'\D'), '');
+                  if (digits.isEmpty) {
+                    return 'Mobile number is required.';
+                  }
+                  if (digits.length != 10) {
+                    return 'Please enter a valid 10-digit phone number.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _panController,
+                enabled: !isBusy,
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+                  LengthLimitingTextInputFormatter(10),
+                  _UpperCaseTextFormatter(),
+                ],
+                decoration: InputDecoration(
+                  labelText: 'PAN Card Number',
+                  hintText: 'ABCDE1234F',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+                validator: (val) {
+                  final pan = (val ?? '').trim().toUpperCase();
+                  if (pan.isNotEmpty &&
+                      !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$').hasMatch(pan)) {
+                    return 'Enter valid 10-character PAN (e.g. ABCDE1234F)';
+                  }
+                  return null;
+                },
+              ),
+              if (_submitError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _submitError!,
+                  style: const TextStyle(
+                    color: Color(0xFFDC2626),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              AnimatedSubmitButton(
+                state: _buttonState,
+                label: 'Confirm & Get Offers',
+                successLabel: 'Success',
+                onPressed: _submit,
+              ),
+            ],
           ),
         ),
       ),

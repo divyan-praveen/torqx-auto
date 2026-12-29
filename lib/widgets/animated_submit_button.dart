@@ -68,10 +68,12 @@ class _AnimatedSubmitButtonState extends State<AnimatedSubmitButton>
     if (next == SubmitButtonState.complete && prev != SubmitButtonState.complete) {
       _checkController.forward(from: 0.0);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _launchConfettiBurst();
+        if (!mounted) return;
+        _launchConfettiBurst();
       });
     } else if (next != SubmitButtonState.complete) {
       _checkController.reset();
+      _removeConfettiOverlay();
     }
   }
 
@@ -401,6 +403,7 @@ class _ConfettiBurstOverlayState extends State<_ConfettiBurstOverlay>
       ..addListener(_stepPhysics)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed) {
+          if (!mounted) return;
           widget.onComplete();
         }
       })
