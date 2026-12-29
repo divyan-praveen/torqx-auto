@@ -64,7 +64,7 @@ class _SplashScreenState extends State<SplashScreen> {
             Center(
               child: Image.asset(
                 'assets/splash_logo.png',
-                width: MediaQuery.of(context).size.width * 0.72,
+                width: 204,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.high,
               ),
