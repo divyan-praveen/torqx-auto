@@ -15,6 +15,7 @@ import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/fuel_price_service.dart';
 import '../services/my_garage_service.dart';
+import '../services/saved_places_service.dart';
 import '../widgets/torqx_brand_header.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'my_garage_screen.dart';
@@ -89,28 +90,6 @@ class _FavouritePlace {
     required this.lng,
     this.state = '',
   });
-
-  factory _FavouritePlace.fromJson(Map<String, dynamic> json) {
-    return _FavouritePlace(
-      id: (json['id'] ?? '').toString(),
-      label: (json['label'] ?? '').toString(),
-      icon: (json['icon'] ?? 'star').toString(),
-      address: (json['address'] ?? '').toString(),
-      lat: (json['lat'] as num?)?.toDouble() ?? 0.0,
-      lng: (json['lng'] as num?)?.toDouble() ?? 0.0,
-      state: (json['state'] ?? '').toString(),
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'label': label,
-        'icon': icon,
-        'address': address,
-        'lat': lat,
-        'lng': lng,
-        'state': state,
-      };
 }
 
 enum _DrivingCondition { auto, city, highway, custom }
@@ -134,7 +113,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   final GlobalKey _routeCardKey = GlobalKey();
 
   static const String _recentPlacesKey = 'trip_planner_recent_places';
-  static const String _favouritePlacesKey = 'trip_planner_favourite_places';
   List<_RecentPlace> _recentPlaces = [];
   List<_FavouritePlace> _favouritePlaces = [];
   bool _activeFieldIsFrom = false;
@@ -655,30 +633,63 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 
   Future<void> _loadFavouritePlaces() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_favouritePlacesKey);
-      if (raw == null || raw.isEmpty) return;
-      final decoded = jsonDecode(raw) as List;
-      final loaded = decoded
-          .whereType<Map>()
-          .map((e) => _FavouritePlace.fromJson(Map<String, dynamic>.from(e)))
-          .where((p) => p.label.trim().isNotEmpty)
-          .toList();
-      if (mounted) {
-        setState(() => _favouritePlaces = loaded);
-      }
-    } catch (_) {}
+    final local = await SavedPlacesService.instance.getLocalPlaces();
+    if (mounted && local.isNotEmpty) {
+      setState(() {
+        _favouritePlaces = local
+            .map(
+              (p) => _FavouritePlace(
+                id: p.id,
+                label: p.label,
+                icon: p.icon,
+                address: p.address,
+                lat: p.lat,
+                lng: p.lng,
+                state: p.state,
+              ),
+            )
+            .toList();
+      });
+    }
+
+    // Sync with TiDB Cloud when signed in (plus My Garage vehicles)
+    unawaited(MyGarageService.instance.syncFromCloud());
+    final synced = await SavedPlacesService.instance.syncFromCloud();
+    if (mounted) {
+      setState(() {
+        _favouritePlaces = synced
+            .map(
+              (p) => _FavouritePlace(
+                id: p.id,
+                label: p.label,
+                icon: p.icon,
+                address: p.address,
+                lat: p.lat,
+                lng: p.lng,
+                state: p.state,
+              ),
+            )
+            .toList();
+      });
+    }
   }
 
   Future<void> _persistFavouritePlaces(List<_FavouritePlace> items) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _favouritePlacesKey,
-        jsonEncode(items.map((e) => e.toJson()).toList()),
-      );
-    } catch (_) {}
+    await SavedPlacesService.instance.saveLocalPlaces(
+      items
+          .map(
+            (p) => SavedPlace(
+              id: p.id,
+              label: p.label,
+              icon: p.icon,
+              address: p.address,
+              lat: p.lat,
+              lng: p.lng,
+              state: p.state,
+            ),
+          )
+          .toList(),
+    );
   }
 
   _FavouritePlace? _findFavouriteForCoords(double lat, double lng) {
@@ -707,12 +718,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     final cleanIcon = (icon == 'home' || icon == 'work') ? icon : 'star';
     final normLabel = cleanLabel.toLowerCase();
 
+    final removedIds = <String>[];
     final updated = List<_FavouritePlace>.from(_favouritePlaces)
       ..removeWhere((p) {
-        if (id != null && p.id == id) return true;
-        if (cleanIcon == 'home' && p.icon == 'home') return true;
-        if (cleanIcon == 'work' && p.icon == 'work') return true;
-        return p.label.trim().toLowerCase() == normLabel;
+        final match = (id != null && p.id == id) ||
+            (cleanIcon == 'home' && p.icon == 'home') ||
+            (cleanIcon == 'work' && p.icon == 'work') ||
+            p.label.trim().toLowerCase() == normLabel;
+        if (match) removedIds.add(p.id);
+        return match;
       });
 
     final entry = _FavouritePlace(
@@ -739,6 +753,25 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       setState(() => _favouritePlaces = updated);
     }
     await _persistFavouritePlaces(updated);
+
+    for (final oldId in removedIds) {
+      if (oldId != entry.id) {
+        unawaited(SavedPlacesService.instance.deletePlaceFromCloud(oldId));
+      }
+    }
+    unawaited(
+      SavedPlacesService.instance.upsertPlaceToCloud(
+        SavedPlace(
+          id: entry.id,
+          label: entry.label,
+          icon: entry.icon,
+          address: entry.address,
+          lat: entry.lat,
+          lng: entry.lng,
+          state: entry.state,
+        ),
+      ),
+    );
   }
 
   Future<void> _removeFavouritePlace(String id) async {
@@ -748,6 +781,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       setState(() => _favouritePlaces = updated);
     }
     await _persistFavouritePlaces(updated);
+    unawaited(SavedPlacesService.instance.deletePlaceFromCloud(id));
   }
 
   Future<void> _selectFavouritePlace(

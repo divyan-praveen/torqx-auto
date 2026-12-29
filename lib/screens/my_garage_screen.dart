@@ -38,6 +38,18 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
       _loading = false;
     });
 
+    final synced = await MyGarageService.instance.syncFromCloud();
+    if (mounted && synced.length != list.length ||
+        (synced.isNotEmpty &&
+            list.isNotEmpty &&
+            synced.first.id != list.first.id)) {
+      list = synced;
+      setState(() => _vehicles = list);
+    } else if (mounted && synced.isNotEmpty) {
+      list = synced;
+      setState(() => _vehicles = list);
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final alreadyRepaired =
         prefs.getBool('my_garage_strict_photo_repaired_v2') == true;

@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
+
+import '../config/api_config.dart';
+import 'auth_service.dart';
 
 class GarageVehicle {
   final String id;
@@ -108,6 +112,7 @@ class MyGarageService {
   static const _sqliteDbName = 'torqx_garage.db';
   static const _sqliteTable = 'garage_vehicles';
 
+  final ValueNotifier<int> vehiclesVersion = ValueNotifier<int>(0);
   Database? _db;
 
   Future<Database?> _getDb() async {
@@ -219,6 +224,93 @@ class MyGarageService {
       jsonEncode(list.map((e) => e.toJson()).toList()),
     );
     await _syncToSqlite(list);
+    vehiclesVersion.value++;
+  }
+
+  Future<List<GarageVehicle>> syncFromCloud() async {
+    final local = await getVehicles();
+    final token = await AuthService.instance.getToken();
+    if (token == null || token.isEmpty) return local;
+
+    try {
+      final res = await http
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/user/garage'),
+            headers: {'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final rawList = (body['vehicles'] as List?) ?? const [];
+        final cloudVehicles = rawList
+            .whereType<Map>()
+            .map((e) => GarageVehicle.fromJson(Map<String, dynamic>.from(e)))
+            .where((v) => v.id.isNotEmpty && v.brand.isNotEmpty)
+            .toList();
+
+        if (cloudVehicles.isNotEmpty) {
+          await _saveList(cloudVehicles);
+          return cloudVehicles;
+        }
+
+        if (local.isNotEmpty) {
+          await _pushVehiclesToCloud(local);
+        }
+      }
+    } catch (_) {}
+    return local;
+  }
+
+  Future<void> _pushVehicleToCloud(GarageVehicle vehicle) async {
+    final token = await AuthService.instance.getToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      await http
+          .put(
+            Uri.parse('${ApiConfig.baseUrl}/user/garage'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(vehicle.toJson()),
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {}
+  }
+
+  Future<void> _pushVehiclesToCloud(List<GarageVehicle> vehicles) async {
+    if (vehicles.isEmpty) return;
+    final token = await AuthService.instance.getToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      await http
+          .put(
+            Uri.parse('${ApiConfig.baseUrl}/user/garage'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'vehicles': vehicles.map((e) => e.toJson()).toList(),
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+    } catch (_) {}
+  }
+
+  Future<void> _deleteVehicleFromCloud(String clientId) async {
+    final token = await AuthService.instance.getToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      await http
+          .delete(
+            Uri.parse(
+              '${ApiConfig.baseUrl}/user/garage/${Uri.encodeComponent(clientId)}',
+            ),
+            headers: {'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {}
   }
 
   static bool isInvalidLogoImageUrl(String? url) {
@@ -325,8 +417,10 @@ class MyGarageService {
     final updated = makeDefault
         ? list.map((v) => v.copyWith(isDefault: false)).toList()
         : list;
-    updated.add(vehicle.copyWith(isDefault: makeDefault));
+    final saved = vehicle.copyWith(isDefault: makeDefault);
+    updated.add(saved);
     await _saveList(updated);
+    unawaited(_pushVehicleToCloud(saved));
     return updated;
   }
 
@@ -341,6 +435,7 @@ class MyGarageService {
       }
       list[idx] = vehicle;
       await _saveList(list);
+      unawaited(_pushVehicleToCloud(vehicle));
     }
     return list;
   }
@@ -348,10 +443,16 @@ class MyGarageService {
   Future<List<GarageVehicle>> removeVehicle(String id) async {
     final list = List<GarageVehicle>.from(await getVehicles());
     list.removeWhere((v) => v.id == id);
+    GarageVehicle? promoted;
     if (list.isNotEmpty && !list.any((v) => v.isDefault)) {
-      list[0] = list[0].copyWith(isDefault: true);
+      promoted = list[0].copyWith(isDefault: true);
+      list[0] = promoted;
     }
     await _saveList(list);
+    unawaited(_deleteVehicleFromCloud(id));
+    if (promoted != null) {
+      unawaited(_pushVehicleToCloud(promoted));
+    }
     return list;
   }
 
@@ -360,6 +461,7 @@ class MyGarageService {
     final updated =
         list.map((v) => v.copyWith(isDefault: v.id == id)).toList();
     await _saveList(updated);
+    unawaited(_pushVehiclesToCloud(updated));
     return updated;
   }
 }

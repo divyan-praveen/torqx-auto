@@ -10,8 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'local_api_cache_service.dart';
+import 'my_garage_service.dart';
 import 'on_road_price_service.dart';
 import 'push_notification_service.dart';
+import 'saved_places_service.dart';
 import 'used_marketplace_service.dart';
 
 class AuthUser {
@@ -136,6 +138,8 @@ class AuthService {
     OnRoadPriceService.instance.autoDetectStateOnLaunchOrLogin(
       resetManualOverride: true,
     );
+    MyGarageService.instance.syncFromCloud();
+    SavedPlacesService.instance.syncFromCloud();
   }
 
   Future<void> signOut() async {
