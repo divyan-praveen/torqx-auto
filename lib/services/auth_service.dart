@@ -3,11 +3,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
+import '../widgets/location_picker_map_sheet.dart';
 import '../widgets/torqx_muscle_car_loader.dart';
 import 'local_api_cache_service.dart';
 import 'my_garage_service.dart';
@@ -82,9 +84,11 @@ class AuthService {
 
   static const _tokenKey = 'torqx_auto_jwt_token';
   static const _userKey = 'torqx_auto_auth_user';
+  static const _userCityKey = 'user_city';
 
   String? _cachedToken;
   AuthUser? _cachedUser;
+  bool _detectingCityOnSignIn = false;
   final ValueNotifier<AuthUser?> currentUserNotifier = ValueNotifier<AuthUser?>(null);
 
   final GoogleSignIn _googleSignIn = GoogleSignIn(
@@ -127,6 +131,82 @@ class AuthService {
     return token != null && token.isNotEmpty;
   }
 
+  Future<void> _cacheCity(String? city, [SharedPreferences? prefs]) async {
+    final trimmed = (city ?? '').trim();
+    if (trimmed.isEmpty) return;
+    final p = prefs ?? await SharedPreferences.getInstance();
+    await p.setString(_userCityKey, trimmed);
+  }
+
+  Future<String?> getCachedCity() async {
+    final userCity = _cachedUser?.city?.trim();
+    if (userCity != null && userCity.isNotEmpty) return userCity;
+    final prefs = await SharedPreferences.getInstance();
+    final cached = prefs.getString(_userCityKey)?.trim();
+    if (cached != null && cached.isNotEmpty) return cached;
+    return null;
+  }
+
+  Future<void> _autoDetectAndSyncCityOnSignIn() async {
+    if (_detectingCityOnSignIn) return;
+    _detectingCityOnSignIn = true;
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled()
+          .timeout(const Duration(seconds: 3));
+      if (!serviceEnabled) return;
+
+      var permission = await Geolocator.checkPermission()
+          .timeout(const Duration(seconds: 3));
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission()
+            .timeout(const Duration(seconds: 10));
+      }
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return;
+      }
+
+      Position? pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low,
+            timeLimit: Duration(seconds: 10),
+          ),
+        ).timeout(const Duration(seconds: 10));
+      } catch (_) {
+        try {
+          pos = await Geolocator.getLastKnownPosition()
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {}
+      }
+      if (pos == null) return;
+
+      final geo = await LocationPickerMapSheet.reverseGeocode(
+        pos.latitude,
+        pos.longitude,
+      );
+      final detectedCity = geo.city.trim();
+      if (detectedCity.isEmpty) return;
+
+      final currentUser = _cachedUser;
+      final token = _cachedToken;
+      if (currentUser == null || token == null || token.isEmpty) return;
+
+      await _cacheCity(detectedCity);
+
+      final savedCity = (currentUser.city ?? '').trim();
+      if (savedCity.isEmpty ||
+          savedCity.toLowerCase() != detectedCity.toLowerCase()) {
+        await updateProfile(city: detectedCity);
+      }
+    } catch (_) {
+      // Silent background failure
+    } finally {
+      _detectingCityOnSignIn = false;
+    }
+  }
+
   Future<void> _saveSession(String token, AuthUser user) async {
     _cachedToken = token;
     _cachedUser = user;
@@ -134,10 +214,12 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
     await prefs.setString(_userKey, jsonEncode(user.toJson()));
+    await _cacheCity(user.city, prefs);
     PushNotificationService.syncTokenWithBackend();
     OnRoadPriceService.instance.autoDetectStateOnLaunchOrLogin(
       resetManualOverride: true,
     );
+    _autoDetectAndSyncCityOnSignIn();
     MyGarageService.instance.syncFromCloud();
     SavedPlacesService.instance.syncFromCloud();
   }
@@ -156,6 +238,7 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);
+    await prefs.remove(_userCityKey);
     if (prevUserId != null) {
       await prefs.remove('torqx_my_dealers_cache_$prevUserId');
     }
@@ -319,6 +402,7 @@ class AuthService {
     currentUserNotifier.value = updated;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+    await _cacheCity(updated.city, prefs);
     await LocalApiCacheService.instance.putCached(
       'user_profile_${updated.id}',
       jsonEncode(updated.toJson()),
@@ -361,6 +445,7 @@ class AuthService {
             currentUserNotifier.value = updated;
             final prefs = await SharedPreferences.getInstance();
             await prefs.setString(_userKey, jsonEncode(updated.toJson()));
+            await _cacheCity(updated.city, prefs);
             await LocalApiCacheService.instance.putCached(
               'user_profile_${updated.id}',
               jsonEncode(updated.toJson()),

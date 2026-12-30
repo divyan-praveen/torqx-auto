@@ -46,18 +46,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _loadProfile() async {
     final user = await AuthService.instance.getUser();
+    final cachedCity = await AuthService.instance.getCachedCity();
     if (!mounted) return;
     setState(() {
       _user = user;
       _nameCtrl.text = user?.fullName ?? '';
       _phoneCtrl.text = user?.phone ?? '';
-      _cityCtrl.text = user?.city ?? '';
+      final savedCity = (user?.city ?? '').trim();
+      _cityCtrl.text = savedCity.isNotEmpty ? savedCity : (cachedCity ?? '');
       _loading = false;
     });
-
-    if (_cityCtrl.text.trim().isEmpty) {
-      _detectCityFromGps(silent: true);
-    }
 
     final refreshed = await AuthService.instance.fetchProfile() ??
         await AuthService.instance.refreshMe();
