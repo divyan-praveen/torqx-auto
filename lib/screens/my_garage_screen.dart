@@ -27,6 +27,7 @@ class _MyGarageScreenState extends State<MyGarageScreen>
   List<GarageVehicle> _vehicles = const [];
   bool _loading = true;
   List<ActiveVisit> _inServiceVisits = const [];
+  final Set<String> _expandedVisitKeys = <String>{};
   bool _loadingInService = true;
 
   @override
@@ -782,10 +783,165 @@ class _MyGarageScreenState extends State<MyGarageScreen>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
               itemCount: _inServiceVisits.length,
-              itemBuilder: (_, idx) => ActiveServiceCard(
-                visit: _inServiceVisits[idx],
-              ),
+              itemBuilder: (_, idx) {
+                final visit = _inServiceVisits[idx];
+                final key = visit.visitKey;
+                final isExpanded = _expandedVisitKeys.contains(key);
+                return ActiveServiceCard(
+                  visit: visit,
+                  isExpanded: isExpanded,
+                  onTap: () {
+                    setState(() {
+                      if (isExpanded) {
+                        _expandedVisitKeys.remove(key);
+                      } else {
+                        _expandedVisitKeys.add(key);
+                      }
+                    });
+                  },
+                  expandedContent: _buildVisitBillDropdown(visit),
+                );
+              },
             ),
+    );
+  }
+
+  String _formatRupee(double amount) {
+    return '₹${amount.toStringAsFixed(amount % 1 == 0 ? 0 : 2)}';
+  }
+
+  Widget _buildVisitBillDropdown(ActiveVisit visit) {
+    final lowerStatus = visit.status.trim().toLowerCase();
+    final isCancelled =
+        lowerStatus.contains('cancel') || lowerStatus.contains('dismiss');
+
+    Widget content;
+    if (isCancelled) {
+      content = const Text(
+        'Job was cancelled — no charges applicable.',
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFFDC2626),
+        ),
+      );
+    } else if (visit.billItems.isNotEmpty) {
+      final total = visit.billTotal ??
+          visit.billItems.fold<double>(0.0, (sum, item) => sum + item.price);
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (int i = 0; i < visit.billItems.length; i++) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    visit.billItems[i].quantity > 1
+                        ? '${visit.billItems[i].name} × ${visit.billItems[i].quantity}'
+                        : visit.billItems[i].name,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  _formatRupee(visit.billItems[i].price),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Divider(height: 1, color: Color(0xFFE2E8F0)),
+          ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Total Bill',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              Text(
+                _formatRupee(total),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0038A8),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    } else if (visit.billTotal != null) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Total Bill',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              Text(
+                _formatRupee(visit.billTotal!),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0038A8),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Contact garage for itemized copy',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      );
+    } else {
+      content = const Text(
+        'Bill will appear once work is ready for pickup.',
+        style: TextStyle(
+          fontSize: 12.5,
+          color: Color(0xFF64748B),
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: content,
     );
   }
 

@@ -2,10 +2,38 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import 'auth_service.dart';
 import 'my_garage_service.dart';
+
+class BillItem {
+  final String name;
+  final int quantity;
+  final double price;
+
+  const BillItem({
+    required this.name,
+    required this.quantity,
+    required this.price,
+  });
+
+  factory BillItem.fromJson(Map<String, dynamic> json) {
+    final qty = json['quantity'] is int
+        ? json['quantity'] as int
+        : int.tryParse('${json['quantity'] ?? 1}') ?? 1;
+    final rawPrice = json['price'];
+    final price = rawPrice is num
+        ? rawPrice.toDouble()
+        : double.tryParse('${rawPrice ?? 0}') ?? 0.0;
+    return BillItem(
+      name: (json['name'] ?? 'Service').toString(),
+      quantity: qty > 0 ? qty : 1,
+      price: price,
+    );
+  }
+}
 
 class ActiveVisit {
   final String visitRef;
@@ -15,6 +43,7 @@ class ActiveVisit {
   final String? vehicleType;
   final String status;
   final double? billTotal;
+  final List<BillItem> billItems;
   final bool isFreeTier;
   final DateTime? deliveredAt;
   final DateTime? expiresAt;
@@ -27,10 +56,13 @@ class ActiveVisit {
     this.vehicleType,
     required this.status,
     this.billTotal,
+    this.billItems = const [],
     this.isFreeTier = true,
     this.deliveredAt,
     this.expiresAt,
   });
+
+  String get visitKey => '${garageId}_$visitRef';
 
   ActiveVisit copyWith({String? vehicleType}) {
     return ActiveVisit(
@@ -41,6 +73,7 @@ class ActiveVisit {
       vehicleType: vehicleType ?? this.vehicleType,
       status: status,
       billTotal: billTotal,
+      billItems: billItems,
       isFreeTier: isFreeTier,
       deliveredAt: deliveredAt,
       expiresAt: expiresAt,
@@ -56,19 +89,28 @@ class ActiveVisit {
       bill = double.tryParse(rawBill.toString());
     }
 
+    final rawItems = json['bill_items'];
+    final items = rawItems is List
+        ? rawItems
+            .whereType<Map>()
+            .map((e) => BillItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList()
+        : const <BillItem>[];
+
     return ActiveVisit(
       visitRef: (json['visit_ref'] ?? '').toString(),
       garageId: json['garage_id'] is int
           ? json['garage_id'] as int
           : int.tryParse('${json['garage_id'] ?? 0}') ?? 0,
       garageName: (json['garage_name'] ?? 'TorQx Garage').toString(),
-      vehicleNumber: (json['vehicle_number'] ?? '').toString().toUpperCase(),
+      vehicleNumber: (json['vehicle_number'] ?? '').toString().trim().toUpperCase(),
       vehicleType: (() {
         final raw = json['vehicle_type']?.toString().trim();
         return (raw != null && raw.isNotEmpty) ? raw : null;
       })(),
       status: (json['status'] ?? 'Waiting for Garage').toString(),
       billTotal: bill,
+      billItems: items,
       isFreeTier: json['is_free_tier'] == true || json['is_free_tier'] == 1,
       deliveredAt: json['delivered_at'] != null
           ? DateTime.tryParse(json['delivered_at'].toString())
@@ -84,10 +126,71 @@ class ActiveVisitsService {
   ActiveVisitsService._();
   static final ActiveVisitsService instance = ActiveVisitsService._();
 
+  static const String _seenDeliveredPrefsKey = 'torqx_seen_delivered_visits';
+  static const String _pendingDeliveredPrefsKey = 'torqx_pending_delivered_visits';
+
   final ValueNotifier<int> visitsVersion = ValueNotifier<int>(0);
+  final Set<String> _shownThisCycle = <String>{};
+  bool _cycleInitialized = false;
 
   void notifyChanged() {
     visitsVersion.value++;
+  }
+
+  /// Filters visits for HomeScreen:
+  /// - Excludes Cancelled/Dismissed visits.
+  /// - Shows each Delivered visit only once on HomeScreen; on the next refresh
+  ///   (or app relaunch), moves previously shown Delivered keys into
+  ///   SharedPreferences (`torqx_seen_delivered_visits`) so they stay hidden.
+  Future<List<ActiveVisit>> filterForHome(List<ActiveVisit> visits) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final seenKeys =
+          (prefs.getStringList(_seenDeliveredPrefsKey) ?? const <String>[]).toSet();
+
+      if (!_cycleInitialized) {
+        final prevPending =
+            prefs.getStringList(_pendingDeliveredPrefsKey) ?? const <String>[];
+        if (prevPending.isNotEmpty) {
+          seenKeys.addAll(prevPending);
+          await prefs.setStringList(_seenDeliveredPrefsKey, seenKeys.toList());
+          await prefs.remove(_pendingDeliveredPrefsKey);
+        }
+        _cycleInitialized = true;
+      } else if (_shownThisCycle.isNotEmpty) {
+        seenKeys.addAll(_shownThisCycle);
+        await prefs.setStringList(_seenDeliveredPrefsKey, seenKeys.toList());
+        _shownThisCycle.clear();
+        await prefs.remove(_pendingDeliveredPrefsKey);
+      }
+
+      final result = <ActiveVisit>[];
+      final newlyShown = <String>[];
+      for (final v in visits) {
+        final s = v.status.trim().toLowerCase();
+        if (s.contains('cancel') || s.contains('dismiss')) {
+          continue;
+        }
+        if (s.contains('deliver') || s.contains('complet')) {
+          if (seenKeys.contains(v.visitKey)) {
+            continue;
+          }
+          _shownThisCycle.add(v.visitKey);
+          newlyShown.add(v.visitKey);
+        }
+        result.add(v);
+      }
+
+      if (newlyShown.isNotEmpty) {
+        await prefs.setStringList(_pendingDeliveredPrefsKey, newlyShown);
+      }
+      return result;
+    } catch (_) {
+      return visits.where((v) {
+        final s = v.status.trim().toLowerCase();
+        return !s.contains('cancel') && !s.contains('dismiss');
+      }).toList();
+    }
   }
 
   /// Fetches private per-visit active visits for the logged-in customer.

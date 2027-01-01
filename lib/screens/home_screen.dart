@@ -99,8 +99,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     final visits = await ActiveVisitsService.instance.fetchActiveVisits();
+    final homeVisits = await ActiveVisitsService.instance.filterForHome(visits);
     if (mounted) {
-      setState(() => _activeVisits = visits);
+      setState(() => _activeVisits = homeVisits);
     }
   }
 
