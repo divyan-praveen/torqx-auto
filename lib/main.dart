@@ -403,7 +403,9 @@ class _MainShellState extends State<MainShell> {
                 _visitedTabs.add(idx);
                 _currentIndex = idx;
               });
-              if (idx == 3) {
+              if (idx == 0) {
+                _homeKey.currentState?.refreshActiveVisits();
+              } else if (idx == 3) {
                 _sosKey.currentState?.refreshIfEmpty();
               }
             },

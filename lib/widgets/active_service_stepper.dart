@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'torqx_muscle_car_loader.dart';
+
 class ActiveServiceStepper extends StatelessWidget {
   const ActiveServiceStepper({
     super.key,
@@ -51,13 +53,18 @@ class ActiveServiceStepper extends StatelessWidget {
     }
   }
 
-  IconData _vehicleIconForType(String? rawType) {
+  bool _isTwoWheeler(String? rawType) {
     final t = (rawType ?? '').trim().toLowerCase();
-    if (t.contains('2') ||
+    return t.contains('2') ||
         t.contains('two') ||
         t.contains('bike') ||
         t.contains('scooter') ||
-        t.contains('motorcycle')) {
+        t.contains('motorcycle');
+  }
+
+  IconData? _nonCarIcon(String? rawType) {
+    final t = (rawType ?? '').trim().toLowerCase();
+    if (_isTwoWheeler(rawType)) {
       return Icons.two_wheeler_rounded;
     }
     if (t.contains('3') || t.contains('three') || t.contains('auto')) {
@@ -69,7 +76,7 @@ class ActiveServiceStepper extends StatelessWidget {
         t.contains('6')) {
       return Icons.local_shipping_rounded;
     }
-    return Icons.directions_car_rounded;
+    return null;
   }
 
   @override
@@ -78,16 +85,18 @@ class ActiveServiceStepper extends StatelessWidget {
     final progress = stageIndex / 3.0;
     final activeColor = _activeColorForStage(stageIndex);
     final activeTextColor = _activeTextColorForStage(stageIndex);
-    final vehicleIcon = _vehicleIconForType(vehicleType);
+    final nonCarIcon = _nonCarIcon(vehicleType);
+    final isMuscleCar = nonCarIcon == null;
+    final double badgeWidth = isMuscleCar ? 40.0 : 28.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: 30,
+          height: 34,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              const double horizontalInset = 12.0;
+              const double horizontalInset = 20.0;
               final double usableWidth =
                   (constraints.maxWidth - (horizontalInset * 2))
                       .clamp(0.0, double.infinity);
@@ -97,7 +106,7 @@ class ActiveServiceStepper extends StatelessWidget {
                 children: [
                   Positioned(
                     left: horizontalInset,
-                    top: 13,
+                    top: 15,
                     width: usableWidth,
                     height: 4,
                     child: Container(
@@ -109,7 +118,7 @@ class ActiveServiceStepper extends StatelessWidget {
                   ),
                   Positioned(
                     left: horizontalInset,
-                    top: 13,
+                    top: 15,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 500),
                       curve: Curves.easeOutCubic,
@@ -124,7 +133,7 @@ class ActiveServiceStepper extends StatelessWidget {
                   for (int idx = 0; idx < 4; idx++)
                     Positioned(
                       left: horizontalInset + usableWidth * (idx / 3.0) - 4,
-                      top: 11,
+                      top: 13,
                       child: Container(
                         width: 8,
                         height: 8,
@@ -139,29 +148,62 @@ class ActiveServiceStepper extends StatelessWidget {
                   AnimatedPositioned(
                     duration: const Duration(milliseconds: 550),
                     curve: Curves.easeOutCubic,
-                    left: horizontalInset + (usableWidth * progress) - 13,
-                    top: 2,
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: activeColor, width: 2),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x22000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
+                    left: horizontalInset +
+                        (usableWidth * progress) -
+                        (badgeWidth / 2),
+                    top: isMuscleCar ? 5 : 3,
+                    child: isMuscleCar
+                        ? Container(
+                            width: badgeWidth,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: activeColor,
+                                width: 1.8,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x22000000),
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: ColorFiltered(
+                              colorFilter: ColorFilter.mode(
+                                activeColor,
+                                BlendMode.srcATop,
+                              ),
+                              child: const TorqxMuscleCarLoader(
+                                compact: true,
+                                height: 18,
+                              ),
+                            ),
+                          )
+                        : Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: activeColor, width: 2),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x22000000),
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              nonCarIcon,
+                              size: 16,
+                              color: activeColor,
+                            ),
                           ),
-                        ],
-                      ),
-                      child: Icon(
-                        vehicleIcon,
-                        size: 16,
-                        color: activeColor,
-                      ),
-                    ),
                   ),
                 ],
               );

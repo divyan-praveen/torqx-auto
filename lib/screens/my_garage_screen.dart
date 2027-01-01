@@ -22,7 +22,7 @@ class MyGarageScreen extends StatefulWidget {
 }
 
 class _MyGarageScreenState extends State<MyGarageScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabController;
   List<GarageVehicle> _vehicles = const [];
   bool _loading = true;
@@ -32,6 +32,7 @@ class _MyGarageScreenState extends State<MyGarageScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
@@ -41,7 +42,15 @@ class _MyGarageScreenState extends State<MyGarageScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadInServiceVisits();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tabController.dispose();
     super.dispose();
   }

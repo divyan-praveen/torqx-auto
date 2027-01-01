@@ -51,10 +51,16 @@ class ActiveServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lowerStatus = visit.status.trim().toLowerCase();
+    final isDismissed = lowerStatus.contains('dismiss');
+    final isCancelled = lowerStatus.contains('cancel') || isDismissed;
     final currentStep = _stepIndex(visit.status);
-    final activeDotBar = _dotBarColor(currentStep);
-    final activeText = _textColor(currentStep);
-    final showBill = (currentStep >= 2) && visit.billTotal != null;
+    final activeDotBar = isCancelled ? const Color(0xFFDC2626) : _dotBarColor(currentStep);
+    final activeText = isCancelled ? const Color(0xFFDC2626) : _textColor(currentStep);
+    final badgeLabel = isDismissed
+        ? 'Dismissed by Garage'
+        : (isCancelled ? 'Cancelled by Garage' : _steps[currentStep]);
+    final showBill = !isCancelled && (currentStep >= 2) && visit.billTotal != null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -132,7 +138,7 @@ class ActiveServiceCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
-                      _steps[currentStep],
+                      badgeLabel,
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
@@ -155,11 +161,13 @@ class ActiveServiceCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          ActiveServiceStepper(
-            status: visit.status,
-            vehicleType: visit.vehicleType,
-          ),
+          if (!isCancelled) ...[
+            const SizedBox(height: 12),
+            ActiveServiceStepper(
+              status: visit.status,
+              vehicleType: visit.vehicleType,
+            ),
+          ],
         ],
       ),
     );

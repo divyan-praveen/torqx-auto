@@ -298,7 +298,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           children: [
                             _buildSosBanner(),
                             if (AuthService.instance.currentUserNotifier.value != null &&
-                                _activeVisits.isNotEmpty)
+                                _homeVisibleVisits.isNotEmpty)
                               _buildActiveServiceCards(),
                             const SizedBox(height: 16),
                             _buildRecentlyViewedSection(),
@@ -417,11 +417,18 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  List<ActiveVisit> get _homeVisibleVisits => _activeVisits.where((v) {
+        final s = v.status.trim().toLowerCase();
+        return !s.contains('cancel') && !s.contains('dismiss');
+      }).toList();
+
   Widget _buildActiveServiceCards() {
+    final visible = _homeVisibleVisits;
+    if (visible.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(
-        children: _activeVisits
+        children: visible
             .map((visit) => ActiveServiceCard(visit: visit))
             .toList(),
       ),

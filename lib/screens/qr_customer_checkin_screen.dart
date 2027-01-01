@@ -89,7 +89,9 @@ class _QrCustomerCheckinScreenState extends State<QrCustomerCheckinScreen> {
           }
           if (data['services'] is List) {
             _services = (data['services'] as List)
-                .map((e) => e.toString().trim())
+                .map((e) => e is Map
+                    ? (e['name'] ?? '').toString().trim()
+                    : e.toString().trim())
                 .where((e) => e.isNotEmpty)
                 .toList();
           }
