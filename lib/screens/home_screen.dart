@@ -7,6 +7,7 @@ import '../services/active_visits_service.dart';
 import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../utils/price_formatter.dart';
+import '../widgets/active_service_card.dart';
 import '../widgets/ev_socket_icon.dart';
 import '../widgets/torqx_app_drawer.dart';
 import '../widgets/torqx_brand_header.dart';
@@ -416,168 +417,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  int _visitStepIndex(String status) {
-    final s = status.trim().toLowerCase();
-    if (s.contains('deliver') || s.contains('complet')) return 3;
-    if (s.contains('ready')) return 2;
-    if (s.contains('progress') || s.contains('diagnos')) return 1;
-    return 0;
-  }
-
   Widget _buildActiveServiceCards() {
-    const steps = [
-      'Waiting for Garage',
-      'In Progress',
-      'Ready for Pickup',
-      'Delivered',
-    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(
-        children: _activeVisits.map((visit) {
-          final currentStep = _visitStepIndex(visit.status);
-          final showBill = (currentStep >= 2) && visit.billTotal != null;
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0D000000),
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.build_circle_outlined,
-                        color: Color(0xFF0038A8),
-                        size: 19,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            visit.garageName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF111827),
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            visit.vehicleNumber,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6,
-                              color: Color(0xFF4B5563),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (showBill)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '₹${visit.billTotal!.toStringAsFixed(visit.billTotal! % 1 == 0 ? 0 : 2)}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0038A8),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: List.generate(steps.length, (idx) {
-                    final done = idx <= currentStep;
-                    final isCurrent = idx == currentStep;
-                    return Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: done
-                                      ? const Color(0xFF0038A8)
-                                      : const Color(0xFFD1D5DB),
-                                ),
-                              ),
-                              if (idx < steps.length - 1)
-                                Expanded(
-                                  child: Container(
-                                    height: 2.5,
-                                    color: idx < currentStep
-                                        ? const Color(0xFF0038A8)
-                                        : const Color(0xFFE5E7EB),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: Text(
-                              steps[idx],
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: isCurrent
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                                color: done
-                                    ? const Color(0xFF0038A8)
-                                    : const Color(0xFF9CA3AF),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
+        children: _activeVisits
+            .map((visit) => ActiveServiceCard(visit: visit))
+            .toList(),
       ),
     );
   }

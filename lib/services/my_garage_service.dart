@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint, kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -186,7 +186,9 @@ class MyGarageService {
             .toList();
         await _syncToSqlite(list);
         return list;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[MY_GARAGE] Failed parsing local SharedPreferences: $e');
+      }
     }
 
     if (!kIsWeb) {
@@ -195,7 +197,7 @@ class MyGarageService {
         if (db != null) {
           final rows = await db.query(_sqliteTable);
           if (rows.isNotEmpty) {
-            return rows.map((row) {
+            final sqliteList = rows.map((row) {
               return GarageVehicle(
                 id: (row['id'] ?? '').toString(),
                 catalogModelId: (row['catalogModelId'] as num?)?.toInt(),
@@ -210,9 +212,18 @@ class MyGarageService {
                 isDefault: (row['isDefault'] as num?)?.toInt() == 1,
               );
             }).toList();
+            try {
+              await prefs.setString(
+                _storageKey,
+                jsonEncode(sqliteList.map((e) => e.toJson()).toList()),
+              );
+            } catch (_) {}
+            return sqliteList;
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[MY_GARAGE] SQLite load error: $e');
+      }
     }
     return const [];
   }
@@ -230,7 +241,10 @@ class MyGarageService {
   Future<List<GarageVehicle>> syncFromCloud() async {
     final local = await getVehicles();
     final token = await AuthService.instance.getToken();
-    if (token == null || token.isEmpty) return local;
+    if (token == null || token.isEmpty) {
+      debugPrint('[MY_GARAGE] syncFromCloud skipped: user not signed in');
+      return local;
+    }
 
     try {
       final res = await http
@@ -256,16 +270,25 @@ class MyGarageService {
         if (local.isNotEmpty) {
           await _pushVehiclesToCloud(local);
         }
+      } else {
+        debugPrint(
+          '[MY_GARAGE] GET /user/garage failed (${res.statusCode}): ${res.body}',
+        );
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[MY_GARAGE] syncFromCloud error: $e');
+    }
     return local;
   }
 
   Future<void> _pushVehicleToCloud(GarageVehicle vehicle) async {
     final token = await AuthService.instance.getToken();
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      debugPrint('[MY_GARAGE] _pushVehicleToCloud skipped: user not signed in');
+      return;
+    }
     try {
-      await http
+      final res = await http
           .put(
             Uri.parse('${ApiConfig.baseUrl}/user/garage'),
             headers: {
@@ -275,7 +298,14 @@ class MyGarageService {
             body: jsonEncode(vehicle.toJson()),
           )
           .timeout(const Duration(seconds: 10));
-    } catch (_) {}
+      if (res.statusCode != 200 && res.statusCode != 201) {
+        debugPrint(
+          '[MY_GARAGE] PUT /user/garage failed (${res.statusCode}): ${res.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('[MY_GARAGE] _pushVehicleToCloud error: $e');
+    }
   }
 
   Future<void> _pushVehiclesToCloud(List<GarageVehicle> vehicles) async {
@@ -283,7 +313,7 @@ class MyGarageService {
     final token = await AuthService.instance.getToken();
     if (token == null || token.isEmpty) return;
     try {
-      await http
+      final res = await http
           .put(
             Uri.parse('${ApiConfig.baseUrl}/user/garage'),
             headers: {
@@ -295,14 +325,21 @@ class MyGarageService {
             }),
           )
           .timeout(const Duration(seconds: 12));
-    } catch (_) {}
+      if (res.statusCode != 200 && res.statusCode != 201) {
+        debugPrint(
+          '[MY_GARAGE] Batch PUT /user/garage failed (${res.statusCode}): ${res.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('[MY_GARAGE] _pushVehiclesToCloud error: $e');
+    }
   }
 
   Future<void> _deleteVehicleFromCloud(String clientId) async {
     final token = await AuthService.instance.getToken();
     if (token == null || token.isEmpty) return;
     try {
-      await http
+      final res = await http
           .delete(
             Uri.parse(
               '${ApiConfig.baseUrl}/user/garage/${Uri.encodeComponent(clientId)}',
@@ -310,7 +347,14 @@ class MyGarageService {
             headers: {'Authorization': 'Bearer $token'},
           )
           .timeout(const Duration(seconds: 10));
-    } catch (_) {}
+      if (res.statusCode != 200) {
+        debugPrint(
+          '[MY_GARAGE] DELETE /user/garage/$clientId failed (${res.statusCode}): ${res.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('[MY_GARAGE] _deleteVehicleFromCloud error: $e');
+    }
   }
 
   static bool isInvalidLogoImageUrl(String? url) {
@@ -420,7 +464,7 @@ class MyGarageService {
     final saved = vehicle.copyWith(isDefault: makeDefault);
     updated.add(saved);
     await _saveList(updated);
-    unawaited(_pushVehicleToCloud(saved));
+    await _pushVehicleToCloud(saved);
     return updated;
   }
 
@@ -435,7 +479,7 @@ class MyGarageService {
       }
       list[idx] = vehicle;
       await _saveList(list);
-      unawaited(_pushVehicleToCloud(vehicle));
+      await _pushVehicleToCloud(vehicle);
     }
     return list;
   }

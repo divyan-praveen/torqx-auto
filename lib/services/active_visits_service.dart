@@ -95,9 +95,11 @@ class ActiveVisitsService {
       if (decoded is Map &&
           decoded['success'] == true &&
           decoded['visits'] is List) {
+        final now = DateTime.now();
         return (decoded['visits'] as List)
             .whereType<Map>()
             .map((e) => ActiveVisit.fromJson(Map<String, dynamic>.from(e)))
+            .where((v) => v.expiresAt == null || v.expiresAt!.isAfter(now))
             .toList();
       }
       return const [];

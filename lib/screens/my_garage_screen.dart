@@ -8,10 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/catalog_models.dart';
+import '../services/active_visits_service.dart';
 import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/my_garage_service.dart';
-import '../widgets/torqx_brand_header.dart';
+import '../widgets/active_service_card.dart';
 
 class MyGarageScreen extends StatefulWidget {
   const MyGarageScreen({super.key});
@@ -20,14 +21,39 @@ class MyGarageScreen extends StatefulWidget {
   State<MyGarageScreen> createState() => _MyGarageScreenState();
 }
 
-class _MyGarageScreenState extends State<MyGarageScreen> {
+class _MyGarageScreenState extends State<MyGarageScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   List<GarageVehicle> _vehicles = const [];
   bool _loading = true;
+  List<ActiveVisit> _inServiceVisits = const [];
+  bool _loadingInService = true;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
     _loadVehicles();
+    _loadInServiceVisits();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInServiceVisits() async {
+    if (mounted) setState(() => _loadingInService = true);
+    final visits = await ActiveVisitsService.instance.fetchActiveVisits();
+    if (!mounted) return;
+    setState(() {
+      _inServiceVisits = visits;
+      _loadingInService = false;
+    });
   }
 
   Future<void> _loadVehicles() async {
@@ -662,13 +688,28 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final showAddFab =
+        _tabController.index == 0 && !_loading && _vehicles.isNotEmpty;
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
-      appBar: const TorqXBrandHeader(
-        title: 'My Garage',
-        showBackButton: true,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0038A8),
+        foregroundColor: Colors.white,
+        title: const Text('My Garage'),
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: Colors.white,
+          indicatorWeight: 3,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+          tabs: const [
+            Tab(text: 'My Vehicles'),
+            Tab(text: 'In Service'),
+          ],
+        ),
       ),
-      floatingActionButton: (!_loading && _vehicles.isNotEmpty)
+      floatingActionButton: showAddFab
           ? FloatingActionButton.extended(
               backgroundColor: const Color(0xFF0038A8),
               foregroundColor: Colors.white,
@@ -680,7 +721,67 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
               ),
             )
           : null,
-      body: _loading
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildMyVehiclesTab(),
+          _buildInServiceTab(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInServiceTab() {
+    if (_loadingInService) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return RefreshIndicator(
+      onRefresh: _loadInServiceVisits,
+      child: _inServiceVisits.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(28),
+              children: const [
+                SizedBox(height: 60),
+                Icon(
+                  Icons.build_circle_outlined,
+                  size: 64,
+                  color: Color(0xFF94A3B8),
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'No Vehicles in Service',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Scan a TorqX Garage QR code at check-in to track live service progress and bill updates here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            )
+          : ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+              itemCount: _inServiceVisits.length,
+              itemBuilder: (_, idx) => ActiveServiceCard(
+                visit: _inServiceVisits[idx],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildMyVehiclesTab() {
+    return _loading
           ? const Center(child: CircularProgressIndicator())
           : _vehicles.isEmpty
               ? Center(
@@ -929,8 +1030,7 @@ class _MyGarageScreenState extends State<MyGarageScreen> {
                       ),
                     );
                   },
-                ),
-    );
+                );
   }
 }
 
