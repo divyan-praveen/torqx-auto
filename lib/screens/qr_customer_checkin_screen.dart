@@ -8,6 +8,7 @@ import '../config/api_config.dart';
 import '../services/active_visits_service.dart';
 import '../services/auth_service.dart';
 import '../services/my_garage_service.dart';
+import '../widgets/hsrp_plate_input.dart';
 
 class QrCustomerCheckinScreen extends StatefulWidget {
   const QrCustomerCheckinScreen({super.key, required this.garageId});
@@ -701,66 +702,20 @@ class _QrCustomerCheckinScreenState extends State<QrCustomerCheckinScreen> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _plateController,
-                        textCapitalization: TextCapitalization.characters,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'[a-zA-Z0-9]'),
-                          ),
-                          LengthLimitingTextInputFormatter(16),
-                        ],
-                        onChanged: (_) {
-                          if (_resolvedVehicle != null ||
-                              _lookupMessage != null) {
-                            setState(() {
-                              _resolvedVehicle = null;
-                              _lookupMessage = null;
-                              _lookupIsError = false;
-                            });
-                          }
-                        },
-                        decoration: const InputDecoration(
-                          labelText: 'Vehicle Registration Number *',
-                          hintText: 'e.g. KA01AB1234',
-                          prefixIcon: Icon(Icons.directions_car_outlined),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      height: 56,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _navy,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed:
-                            _isLookingUpVehicle ? null : _lookupVehicle,
-                        child: _isLookingUpVehicle
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text(
-                                'Search',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                      ),
-                    ),
-                  ],
+                HsrpPlateInput(
+                  controller: _plateController,
+                  accentColor: _navy,
+                  isSearching: _isLookingUpVehicle,
+                  onChanged: (_) {
+                    if (_resolvedVehicle != null || _lookupMessage != null) {
+                      setState(() {
+                        _resolvedVehicle = null;
+                        _lookupMessage = null;
+                        _lookupIsError = false;
+                      });
+                    }
+                  },
+                  onSearch: (_) => _lookupVehicle(),
                 ),
                 if (_lookupMessage != null) ...[
                   const SizedBox(height: 6),

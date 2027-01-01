@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +12,7 @@ import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/my_garage_service.dart';
 import '../widgets/active_service_card.dart';
+import '../widgets/hsrp_plate_input.dart';
 import 'garage_qr_scanner_screen.dart';
 
 class MyGarageScreen extends StatefulWidget {
@@ -1608,62 +1608,11 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
               ),
             ),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _plateCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
-                    ],
-                    decoration: InputDecoration(
-                      hintText: 'e.g. KA03AH3572',
-                      prefixIcon: const Icon(
-                        Icons.confirmation_number_outlined,
-                        size: 18,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                    ),
-                    onSubmitted: (_) => _lookupPlate(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: 46,
-                  child: ElevatedButton(
-                    onPressed: _lookingUpPlate ? null : _lookupPlate,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0038A8),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: _lookingUpPlate
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                            ),
-                          )
-                        : const Text(
-                            'Search',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                  ),
-                ),
-              ],
+            HsrpPlateInput(
+              controller: _plateCtrl,
+              accentColor: const Color(0xFF0038A8),
+              isSearching: _lookingUpPlate,
+              onSearch: (_) => _lookupPlate(),
             ),
             if (_plateNotice != null) ...[
               const SizedBox(height: 8),
