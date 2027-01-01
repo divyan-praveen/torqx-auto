@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import 'auth_service.dart';
+import 'local_api_cache_service.dart';
 import 'my_garage_service.dart';
 
 class BillItem {
@@ -135,9 +136,77 @@ class ActiveVisitsService {
   final ValueNotifier<int> visitsVersion = ValueNotifier<int>(0);
   final Set<String> _shownThisCycle = <String>{};
   bool _cycleInitialized = false;
+  List<ActiveVisit>? _memoryVisits;
+  int? _memoryUserId;
 
   void notifyChanged() {
     visitsVersion.value++;
+  }
+
+  List<ActiveVisit>? getMemoryVisitsForUser(int? userId) {
+    if (userId == null || _memoryUserId != userId) return null;
+    return _memoryVisits;
+  }
+
+  Future<List<ActiveVisit>?> getCachedVisits() async {
+    try {
+      final userId = AuthService.instance.currentUserNotifier.value?.id;
+      if (userId == null) return null;
+      final rawJson =
+          await LocalApiCacheService.instance.getCached('active_visits_$userId');
+      if (rawJson == null || rawJson.trim().isEmpty) return null;
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! List) return null;
+      final visits = await _parseAndFilterRawList(decoded);
+      _memoryVisits = visits;
+      _memoryUserId = userId;
+      return visits;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<ActiveVisit>> _parseAndFilterRawList(List rawList) async {
+    final prefs = await SharedPreferences.getInstance();
+    final hiddenKeys =
+        (prefs.getStringList(_hiddenServicePrefsKey) ?? const <String>[])
+            .toSet();
+    final now = DateTime.now();
+    final visits = rawList
+        .whereType<Map>()
+        .map((e) => ActiveVisit.fromJson(Map<String, dynamic>.from(e)))
+        .where((v) =>
+            (v.expiresAt == null || v.expiresAt!.isAfter(now)) &&
+            !hiddenKeys.contains(v.visitKey))
+        .toList();
+
+    if (visits.any((v) => v.vehicleType == null)) {
+      try {
+        final saved = await MyGarageService.instance.getVehicles();
+        if (saved.isNotEmpty) {
+          String normPlate(String s) =>
+              s.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+          for (int i = 0; i < visits.length; i++) {
+            if (visits[i].vehicleType != null) continue;
+            final targetPlate = normPlate(visits[i].vehicleNumber);
+            if (targetPlate.isEmpty) continue;
+            for (final gv in saved) {
+              final nickPlate = normPlate(gv.nickname ?? '');
+              if (nickPlate.isNotEmpty && nickPlate == targetPlate) {
+                visits[i] = visits[i].copyWith(
+                  vehicleType: gv.vehicleCategory == 'bike'
+                      ? '2-Wheeler'
+                      : '4-Wheeler',
+                );
+                break;
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    return visits;
   }
 
   /// Filters visits for HomeScreen:
@@ -145,26 +214,31 @@ class ActiveVisitsService {
   /// - Shows each Delivered visit only once on HomeScreen; on the next refresh
   ///   (or app relaunch), moves previously shown Delivered keys into
   ///   SharedPreferences (`torqx_seen_delivered_visits`) so they stay hidden.
-  Future<List<ActiveVisit>> filterForHome(List<ActiveVisit> visits) async {
+  Future<List<ActiveVisit>> filterForHome(
+    List<ActiveVisit> visits, {
+    bool advanceCycle = true,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final seenKeys =
           (prefs.getStringList(_seenDeliveredPrefsKey) ?? const <String>[]).toSet();
 
-      if (!_cycleInitialized) {
-        final prevPending =
-            prefs.getStringList(_pendingDeliveredPrefsKey) ?? const <String>[];
-        if (prevPending.isNotEmpty) {
-          seenKeys.addAll(prevPending);
+      if (advanceCycle) {
+        if (!_cycleInitialized) {
+          final prevPending =
+              prefs.getStringList(_pendingDeliveredPrefsKey) ?? const <String>[];
+          if (prevPending.isNotEmpty) {
+            seenKeys.addAll(prevPending);
+            await prefs.setStringList(_seenDeliveredPrefsKey, seenKeys.toList());
+            await prefs.remove(_pendingDeliveredPrefsKey);
+          }
+          _cycleInitialized = true;
+        } else if (_shownThisCycle.isNotEmpty) {
+          seenKeys.addAll(_shownThisCycle);
           await prefs.setStringList(_seenDeliveredPrefsKey, seenKeys.toList());
+          _shownThisCycle.clear();
           await prefs.remove(_pendingDeliveredPrefsKey);
         }
-        _cycleInitialized = true;
-      } else if (_shownThisCycle.isNotEmpty) {
-        seenKeys.addAll(_shownThisCycle);
-        await prefs.setStringList(_seenDeliveredPrefsKey, seenKeys.toList());
-        _shownThisCycle.clear();
-        await prefs.remove(_pendingDeliveredPrefsKey);
       }
 
       final result = <ActiveVisit>[];
@@ -178,13 +252,15 @@ class ActiveVisitsService {
           if (seenKeys.contains(v.visitKey)) {
             continue;
           }
-          _shownThisCycle.add(v.visitKey);
-          newlyShown.add(v.visitKey);
+          if (advanceCycle) {
+            _shownThisCycle.add(v.visitKey);
+            newlyShown.add(v.visitKey);
+          }
         }
         result.add(v);
       }
 
-      if (newlyShown.isNotEmpty) {
+      if (advanceCycle && newlyShown.isNotEmpty) {
         await prefs.setStringList(_pendingDeliveredPrefsKey, newlyShown);
       }
       return result;
@@ -203,6 +279,32 @@ class ActiveVisitsService {
           (prefs.getStringList(_hiddenServicePrefsKey) ?? const <String>[]).toSet();
       hidden.add(visit.visitKey);
       await prefs.setStringList(_hiddenServicePrefsKey, hidden.toList());
+
+      if (_memoryVisits != null) {
+        _memoryVisits = _memoryVisits!
+            .where((v) => v.visitKey != visit.visitKey)
+            .toList();
+      }
+      final userId = AuthService.instance.currentUserNotifier.value?.id;
+      if (userId != null) {
+        final cacheKey = 'active_visits_$userId';
+        final rawJson = await LocalApiCacheService.instance.getCached(cacheKey);
+        if (rawJson != null && rawJson.trim().isNotEmpty) {
+          final decoded = jsonDecode(rawJson);
+          if (decoded is List) {
+            final updated = decoded.where((item) {
+              if (item is! Map) return true;
+              final gId = item['garage_id'] is int
+                  ? item['garage_id'] as int
+                  : int.tryParse('${item['garage_id'] ?? 0}') ?? 0;
+              final ref = (item['visit_ref'] ?? '').toString();
+              return '${gId}_$ref' != visit.visitKey;
+            }).toList();
+            await LocalApiCacheService.instance
+                .putCached(cacheKey, jsonEncode(updated));
+          }
+        }
+      }
 
       final token = await AuthService.instance.getToken();
       if (token != null && token.isNotEmpty) {
@@ -234,8 +336,11 @@ class ActiveVisitsService {
     try {
       final token = await AuthService.instance.getToken();
       if (token == null || token.isEmpty) {
+        _memoryVisits = null;
+        _memoryUserId = null;
         return const [];
       }
+      final userId = AuthService.instance.currentUserNotifier.value?.id;
 
       final res = await http
           .get(
@@ -248,57 +353,28 @@ class ActiveVisitsService {
           .timeout(const Duration(seconds: 10));
 
       if (res.statusCode != 200) {
-        return const [];
+        return getMemoryVisitsForUser(userId) ?? const [];
       }
 
       final decoded = jsonDecode(res.body);
       if (decoded is Map &&
           decoded['success'] == true &&
           decoded['visits'] is List) {
-        final prefs = await SharedPreferences.getInstance();
-        final hiddenKeys =
-            (prefs.getStringList(_hiddenServicePrefsKey) ?? const <String>[]).toSet();
-        final now = DateTime.now();
-        final visits = (decoded['visits'] as List)
-            .whereType<Map>()
-            .map((e) => ActiveVisit.fromJson(Map<String, dynamic>.from(e)))
-            .where((v) =>
-                (v.expiresAt == null || v.expiresAt!.isAfter(now)) &&
-                !hiddenKeys.contains(v.visitKey))
-            .toList();
-
-        if (visits.any((v) => v.vehicleType == null)) {
-          try {
-            final saved = await MyGarageService.instance.getVehicles();
-            if (saved.isNotEmpty) {
-              String normPlate(String s) =>
-                  s.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-              for (int i = 0; i < visits.length; i++) {
-                if (visits[i].vehicleType != null) continue;
-                final targetPlate = normPlate(visits[i].vehicleNumber);
-                if (targetPlate.isEmpty) continue;
-                for (final gv in saved) {
-                  final nickPlate = normPlate(gv.nickname ?? '');
-                  if (nickPlate.isNotEmpty && nickPlate == targetPlate) {
-                    visits[i] = visits[i].copyWith(
-                      vehicleType: gv.vehicleCategory == 'bike'
-                          ? '2-Wheeler'
-                          : '4-Wheeler',
-                    );
-                    break;
-                  }
-                }
-              }
-            }
-          } catch (_) {}
+        final rawList = decoded['visits'] as List;
+        if (userId != null) {
+          await LocalApiCacheService.instance
+              .putCached('active_visits_$userId', jsonEncode(rawList));
         }
-
+        final visits = await _parseAndFilterRawList(rawList);
+        _memoryVisits = visits;
+        _memoryUserId = userId;
         return visits;
       }
-      return const [];
+      return getMemoryVisitsForUser(userId) ?? const [];
     } catch (e) {
       debugPrint('[ActiveVisitsService] Silent fetch error: $e');
-      return const [];
+      final userId = AuthService.instance.currentUserNotifier.value?.id;
+      return getMemoryVisitsForUser(userId) ?? const [];
     }
   }
 }

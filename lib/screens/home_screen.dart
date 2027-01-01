@@ -80,6 +80,15 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     CatalogDbService.instance.recentVersion.addListener(_loadRecentVehicles);
     AuthService.instance.currentUserNotifier.addListener(_onAuthOrVisitsChanged);
     ActiveVisitsService.instance.visitsVersion.addListener(_onAuthOrVisitsChanged);
+    final mem = ActiveVisitsService.instance.getMemoryVisitsForUser(
+      AuthService.instance.currentUserNotifier.value?.id,
+    );
+    if (mem != null) {
+      _activeVisits = mem.where((v) {
+        final s = v.status.trim().toLowerCase();
+        return !s.contains('cancel') && !s.contains('dismiss');
+      }).toList();
+    }
     _loadFeed();
     refreshActiveVisits();
     // Immediate background sync on cold launch without blocking UI
@@ -97,6 +106,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         setState(() => _activeVisits = const []);
       }
       return;
+    }
+    final cached = await ActiveVisitsService.instance.getCachedVisits();
+    if (cached != null && mounted) {
+      final homeCached = await ActiveVisitsService.instance
+          .filterForHome(cached, advanceCycle: false);
+      if (mounted) {
+        setState(() => _activeVisits = homeCached);
+      }
     }
     final visits = await ActiveVisitsService.instance.fetchActiveVisits();
     final homeVisits = await ActiveVisitsService.instance.filterForHome(visits);

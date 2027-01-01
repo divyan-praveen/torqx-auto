@@ -13,6 +13,7 @@ import '../services/auth_service.dart';
 import '../services/catalog_db_service.dart';
 import '../services/my_garage_service.dart';
 import '../widgets/active_service_card.dart';
+import 'garage_qr_scanner_screen.dart';
 
 class MyGarageScreen extends StatefulWidget {
   const MyGarageScreen({super.key});
@@ -38,6 +39,13 @@ class _MyGarageScreenState extends State<MyGarageScreen>
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+    final memVisits = ActiveVisitsService.instance.getMemoryVisitsForUser(
+      AuthService.instance.currentUserNotifier.value?.id,
+    );
+    if (memVisits != null) {
+      _inServiceVisits = memVisits;
+      _loadingInService = false;
+    }
     _loadVehicles();
     _loadInServiceVisits();
   }
@@ -57,7 +65,16 @@ class _MyGarageScreenState extends State<MyGarageScreen>
   }
 
   Future<void> _loadInServiceVisits() async {
-    if (mounted) setState(() => _loadingInService = true);
+    final cached = await ActiveVisitsService.instance.getCachedVisits();
+    if (cached != null && mounted) {
+      setState(() {
+        _inServiceVisits = cached;
+        _loadingInService = false;
+      });
+    } else if (_inServiceVisits.isEmpty && mounted) {
+      setState(() => _loadingInService = true);
+    }
+
     final visits = await ActiveVisitsService.instance.fetchActiveVisits();
     if (!mounted) return;
     setState(() {
@@ -700,6 +717,7 @@ class _MyGarageScreenState extends State<MyGarageScreen>
   Widget build(BuildContext context) {
     final showAddFab =
         _tabController.index == 0 && !_loading && _vehicles.isNotEmpty;
+    final showScanFab = _tabController.index == 1;
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
@@ -736,7 +754,28 @@ class _MyGarageScreenState extends State<MyGarageScreen>
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             )
-          : null,
+          : (showScanFab
+              ? FloatingActionButton.extended(
+                  backgroundColor: const Color(0xFF0038A8),
+                  foregroundColor: Colors.white,
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const GarageQrScannerScreen(),
+                      ),
+                    );
+                    if (mounted) {
+                      _loadInServiceVisits();
+                    }
+                  },
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  label: const Text(
+                    'Scan Garage QR',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                )
+              : null),
       body: TabBarView(
         controller: _tabController,
         children: [

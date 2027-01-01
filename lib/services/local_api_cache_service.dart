@@ -105,6 +105,7 @@ class LocalApiCacheService {
       'chats_inbox_',
       'chat_thread_',
       'user_profile_',
+      'active_visits_',
     ];
     for (final prefix in userPrefixes) {
       await invalidatePrefix(prefix);
