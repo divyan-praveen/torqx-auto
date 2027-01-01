@@ -898,7 +898,8 @@ class _MyGarageScreenState extends State<MyGarageScreen>
       );
     } else if (visit.billItems.isNotEmpty) {
       final total = visit.billTotal ??
-          visit.billItems.fold<double>(0.0, (sum, item) => sum + item.price);
+          visit.billItems.fold<double>(
+              0.0, (sum, item) => sum + (item.price * item.quantity));
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -920,7 +921,8 @@ class _MyGarageScreenState extends State<MyGarageScreen>
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  _formatRupee(visit.billItems[i].price),
+                  _formatRupee(
+                      visit.billItems[i].price * visit.billItems[i].quantity),
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,

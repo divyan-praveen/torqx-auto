@@ -22,13 +22,15 @@ class BillItem {
   factory BillItem.fromJson(Map<String, dynamic> json) {
     final qty = json['quantity'] is int
         ? json['quantity'] as int
-        : int.tryParse('${json['quantity'] ?? 1}') ?? 1;
-    final rawPrice = json['price'];
+        : int.tryParse('${json['quantity'] ?? json['qty'] ?? 1}') ?? 1;
+    final rawPrice =
+        json['price'] ?? json['unit_price'] ?? json['rate'] ?? json['amount'];
     final price = rawPrice is num
         ? rawPrice.toDouble()
         : double.tryParse('${rawPrice ?? 0}') ?? 0.0;
     return BillItem(
-      name: (json['name'] ?? 'Service').toString(),
+      name: (json['name'] ?? json['item_name'] ?? json['service_name'] ?? 'Service')
+          .toString(),
       quantity: qty > 0 ? qty : 1,
       price: price,
     );

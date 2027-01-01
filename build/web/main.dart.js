@@ -124845,9 +124845,9 @@ if(n>0)m.push(B.ah)
 l=r[n]
 k=l.b
 j=l.a
-k=A.t(k>1?j+" \xd7 "+k:j,i,i,i,i,B.apK,i,i)
-l=l.c
-m.push(A.T(A.b([new A.dg(1,B.aP,k,i),B.bI,A.t("\u20b9"+B.d.P(l,B.d.b9(l,1)===0?0:2),i,i,i,i,B.ast,i,i)],p),B.j,i,B.e,B.i,0))
+j=A.t(k>1?j+" \xd7 "+k:j,i,i,i,i,B.apK,i,i)
+k=l.c*k
+m.push(A.T(A.b([new A.dg(1,B.aP,j,i),B.bI,A.t("\u20b9"+B.d.P(k,B.d.b9(k,1)===0?0:2),i,i,i,i,B.ast,i,i)],p),B.j,i,B.e,B.i,0))
 B.c.E(o,m)}o.push(B.tt)
 o.push(A.T(A.b([B.yt,A.t(this.a44(q),i,i,i,i,B.uB,i,i)],p),B.j,i,B.e,B.i,0))
 s=A.a1(o,B.r,i,B.e,B.i)}else{r=a.r
@@ -125158,7 +125158,7 @@ $1(a){var s=this.a
 return""+a.b+"_"+a.a!==""+s.b+"_"+s.a},
 $S:113}
 A.b_5.prototype={
-$2(a,b){return a+b.c},
+$2(a,b){return a+b.c*b.b},
 $S:819}
 A.b_4.prototype={
 $2(a,b){return B.F},
@@ -134626,11 +134626,17 @@ A.aex.prototype={
 $1(a){var s,r,q,p,o="quantity",n=A.d4(a,t.N,t.z)
 if(A.lD(n.h(0,o)))s=A.eu(n.h(0,o))
 else{r=n.h(0,o)
+if(r==null)r=n.h(0,"qty")
 r=A.dX(A.u(r==null?1:r),null)
-s=r==null?1:r}q=n.h(0,"price")
+s=r==null?1:r}r=n.h(0,"price")
+if(r==null)r=n.h(0,"unit_price")
+q=r==null?n.h(0,"rate"):r
+if(q==null)q=n.h(0,"amount")
 if(typeof q=="number")p=q
 else{r=A.e1(A.u(q==null?0:q))
-p=r==null?0:r}n=n.h(0,"name")
+p=r==null?0:r}r=n.h(0,"name")
+if(r==null)r=n.h(0,"item_name")
+n=r==null?n.h(0,"service_name"):r
 n=J.F(n==null?"Service":n)
 return new A.oi(n,s>0?s:1,p)},
 $S:922}
