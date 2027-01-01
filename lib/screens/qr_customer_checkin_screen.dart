@@ -34,6 +34,11 @@ class _QrCustomerCheckinScreenState extends State<QrCustomerCheckinScreen> {
   bool _submitted = false;
   String? _errorMessage;
 
+  bool _isLookingUpVehicle = false;
+  Map<String, String>? _resolvedVehicle;
+  String? _lookupMessage;
+  bool _lookupIsError = false;
+
   String _garageName = 'TorQx Garage';
   bool _hideOdometer = false;
   List<String> _services = const [];
@@ -141,6 +146,75 @@ class _QrCustomerCheckinScreenState extends State<QrCustomerCheckinScreen> {
     return raw.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
   }
 
+  Future<void> _lookupVehicle() async {
+    final cleanPlate = _plateController.text
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    if (cleanPlate.length < 6) {
+      setState(() {
+        _resolvedVehicle = null;
+        _lookupMessage = 'Enter a valid registration number';
+        _lookupIsError = true;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLookingUpVehicle = true;
+      _lookupMessage = null;
+      _lookupIsError = false;
+    });
+
+    try {
+      final res = await http
+          .get(Uri.parse('${ApiConfig.baseUrl}/vehicle/$cleanPlate'))
+          .timeout(const Duration(seconds: 10));
+
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        if (data is Map && data['success'] == true && data['vehicle'] is Map) {
+          final v = Map<String, dynamic>.from(data['vehicle'] as Map);
+          final make = (v['make'] ?? '').toString().trim();
+          final model = (v['model'] ?? '').toString().trim();
+          if (make.isNotEmpty || model.isNotEmpty) {
+            setState(() {
+              _isLookingUpVehicle = false;
+              _resolvedVehicle = {
+                'make': make,
+                'model': model,
+                'fuel_type': (v['fuel_type'] ?? '').toString().trim(),
+                'year': (v['year'] ?? v['mfg_year'] ?? '').toString().trim(),
+                'vehicle_type': (v['vehicle_type'] ?? '').toString().trim(),
+                'color': (v['color'] ?? '').toString().trim(),
+              };
+              _lookupMessage = null;
+              _lookupIsError = false;
+            });
+            return;
+          }
+        }
+      }
+
+      setState(() {
+        _isLookingUpVehicle = false;
+        _resolvedVehicle = null;
+        _lookupMessage =
+            'Details not found — you can still continue check-in.';
+        _lookupIsError = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLookingUpVehicle = false;
+        _resolvedVehicle = null;
+        _lookupMessage =
+            'Details not found — you can still continue check-in.';
+        _lookupIsError = false;
+      });
+    }
+  }
+
   Future<void> _submitCheckin() async {
     FocusScope.of(context).unfocus();
     final plate = _sanitizePlate(_plateController.text);
@@ -178,15 +252,31 @@ class _QrCustomerCheckinScreenState extends State<QrCustomerCheckinScreen> {
       };
 
       final v = _selectedSavedVehicle;
+      final rv = _resolvedVehicle;
+      final resolvedMake = (rv?['make'] ?? '').isNotEmpty
+          ? rv!['make']!
+          : (v != null ? v.brand.trim() : '');
+      final resolvedModel = (rv?['model'] ?? '').isNotEmpty
+          ? rv!['model']!
+          : (v != null ? v.modelName.trim() : '');
+      final resolvedFuel = (rv?['fuel_type'] ?? '').isNotEmpty
+          ? rv!['fuel_type']!
+          : (v != null ? v.fuelType.trim() : '');
+      final resolvedYear = (rv?['year'] ?? '').isNotEmpty ? rv!['year']! : '';
+      final resolvedType = (rv?['vehicle_type'] ?? '').isNotEmpty
+          ? rv!['vehicle_type']!
+          : (v != null ? v.vehicleCategory.trim() : '');
+      final resolvedColor =
+          (rv?['color'] ?? '').isNotEmpty ? rv!['color']! : '';
+
       final payload = <String, dynamic>{
         'vehicle_number': plate,
-        if (v != null && v.brand.trim().isNotEmpty) 'make': v.brand.trim(),
-        if (v != null && v.modelName.trim().isNotEmpty)
-          'model': v.modelName.trim(),
-        if (v != null && v.fuelType.trim().isNotEmpty)
-          'fuel_type': v.fuelType.trim(),
-        if (v != null && v.vehicleCategory.trim().isNotEmpty)
-          'vehicle_type': v.vehicleCategory.trim(),
+        if (resolvedMake.isNotEmpty) 'make': resolvedMake,
+        if (resolvedModel.isNotEmpty) 'model': resolvedModel,
+        if (resolvedFuel.isNotEmpty) 'fuel_type': resolvedFuel,
+        if (resolvedYear.isNotEmpty) 'year': resolvedYear,
+        if (resolvedType.isNotEmpty) 'vehicle_type': resolvedType,
+        if (resolvedColor.isNotEmpty) 'color': resolvedColor,
         if (!_hideOdometer && _odometerController.text.trim().isNotEmpty)
           'odometer_km': _odometerController.text.trim(),
         'customer_name': _nameController.text.trim(),
@@ -264,6 +354,76 @@ class _QrCustomerCheckinScreenState extends State<QrCustomerCheckinScreen> {
                   : _buildFormView(user: user),
         );
       },
+    );
+  }
+
+  Widget _buildResolvedVehiclePreview(Map<String, String> rv) {
+    final isTwoWheeler =
+        (rv['vehicle_type'] ?? '').toLowerCase().contains('2');
+    final title = [rv['make'] ?? '', rv['model'] ?? '']
+        .where((e) => e.isNotEmpty)
+        .join(' ');
+    final subtitle = [
+      rv['year'] ?? '',
+      rv['fuel_type'] ?? '',
+      rv['vehicle_type'] ?? '',
+      rv['color'] ?? '',
+    ].where((e) => e.isNotEmpty).join(' • ');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFA7F3D0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: const Color(0xFFD1FAE5),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              isTwoWheeler
+                  ? Icons.two_wheeler_rounded
+                  : Icons.directions_car_rounded,
+              color: const Color(0xFF047857),
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF065F46),
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF047857),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -541,19 +701,84 @@ class _QrCustomerCheckinScreenState extends State<QrCustomerCheckinScreen> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                TextField(
-                  controller: _plateController,
-                  textCapitalization: TextCapitalization.characters,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
-                    LengthLimitingTextInputFormatter(16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _plateController,
+                        textCapitalization: TextCapitalization.characters,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[a-zA-Z0-9]'),
+                          ),
+                          LengthLimitingTextInputFormatter(16),
+                        ],
+                        onChanged: (_) {
+                          if (_resolvedVehicle != null ||
+                              _lookupMessage != null) {
+                            setState(() {
+                              _resolvedVehicle = null;
+                              _lookupMessage = null;
+                              _lookupIsError = false;
+                            });
+                          }
+                        },
+                        decoration: const InputDecoration(
+                          labelText: 'Vehicle Registration Number *',
+                          hintText: 'e.g. KA01AB1234',
+                          prefixIcon: Icon(Icons.directions_car_outlined),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 56,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _navy,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed:
+                            _isLookingUpVehicle ? null : _lookupVehicle,
+                        child: _isLookingUpVehicle
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Search',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                      ),
+                    ),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: 'Vehicle Registration Number *',
-                    hintText: 'e.g. KA01AB1234',
-                    prefixIcon: Icon(Icons.directions_car_outlined),
-                  ),
                 ),
+                if (_lookupMessage != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _lookupMessage!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _lookupIsError
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+                if (_resolvedVehicle != null) ...[
+                  const SizedBox(height: 10),
+                  _buildResolvedVehiclePreview(_resolvedVehicle!),
+                ],
                 const SizedBox(height: 14),
                 TextField(
                   controller: _phoneController,
