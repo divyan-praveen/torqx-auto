@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/compare_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/qr_customer_checkin_screen.dart';
 import 'screens/sos_garages_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/used_marketplace_screen.dart';
@@ -183,10 +185,14 @@ class _MainShellState extends State<MainShell> {
   DateTime? _lastBackPressTime;
   Timer? _unreadPollTimer;
   int? _lastUnreadCount;
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _linkSub;
+  String? _lastHandledDeepLink;
 
   @override
   void initState() {
     super.initState();
+    _initDeepLinks();
     _syncPushTokenOnStart();
     OnRoadPriceService.instance.autoDetectStateOnLaunchOrLogin();
     _checkUnreadChats();
@@ -194,6 +200,48 @@ class _MainShellState extends State<MainShell> {
       const Duration(seconds: 15),
       (_) => _checkUnreadChats(),
     );
+  }
+
+  Future<void> _initDeepLinks() async {
+    try {
+      final initialUri = await _appLinks.getInitialLink();
+      if (initialUri != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _handleIncomingUri(initialUri);
+        });
+      }
+    } catch (e) {
+      debugPrint('[AppLinks] getInitialLink error: $e');
+    }
+    _linkSub = _appLinks.uriLinkStream.listen(
+      _handleIncomingUri,
+      onError: (err) => debugPrint('[AppLinks] stream error: $err'),
+    );
+  }
+
+  void _handleIncomingUri(Uri uri) {
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    if (segments.length >= 2 && segments[0] == 'checkin') {
+      final garageId = int.tryParse(segments[1]);
+      if (garageId != null && garageId > 0) {
+        final key = '${uri.path}#$garageId';
+        if (_lastHandledDeepLink == key) return;
+        _lastHandledDeepLink = key;
+        Future.delayed(const Duration(seconds: 2), () {
+          if (_lastHandledDeepLink == key) _lastHandledDeepLink = null;
+        });
+        if (!mounted) return;
+        Navigator.of(context)
+            .push(
+              MaterialPageRoute(
+                builder: (_) => QrCustomerCheckinScreen(garageId: garageId),
+              ),
+            )
+            .then((_) {
+          _homeKey.currentState?.refreshActiveVisits();
+        });
+      }
+    }
   }
 
   Future<void> _syncPushTokenOnStart() async {
@@ -204,6 +252,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _linkSub?.cancel();
     _unreadPollTimer?.cancel();
     super.dispose();
   }
