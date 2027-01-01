@@ -9,6 +9,7 @@ class ActiveServiceCard extends StatelessWidget {
     required this.visit,
     this.isExpanded = false,
     this.onTap,
+    this.onLongPress,
     this.expandedContent,
     this.showHeaderBill = true,
   });
@@ -16,6 +17,7 @@ class ActiveServiceCard extends StatelessWidget {
   final ActiveVisit visit;
   final bool isExpanded;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Widget? expandedContent;
   final bool showHeaderBill;
 
@@ -93,6 +95,7 @@ class ActiveServiceCard extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
+          onLongPress: onLongPress,
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(

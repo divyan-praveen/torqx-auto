@@ -128,6 +128,7 @@ class ActiveVisitsService {
 
   static const String _seenDeliveredPrefsKey = 'torqx_seen_delivered_visits';
   static const String _pendingDeliveredPrefsKey = 'torqx_pending_delivered_visits';
+  static const String _hiddenServicePrefsKey = 'torqx_hidden_service_visits';
 
   final ValueNotifier<int> visitsVersion = ValueNotifier<int>(0);
   final Set<String> _shownThisCycle = <String>{};
@@ -193,6 +194,38 @@ class ActiveVisitsService {
     }
   }
 
+  Future<bool> deleteVisit(ActiveVisit visit) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final hidden =
+          (prefs.getStringList(_hiddenServicePrefsKey) ?? const <String>[]).toSet();
+      hidden.add(visit.visitKey);
+      await prefs.setStringList(_hiddenServicePrefsKey, hidden.toList());
+
+      final token = await AuthService.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        final uri = Uri.parse(
+          '${ApiConfig.baseUrl}/customer/active-visits/${Uri.encodeComponent(visit.visitRef)}'
+          '?garage_id=${visit.garageId}&is_free_tier=${visit.isFreeTier}',
+        );
+        await http
+            .delete(
+              uri,
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $token',
+              },
+            )
+            .timeout(const Duration(seconds: 10));
+      }
+      notifyChanged();
+      return true;
+    } catch (e) {
+      debugPrint('[ActiveVisitsService] Silent delete error: $e');
+      return false;
+    }
+  }
+
   /// Fetches private per-visit active visits for the logged-in customer.
   /// Silently returns [] if logged out or offline.
   Future<List<ActiveVisit>> fetchActiveVisits() async {
@@ -220,11 +253,16 @@ class ActiveVisitsService {
       if (decoded is Map &&
           decoded['success'] == true &&
           decoded['visits'] is List) {
+        final prefs = await SharedPreferences.getInstance();
+        final hiddenKeys =
+            (prefs.getStringList(_hiddenServicePrefsKey) ?? const <String>[]).toSet();
         final now = DateTime.now();
         final visits = (decoded['visits'] as List)
             .whereType<Map>()
             .map((e) => ActiveVisit.fromJson(Map<String, dynamic>.from(e)))
-            .where((v) => v.expiresAt == null || v.expiresAt!.isAfter(now))
+            .where((v) =>
+                (v.expiresAt == null || v.expiresAt!.isAfter(now)) &&
+                !hiddenKeys.contains(v.visitKey))
             .toList();
 
         if (visits.any((v) => v.vehicleType == null)) {

@@ -703,20 +703,26 @@ class _MyGarageScreenState extends State<MyGarageScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
+        toolbarHeight: 46,
         backgroundColor: const Color(0xFF0038A8),
         foregroundColor: Colors.white,
         title: const Text('My Garage'),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.white,
-          indicatorWeight: 3,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-          tabs: const [
-            Tab(text: 'My Vehicles'),
-            Tab(text: 'In Service'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(38),
+          child: TabBar(
+            controller: _tabController,
+            indicatorColor: Colors.white,
+            indicatorWeight: 2.5,
+            labelPadding: EdgeInsets.zero,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            labelStyle:
+                const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+            tabs: const [
+              Tab(height: 36, text: 'My Vehicles'),
+              Tab(height: 36, text: 'In Service'),
+            ],
+          ),
         ),
       ),
       floatingActionButton: showAddFab
@@ -782,8 +788,21 @@ class _MyGarageScreenState extends State<MyGarageScreen>
           : ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-              itemCount: _inServiceVisits.length,
+              itemCount: _inServiceVisits.length + 1,
               itemBuilder: (_, idx) {
+                if (idx == _inServiceVisits.length) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Long-press a delivered or cancelled visit to remove it.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ),
+                  );
+                }
                 final visit = _inServiceVisits[idx];
                 final key = visit.visitKey;
                 final isExpanded = _expandedVisitKeys.contains(key);
@@ -800,11 +819,62 @@ class _MyGarageScreenState extends State<MyGarageScreen>
                       }
                     });
                   },
+                  onLongPress: () => _handleVisitLongPress(visit),
                   expandedContent: _buildVisitBillDropdown(visit),
                 );
               },
             ),
     );
+  }
+
+  Future<void> _handleVisitLongPress(ActiveVisit visit) async {
+    final s = visit.status.trim().toLowerCase();
+    final isRemovable =
+        s.contains('deliver') || s.contains('complet') || s.contains('cancel') || s.contains('dismiss');
+    if (!isRemovable) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Active service visits can be removed once Delivered or Cancelled.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove Service Record?'),
+        content: Text(
+          'Remove ${visit.vehicleNumber} (${visit.garageName}) from your In Service list?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await ActiveVisitsService.instance.deleteVisit(visit);
+    if (!mounted) return;
+    setState(() {
+      _inServiceVisits =
+          _inServiceVisits.where((v) => v.visitKey != visit.visitKey).toList();
+      _expandedVisitKeys.remove(visit.visitKey);
+    });
   }
 
   String _formatRupee(double amount) {
