@@ -10,12 +10,14 @@ class ActiveServiceCard extends StatelessWidget {
     this.isExpanded = false,
     this.onTap,
     this.expandedContent,
+    this.showHeaderBill = true,
   });
 
   final ActiveVisit visit;
   final bool isExpanded;
   final VoidCallback? onTap;
   final Widget? expandedContent;
+  final bool showHeaderBill;
 
   static const List<String> _steps = [
     'Waiting for Garage',
@@ -69,7 +71,7 @@ class ActiveServiceCard extends StatelessWidget {
     final badgeLabel = isDismissed
         ? 'Dismissed by Garage'
         : (isCancelled ? 'Cancelled by Garage' : _steps[currentStep]);
-    final showBill = !isCancelled && (currentStep >= 2) && visit.billTotal != null;
+    final showBill = showHeaderBill && !isCancelled && (currentStep >= 2) && visit.billTotal != null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),

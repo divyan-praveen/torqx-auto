@@ -790,6 +790,7 @@ class _MyGarageScreenState extends State<MyGarageScreen>
                 return ActiveServiceCard(
                   visit: visit,
                   isExpanded: isExpanded,
+                  showHeaderBill: false,
                   onTap: () {
                     setState(() {
                       if (isExpanded) {
@@ -915,7 +916,7 @@ class _MyGarageScreenState extends State<MyGarageScreen>
           ),
           const SizedBox(height: 4),
           const Text(
-            'Contact garage for itemized copy',
+            'Itemized bill available at the garage',
             style: TextStyle(
               fontSize: 11.5,
               color: Color(0xFF64748B),
