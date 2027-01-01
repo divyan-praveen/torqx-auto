@@ -5,12 +5,14 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import 'auth_service.dart';
+import 'my_garage_service.dart';
 
 class ActiveVisit {
   final String visitRef;
   final int garageId;
   final String garageName;
   final String vehicleNumber;
+  final String? vehicleType;
   final String status;
   final double? billTotal;
   final bool isFreeTier;
@@ -22,12 +24,28 @@ class ActiveVisit {
     required this.garageId,
     required this.garageName,
     required this.vehicleNumber,
+    this.vehicleType,
     required this.status,
     this.billTotal,
     this.isFreeTier = true,
     this.deliveredAt,
     this.expiresAt,
   });
+
+  ActiveVisit copyWith({String? vehicleType}) {
+    return ActiveVisit(
+      visitRef: visitRef,
+      garageId: garageId,
+      garageName: garageName,
+      vehicleNumber: vehicleNumber,
+      vehicleType: vehicleType ?? this.vehicleType,
+      status: status,
+      billTotal: billTotal,
+      isFreeTier: isFreeTier,
+      deliveredAt: deliveredAt,
+      expiresAt: expiresAt,
+    );
+  }
 
   factory ActiveVisit.fromJson(Map<String, dynamic> json) {
     final rawBill = json['bill_total'];
@@ -45,6 +63,10 @@ class ActiveVisit {
           : int.tryParse('${json['garage_id'] ?? 0}') ?? 0,
       garageName: (json['garage_name'] ?? 'TorQx Garage').toString(),
       vehicleNumber: (json['vehicle_number'] ?? '').toString().toUpperCase(),
+      vehicleType: (() {
+        final raw = json['vehicle_type']?.toString().trim();
+        return (raw != null && raw.isNotEmpty) ? raw : null;
+      })(),
       status: (json['status'] ?? 'Waiting for Garage').toString(),
       billTotal: bill,
       isFreeTier: json['is_free_tier'] == true || json['is_free_tier'] == 1,
@@ -96,11 +118,39 @@ class ActiveVisitsService {
           decoded['success'] == true &&
           decoded['visits'] is List) {
         final now = DateTime.now();
-        return (decoded['visits'] as List)
+        final visits = (decoded['visits'] as List)
             .whereType<Map>()
             .map((e) => ActiveVisit.fromJson(Map<String, dynamic>.from(e)))
             .where((v) => v.expiresAt == null || v.expiresAt!.isAfter(now))
             .toList();
+
+        if (visits.any((v) => v.vehicleType == null)) {
+          try {
+            final saved = await MyGarageService.instance.getVehicles();
+            if (saved.isNotEmpty) {
+              String normPlate(String s) =>
+                  s.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+              for (int i = 0; i < visits.length; i++) {
+                if (visits[i].vehicleType != null) continue;
+                final targetPlate = normPlate(visits[i].vehicleNumber);
+                if (targetPlate.isEmpty) continue;
+                for (final gv in saved) {
+                  final nickPlate = normPlate(gv.nickname ?? '');
+                  if (nickPlate.isNotEmpty && nickPlate == targetPlate) {
+                    visits[i] = visits[i].copyWith(
+                      vehicleType: gv.vehicleCategory == 'bike'
+                          ? '2-Wheeler'
+                          : '4-Wheeler',
+                    );
+                    break;
+                  }
+                }
+              }
+            }
+          } catch (_) {}
+        }
+
+        return visits;
       }
       return const [];
     } catch (e) {

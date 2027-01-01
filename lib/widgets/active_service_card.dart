@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/active_visits_service.dart';
+import 'active_service_stepper.dart';
 
 class ActiveServiceCard extends StatelessWidget {
   const ActiveServiceCard({super.key, required this.visit});
@@ -155,56 +156,9 @@ class ActiveServiceCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: List.generate(_steps.length, (idx) {
-              final done = idx <= currentStep;
-              final isCurrent = idx == currentStep;
-              final stepBarColor = done ? _dotBarColor(idx) : const Color(0xFFD1D5DB);
-              final stepTextColor = done ? _textColor(idx) : const Color(0xFF9CA3AF);
-              return Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: stepBarColor,
-                          ),
-                        ),
-                        if (idx < _steps.length - 1)
-                          Expanded(
-                            child: Container(
-                              height: 2.5,
-                              color: idx < currentStep
-                                  ? _dotBarColor(idx + 1)
-                                  : const Color(0xFFE5E7EB),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Text(
-                        _steps[idx],
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight:
-                              isCurrent ? FontWeight.w800 : FontWeight.w600,
-                          color: stepTextColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
+          ActiveServiceStepper(
+            status: visit.status,
+            vehicleType: visit.vehicleType,
           ),
         ],
       ),
