@@ -717,7 +717,6 @@ class _MyGarageScreenState extends State<MyGarageScreen>
   Widget build(BuildContext context) {
     final showAddFab =
         _tabController.index == 0 && !_loading && _vehicles.isNotEmpty;
-    final showScanFab = _tabController.index == 1;
     return Scaffold(
       backgroundColor: const Color(0xFFF2F3F5),
       appBar: AppBar(
@@ -754,34 +753,90 @@ class _MyGarageScreenState extends State<MyGarageScreen>
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             )
-          : (showScanFab
-              ? FloatingActionButton.extended(
-                  backgroundColor: const Color(0xFF0038A8),
-                  foregroundColor: Colors.white,
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const GarageQrScannerScreen(),
-                      ),
-                    );
-                    if (mounted) {
-                      _loadInServiceVisits();
-                    }
-                  },
-                  icon: const Icon(Icons.qr_code_scanner_rounded),
-                  label: const Text(
-                    'Scan Garage QR',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                )
-              : null),
+          : null,
       body: TabBarView(
         controller: _tabController,
         children: [
           _buildMyVehiclesTab(),
           _buildInServiceTab(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildScanGarageQrCard() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const GarageQrScannerScreen(),
+              ),
+            );
+            if (mounted) {
+              _loadInServiceVisits();
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0038A8),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.qr_code_scanner_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Scan Garage QR',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      SizedBox(height: 1),
+                      Text(
+                        'Check in at a TorqX Garage',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF0038A8),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -795,16 +850,17 @@ class _MyGarageScreenState extends State<MyGarageScreen>
       child: _inServiceVisits.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(28),
-              children: const [
-                SizedBox(height: 60),
-                Icon(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+              children: [
+                _buildScanGarageQrCard(),
+                const SizedBox(height: 44),
+                const Icon(
                   Icons.build_circle_outlined,
                   size: 64,
                   color: Color(0xFF94A3B8),
                 ),
-                SizedBox(height: 12),
-                Text(
+                const SizedBox(height: 12),
+                const Text(
                   'No Vehicles in Service',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -813,8 +869,8 @@ class _MyGarageScreenState extends State<MyGarageScreen>
                     color: Color(0xFF1E293B),
                   ),
                 ),
-                SizedBox(height: 6),
-                Text(
+                const SizedBox(height: 6),
+                const Text(
                   'Scan a TorqX Garage QR code at check-in to track live service progress and bill updates here.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -827,9 +883,12 @@ class _MyGarageScreenState extends State<MyGarageScreen>
           : ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-              itemCount: _inServiceVisits.length + 1,
+              itemCount: _inServiceVisits.length + 2,
               itemBuilder: (_, idx) {
-                if (idx == _inServiceVisits.length) {
+                if (idx == 0) {
+                  return _buildScanGarageQrCard();
+                }
+                if (idx == _inServiceVisits.length + 1) {
                   return const Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
@@ -842,7 +901,7 @@ class _MyGarageScreenState extends State<MyGarageScreen>
                     ),
                   );
                 }
-                final visit = _inServiceVisits[idx];
+                final visit = _inServiceVisits[idx - 1];
                 final key = visit.visitKey;
                 final isExpanded = _expandedVisitKeys.contains(key);
                 return ActiveServiceCard(
